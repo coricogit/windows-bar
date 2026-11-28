@@ -564,11 +564,12 @@ class Barra(QObject):
                 "separar": bool(a["separar"] and t["unica"])}
 
     def _halo(self, color):
-        """El halo del color de la barra (vidrio.halo), guardado una vez por color. Tan opaco
-        como la barra: en una barra transparente no hay halo (eran recuadros grises)."""
+        """El halo del color de la barra (vidrio.halo), guardado una vez por color. Solo en
+        barras opacas: en una translúcida dejaba franjas oscuras alrededor de cada icono,
+        como quemadas (y ahí no hay paisaje que tape los iconos)."""
         q = QColor(color)
         alfa = q.alphaF()
-        if alfa < 0.05:
+        if alfa < 0.95:
             return ""
         q.setAlpha(255)
         nombre = f"halo_{q.name()[1:]}_{round(alfa * 100)}"
