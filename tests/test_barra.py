@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from barra import paneles, reposo, actualizar, ajustes, apps, arranque, audio, encaje, atajos, atencion, buscador, calendario, cava, conectar, iconos, tiempo, bandeja, cielo, claudito, instalado, isla, panel_claude, programas, red, saltos, sesiones, sistema, sitio, temas, vidrio, vigilante, vista, win  # noqa: E402
+from barra import paneles, reposo, actualizar, ajustes, apps, arranque, audio, encaje, atajos, atencion, buscador, calendario, cava, iconos, tiempo, bandeja, cielo, instalado, isla, programas, red, saltos, sistema, sitio, temas, vidrio, vigilante, vista, win  # noqa: E402
 
 
 def aviso(msg, hwnd=0x1234, uid=7, flags=7, tip="Hola", version=0, estado=0, mascara=0):
@@ -283,14 +283,11 @@ class Reposo(unittest.TestCase):
         self.assertFalse(reposo.mover(True, "suaves", False, True, reposo.ENCHUFE))
         self.assertFalse(reposo.mover(True, "suaves", False, False, reposo.AHORRO))
         self.assertEqual(reposo.fps_cava("completas", True, reposo.ENCHUFE), 0)
-        self.assertEqual(reposo.paso("completas", False, True, reposo.ENCHUFE), 50)
 
     def test_con_bateria_mas_despacio(self):
         self.assertEqual(reposo.ritmo("suaves", reposo.BATERIA), 2 * reposo.ritmo("suaves", reposo.ENCHUFE))
         self.assertEqual(reposo.fps_cava("completas", False, reposo.BATERIA), 15)
         self.assertEqual(reposo.fps_cava("completas", False, reposo.ENCHUFE), 30)
-        self.assertEqual(reposo.paso("completas", False, False, reposo.BATERIA), 5)
-        self.assertEqual(reposo.paso("completas", False, False, reposo.ENCHUFE), 1)
 
     def test_bloqueo_responde(self):
         self.assertIn(win.pantalla_bloqueada(), (True, False))
@@ -504,6 +501,34 @@ class Actualizar(unittest.TestCase):
         self.assertFalse(instalado.es_de("C:\\P\\Barra2\\x.exe", "C:\\P\\Bar"))
         self.assertFalse(instalado.es_de("", "C:\\P"))
 
+    def test_suelta_el_claudito_de_antes(self):
+        nuestro = '"C:\\\\P\\\\Bar\\\\python\\\\python.exe" "C:/P/Bar/claudito/windows/claudito_hook.py"'
+        otro = '"py" "C:/Users/u/src/claudito/windows/claudito_hook.py"'
+        d = {"model": "opus",
+             "hooks": {"Stop": [{"hooks": [{"type": "command", "command": nuestro}, {"type": "command", "command": otro}]}],
+                       "PreCompact": [{"matcher": "", "hooks": [{"type": "command", "command": nuestro}]}]},
+             "statusLine": {"type": "command", "command": nuestro.replace("hook", "statusline")}}
+        self.assertEqual(instalado.sin_claudito_de(d, "c:\\p\\bar"),
+                         {"model": "opus", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": otro}]}]}})
+        self.assertEqual(instalado.sin_claudito_de(d, "C:\\P\\Barra2"), d)        # el de otra carpeta no se toca
+        solo = {"hooks": {"Stop": [{"hooks": [{"command": nuestro}]}]}, "statusLine": {"command": "mi-linea"}}
+        self.assertEqual(instalado.sin_claudito_de(solo, "C:\\P\\Bar"), {"statusLine": {"command": "mi-linea"}})
+        with tempfile.TemporaryDirectory() as t:
+            antes = os.environ.get("CLAUDE_CONFIG_DIR")
+            os.environ["CLAUDE_CONFIG_DIR"] = t
+            try:
+                self.assertFalse(instalado.soltar_claude("C:\\P\\Bar"))           # sin settings.json
+                with open(os.path.join(t, "settings.json"), "w", encoding="utf-8") as f:
+                    json.dump(d, f)
+                self.assertTrue(instalado.soltar_claude("C:\\P\\Bar"))
+                self.assertFalse(instalado.soltar_claude("C:\\P\\Bar"))           # ya no queda nada
+                with open(os.path.join(t, "settings.json"), encoding="utf-8") as f:
+                    self.assertNotIn("C:/P/Bar/claudito", f.read())
+            finally:
+                os.environ.pop("CLAUDE_CONFIG_DIR")
+                if antes is not None:
+                    os.environ["CLAUDE_CONFIG_DIR"] = antes
+
     def test_temas_propios(self):
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "mio"))
@@ -511,9 +536,6 @@ class Actualizar(unittest.TestCase):
                 f.write('{"nombre": "Mío"}')
             t = temas.cargar((temas.RAIZ, d, os.path.join(d, "no-existe")))
             self.assertEqual((t["mio"]["carpeta"], "tokyo" in t), (os.path.join(d, "mio"), True))
-
-    def test_encuentra_a_claudito(self):
-        self.assertEqual(claudito.encontrar(["C:\\no1", "C:\\no2"]), "C:\\no1")
 
 
 class Atajos(unittest.TestCase):
@@ -673,77 +695,6 @@ class IconosDelTema(unittest.TestCase):
             self.assertNotEqual(iconos.adaptar(i, e[1:]), i)
 
 
-class Conectar(unittest.TestCase):
-    def setUp(self):
-        self.d = tempfile.TemporaryDirectory()
-        self.antes = os.environ.get("CLAUDE_CONFIG_DIR")
-        os.environ["CLAUDE_CONFIG_DIR"] = self.d.name
-        self.ruta = os.path.join(self.d.name, "settings.json")
-
-    def tearDown(self):
-        os.environ.pop("CLAUDE_CONFIG_DIR")
-        if self.antes is not None:
-            os.environ["CLAUDE_CONFIG_DIR"] = self.antes
-        self.d.cleanup()
-
-    def poner(self, d):
-        with open(self.ruta, "w", encoding="utf-8") as f:
-            f.write(d if isinstance(d, str) else json.dumps(d))
-
-    def leer(self):
-        with open(self.ruta, encoding="utf-8") as f:
-            return json.load(f)
-
-    def test_ida_y_vuelta(self):
-        mio = {"model": "opus", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "mi-aviso"}]}]}}
-        self.poner(mio)
-        self.assertEqual(conectar.estado(), {"avisos": "no", "linea": "no"})
-        self.assertEqual(conectar.conectar(), "")
-        self.assertEqual(conectar.estado(), {"avisos": "nuestra", "linea": "claudito"})
-        d = self.leer()
-        self.assertEqual(d["model"], "opus")
-        self.assertIn("mi-aviso", json.dumps(d["hooks"]["Stop"]))
-        self.assertEqual(conectar.conectar(), "")                # otra vez: no se duplica
-        self.assertEqual(json.dumps(self.leer()).count("claudito_hook.py"), json.dumps(d).count("claudito_hook.py"))
-        conectar.desconectar()
-        self.assertEqual(self.leer(), mio)
-        self.assertTrue(os.path.exists(self.ruta + ".claudito-backup"))
-
-    def test_respeta_lo_ajeno(self):
-        self.poner({"statusLine": {"type": "command", "command": "mi-linea"}})
-        self.assertEqual(conectar.conectar(), "")
-        self.assertEqual((self.leer()["statusLine"]["command"], conectar.estado()["linea"]), ("mi-linea", "ajena"))
-        otro = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": '"py" "C:/Otro/windows/claudito_hook.py"'}]}]}}
-        self.poner(otro)
-        self.assertEqual(conectar.estado()["avisos"], "otra")
-        self.assertNotEqual(conectar.conectar(), "")
-        conectar.desconectar()
-        self.assertEqual(self.leer(), otro)
-
-    def test_settings_roto(self):
-        self.poner("{ roto")
-        self.assertNotEqual(conectar.conectar(), "")
-        conectar.desconectar()
-        with open(self.ruta) as f:
-            self.assertEqual(f.read(), "{ roto")
-
-    def test_copia_incluida(self):
-        self.assertTrue(os.path.exists(os.path.join(claudito.INCLUIDO, claudito._DIBUJO)))
-        for n in ("activity.py", "seasons.py", "compat.py", "limits.py", "install.py", "claudito_hook.py"):
-            self.assertTrue(os.path.exists(os.path.join(claudito.INCLUIDO, "windows", n)), n)
-
-    def test_textos(self):
-        u = {"hoy": 1500, "semana": 20000, "mensajes": 3, "limites": [], "cuenta": {"plan": "max", "correo": "a@b.c"},
-             "conexion": {"avisos": "no", "linea": "no"}}
-        self.assertEqual(panel_claude.linea_cuenta(u), "Plan Max · a@b.c")
-        self.assertEqual(panel_claude.linea_cuenta({"cuenta": {}}), "")
-        self.assertIn("Conectar", panel_claude.falta_por_que(u))
-        self.assertIn("terminal", panel_claude.falta_por_que({**u, "conexion": {"avisos": "nuestra", "linea": "claudito"}}))
-        self.assertEqual(panel_claude.lineas_uso(u), ["Hoy: 1.5 k tokens escritos · 3 mensajes", "7 días: 20.0 k tokens escritos"])
-        self.assertEqual(len(panel_claude.lineas_uso({"error": True})), 1)
-        self.assertEqual(panel_claude.lineas_uso(None), ["Calculando el uso…"])
-
-
 class Tiempo(unittest.TestCase):
     def test_leer(self):
         def r(codigo, grados=21.6, dia=1):
@@ -890,7 +841,7 @@ class Alineacion(unittest.TestCase):
                 zona = [m for g in n["modulos"]["centro" if centro else "izquierda"] for m in g]
                 self.assertEqual(zona[:2], ["inicio", "tareas"], ident)
                 izq = [m for g in n["modulos"]["izquierda"] for m in g]
-                for m in ("widgets", "claudito", "sistema"):
+                for m in ("widgets", "sistema"):
                     self.assertEqual(m in izq, centro and m in todos, (ident, m))
 
     def test_una_isla(self):
@@ -934,26 +885,6 @@ class Vidrio(unittest.TestCase):
         self.assertFalse(vidrio.es_clara([0.9, 0.2], False))      # mitad oscura: texto blanco
         self.assertNotEqual(vidrio.es_clara([0.58], True), vidrio.es_clara([0.58], False))
         self.assertFalse(vidrio.es_clara([], True))
-
-
-class Claude(unittest.TestCase):
-    def test_lista(self):
-        def v(s, m, ts):
-            return {"session": s, "mode": m, "ts": ts, "project": "p" + s}
-        vistas = {x["session"]: x for x in (v("a", "idle", 9), v("b", "waiting", 1), v("c", "sleep", 5))}
-        self.assertEqual([x["id"] for x in claudito.lista_sesiones(vistas, {"a": 1, "b": 1})], ["b", "a"])
-        self.assertEqual([x["id"] for x in claudito.lista_sesiones(vistas, None)], ["b", "a"])
-
-    def test_cadena(self):
-        t = {5: (4, "claude.exe"), 4: (3, "pwsh.exe"), 3: (2, "windowsterminal.exe"), 2: (1, "explorer.exe")}
-        self.assertEqual(sesiones.cadena(5, t), [5, 4, 3])
-        self.assertEqual(sesiones.cadena(1, {1: (2, "a"), 2: (1, "b")}), [1, 2])
-
-    def test_textos(self):
-        self.assertEqual([panel_claude.miles(n) for n in (5, 1500, 2_400_000)], ["5", "1.5 k", "2.4 M"])
-        self.assertEqual(panel_claude.falta(1000 + 7800, 1000), "2 h 10 min")
-        self.assertEqual(panel_claude.falta(1000 + 90000, 1000), "1 d 1 h")
-        self.assertEqual(panel_claude.falta(None, 0), "")
 
 
 class Ajustes(unittest.TestCase):
@@ -1039,22 +970,6 @@ class Previa(unittest.TestCase):
 
     def test_estructura_de_dwm(self):
         self.assertEqual(vista.ctypes.sizeof(vista.PROPS), 45)
-
-
-class Dibujo(unittest.TestCase):
-    def test_adaptar(self):
-        with open(claudito.PERSONAJE, encoding="utf-8") as f:
-            n = claudito.adaptar(f.read())
-        self.assertIn("Math.max(minimo", n)
-        self.assertIsNone(claudito.adaptar("otra cosa"))
-
-
-class Ropa(unittest.TestCase):
-    def test_elegir(self):
-        r = claudito.elegir_ropa
-        self.assertEqual(r("auto", "true", "true", "autumn"), {"gorro": "autumn", "traje": "autumn"})
-        self.assertEqual(r("winter", "false", "true", "autumn"), {"gorro": "", "traje": "winter"})
-        self.assertEqual(r("none", "true", "true", "autumn"), {"gorro": "", "traje": ""})
 
 
 class Pantalla(unittest.TestCase):
@@ -1329,9 +1244,6 @@ class Pantalla(unittest.TestCase):
         self.assertTrue(win.taskbars())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class VariasPantallas(unittest.TestCase):
     def test_cada_una_las_suyas(self):
@@ -1377,13 +1289,12 @@ class ComoWindows2(unittest.TestCase):
 
 class Concentracion(unittest.TestCase):
     def test_esconde_lo_que_distrae(self):
-        t = {**temas.BASE, "paseo": True}
+        t = dict(temas.BASE)
         c = temas.con_concentracion(t, True)
         todos = [m for grupos in c["modulos"].values() for g in grupos for m in g]
         for m in temas.DISTRAEN:
             self.assertNotIn(m, todos)
         self.assertIn("reloj", todos)
-        self.assertFalse(c["paseo"])
         self.assertTrue(all(g for grupos in c["modulos"].values() for g in grupos))     # sin grupos vacíos
         self.assertIs(temas.con_concentracion(t, False), t)
 
@@ -1520,6 +1431,71 @@ class MenuDeAjustes(unittest.TestCase):
         finally:
             shutil.rmtree(d)
 
+    def test_deshacer_y_confirmar(self):
+        from barra import menu
+        estado = {"a": 1}
+        pedidas = []
+
+        def poner(v):
+            estado.clear()
+            estado.update(v)
+
+        def datos():
+            return {"colores": {}, "rapidos": [], "categorias": [{"titulo": "X", "secciones": [
+                {"titulo": "Posición", "tipo": "opciones", "opciones": [
+                    {"texto": "Izquierda", "hacer": lambda: estado.update(a=2)},
+                    {"texto": "Nada", "hacer": lambda: None},
+                    {"texto": "Borrar", "hacer": lambda: estado.update(a=9), "confirmar": ("¿Seguro?", "Borrar")}]}]}]}
+        d = tempfile.mkdtemp()
+        try:
+            m = menu.Menu(datos, None, d, None, estado=(lambda: dict(estado), poner))
+            m.confirmarPedido.connect(lambda i, t, b: pedidas.append((i, t, b)))
+            m.refrescar([])
+            self.assertNotIn("confirmar", m.datos["categorias"][0]["secciones"][0]["opciones"][2])   # a QML, no
+            m.pulsar("0.0.1")
+            self.assertFalse(m.puedeDeshacer)                     # no cambió nada: nada que deshacer
+            m.pulsar("0.0.0")
+            self.assertEqual((estado, m.puedeDeshacer, m.textoDeshacer), ({"a": 2}, True, "Posición: Izquierda"))
+            m.deshacer()
+            self.assertEqual((estado, m.puedeDeshacer), ({"a": 1}, False))
+            m.pulsar("0.0.2")
+            self.assertEqual((estado, pedidas), ({"a": 1}, [("0.0.2", "¿Seguro?", "Borrar")]))     # primero, preguntar
+            m.confirmar("0.0.2")
+            self.assertEqual(estado, {"a": 9})
+        finally:
+            shutil.rmtree(d)
+
+    def test_texto_del_aviso(self):
+        from barra import menu
+        self.assertEqual(menu.texto_cambio({"texto": "Agrupar", "marcado": False}, {"tipo": "interruptores", "titulo": "Ventanas"}),
+                         "Agrupar: sí")
+        self.assertEqual(menu.texto_cambio({"texto": "Agrupar", "marcado": True}, {"tipo": "interruptores"}), "Agrupar: no")
+        self.assertEqual(menu.texto_cambio({"texto": "Restablecer"}, {"tipo": "botones", "titulo": "Tus ajustes"}), "Restablecer")
+
+    def test_miniatura_pegada_sin_recuadro(self):
+        from PySide6.QtGui import QColor, QImage
+        from barra import menu
+        self.assertTrue(menu.pegada({"recorte": "reloj"}))
+        self.assertFalse(menu.pegada({"recorte": "~inicio"}) or menu.pegada({"recorte": ""}))
+        img = QImage(40, 30, QImage.Format.Format_ARGB32)
+        img.fill(QColor(0, 0, 0, 0))
+        out = menu.Menu._encuadre(img, {"recorte": "reloj"}, QColor("#336699"))
+        self.assertEqual(out.height(), 24)                            # sin el filo de arriba y abajo
+        self.assertEqual(QColor(out.pixel(5, 5)).name(), "#336699")    # lo transparente, del color de la barra
+        larga = QImage(900, 20, QImage.Format.Format_ARGB32)
+        larga.fill(QColor(255, 0, 0))
+        self.assertEqual(menu.Menu._encuadre(larga, {"proporcion": 6}).width(), 120)
+
+    def test_png_guarda_la_transparencia(self):
+        # El estudio pasa las imágenes en PNG: en BMP lo transparente llegaba negro.
+        from PySide6.QtGui import QColor, QImage
+        img = QImage(4, 4, QImage.Format.Format_ARGB32)
+        img.fill(QColor(0, 0, 0, 0))
+        with tempfile.TemporaryDirectory() as d:
+            ruta = os.path.join(d, "x.png")
+            self.assertTrue(img.save(ruta, "PNG", 100))
+            self.assertEqual(QImage(ruta).pixelColor(0, 0).alpha(), 0)
+
 
 class WCAG(unittest.TestCase):
     """WCAG 2.1 AA en todos los temas, gamas, momentos y con «Como Windows»:
@@ -1565,11 +1541,12 @@ class Widgets(unittest.TestCase):
 
     def test_apagados_fuera(self):
         t = temas.cargar()["pixel"]
-        x = temas.con_widgets(t, {}, sistema=False, claudito=False)
+        x = temas.con_widgets(t, {}, sistema=False)
         todos = [m for grupos in x["modulos"].values() for g in grupos for m in g]
         self.assertNotIn("sistema", todos)
         self.assertNotIn("claudito", todos)
-        self.assertFalse(x["paseo"])
+        con = {**t, "modulos": {**t["modulos"], "derecha": [["claudito"]] + t["modulos"]["derecha"]}}
+        self.assertNotIn("claudito", str(temas.con_widgets(con, {})["modulos"]))     # un tema propio de antes
         self.assertTrue(all(g for grupos in x["modulos"].values() for g in grupos))
 
     def test_diseños_existen_en_qml(self):
@@ -1586,10 +1563,40 @@ class WidgetsEnTodosLosFormatos(unittest.TestCase):
     def test_lo_elegido_manda(self):
         t = temas.cargar()["tokyo"]
         for f in temas.FORMATOS:
-            x = temas.con_widgets(temas.con_formato(t, f), {"claudito": "paseo", "medidor": "anillo", "busqueda": "pastilla"})
-            self.assertTrue(x["paseo"], f)
+            x = temas.con_widgets(temas.con_formato(t, f), {"medidor": "anillo", "busqueda": "pastilla"})
             self.assertEqual((x["medidor"], x["busqueda"]), ("anillo", "pastilla"), f)
 
-    def test_en_vertical_no_pasea(self):
-        t = temas.con_posicion(temas.cargar()["pixel"], "izquierda")
-        self.assertFalse(temas.con_widgets(t, {"claudito": "paseo"})["paseo"])
+
+class RetoquesVisuales(unittest.TestCase):
+    def test_la_musica_no_se_queda_en_medio(self):
+        for ident, t in temas.cargar().items():
+            n = temas.con_alineacion(t, False)
+            self.assertEqual(n["modulos"]["centro"], [], ident)
+            derecha = [m for g in n["modulos"]["derecha"] for m in g]
+            if any("musica" in g for z in t["modulos"].values() for g in z):
+                self.assertIn("musica", derecha, ident)
+                self.assertEqual(derecha[0], "musica", ident)      # al principio del lado derecho
+
+    def test_ajustes_sin_claudito(self):
+        a = ajustes.normalizar({"disenos": {"claudito": "paseo", "hora": "pastilla"}}, {"tokyo": 1}, temas.FORMATOS)
+        self.assertEqual(a["disenos"], {"hora": "pastilla"})
+        self.assertTrue(a["acrilico"] and a["halo"] and a["separar"])
+
+    def test_halo(self):
+        from PySide6.QtGui import QColor
+        img = vidrio.halo(QColor("#336699"))
+        self.assertGreater(img.pixelColor(20, 20).alphaF(), 0.85)      # el centro, casi opaco
+        self.assertLess(img.pixelColor(0, 20).alphaF(), 0.1)            # los lados, transparentes
+        self.assertGreater(img.pixelColor(20, 8).alphaF(), 0.85)        # arriba y abajo apenas se difumina
+        self.assertEqual(img.pixelColor(20, 20).name(), "#336699")
+
+    def test_esquinas_distintas(self):
+        from PySide6.QtCore import QPointF, QRectF
+        c = vidrio.camino_esquinas(QRectF(0, 0, 100, 40), [0, 20, 0, 20])
+        self.assertTrue(c.contains(QPointF(1, 1)))          # arriba izquierda: recta
+        self.assertFalse(c.contains(QPointF(99, 1)))        # arriba derecha: redondeada
+        self.assertTrue(c.contains(QPointF(50, 20)))
+
+
+if __name__ == "__main__":
+    unittest.main()

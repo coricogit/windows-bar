@@ -27,15 +27,6 @@ def ritmo(animaciones, luz):
     return base * 2 if luz != ENCHUFE else base
 
 
-def paso(animaciones, inactivo, oculto, luz):
-    """Décimas de segundo entre dibujos de Claudito."""
-    if oculto:
-        return 50
-    if inactivo or luz != ENCHUFE:
-        return 5
-    return {"completas": 1, "suaves": 2}.get(animaciones, 4)
-
-
 def fps_cava(animaciones, oculto, luz):
     """Fotogramas del visualizador (0: no hace falta el proceso)."""
     if oculto or luz == AHORRO:

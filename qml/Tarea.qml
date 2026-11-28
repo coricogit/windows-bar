@@ -32,6 +32,14 @@ Item {
     y: tarea.arrastrando && tarea.v ? tarea.ratonX - tarea.agarre - tarea.y : 0
   }
   readonly property var c: tema.colores
+  BorderImage {      // halo bajo el icono, sobre el paisaje del tema (ver Modulo.qml)
+    z: -1
+    visible: tarea.tema.halo !== undefined && tarea.tema.halo !== "" && !tarea.v
+    source: visible ? tarea.tema.halo : ""
+    x: -4; width: tarea.width + 8
+    height: tarea.height
+    border { left: 14; right: 14; top: 6; bottom: 6 }
+  }
   readonly property string estilo: tema.indicador
   readonly property real paso: tema.dock ? tema.icono + 16 : tema.burbujas ? alto : tema.compacto ? 32 : 42
   // Dock: los iconos crecen cuanto más cerca está el ratón, hacia dentro de la pantalla.
@@ -116,22 +124,30 @@ Item {
     font.pixelSize: 18
   }
 
-  // Indicador de abierta / activa: un trozo por ventana, hasta tres.
-  Row {
+  // Indicador de abierta / activa, el mismo en todos los temas (como Windows 11): una raya
+  // corta y tenue si está abierta, larga y del color de acento si es la activa. Con varias
+  // ventanas, un segundo trazo asoma detrás.
+  Item {
+    id: indicador
     visible: tarea.abierta && (tarea.estilo === "linea" || tarea.estilo === "punto")
+    readonly property bool varias: tarea.cuenta > 1
     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: tarea.tema.compacto ? 0 : 2 }
-    spacing: 2
-    Repeater {
-      model: Math.max(1, Math.min(3, tarea.cuenta))
-      Rectangle {
-        readonly property int n: Math.max(1, Math.min(3, tarea.cuenta))
-        width: tarea.estilo === "punto" ? 4 : (tarea.activa ? 22 : n > 1 ? 14 : 8) / n - (n > 1 ? 1 : 0)
-        height: tarea.estilo === "punto" ? 4 : tarea.tema.compacto ? 2 : 3
-        radius: tarea.tema.pixelado ? 0 : height / 2
-        color: tarea.activa ? tarea.c.acento : tarea.c.tenue
-        Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-        Behavior on color { ColorAnimation { duration: 140 } }
-      }
+    width: raya.width + (varias ? 4 : 0); height: raya.height
+    Rectangle {        // la segunda ventana, detrás
+      visible: indicador.varias
+      x: 4; width: raya.width; height: raya.height
+      radius: raya.radius
+      color: tarea.c.tenue
+      opacity: 0.45
+    }
+    Rectangle {
+      id: raya
+      width: tarea.activa ? 16 : 6
+      height: tarea.tema.compacto ? 2 : 3
+      radius: tarea.tema.pixelado ? 0 : height / 2
+      color: tarea.activa ? tarea.c.acento : tarea.c.tenue
+      Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+      Behavior on color { ColorAnimation { duration: 140 } }
     }
   }
   Rectangle {

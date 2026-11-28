@@ -9,6 +9,7 @@ Y lo que usa el instalador .exe (installer/windows-bar.iss):
     python instalado.py --parar              cierra la barra que haya y devuelve la de Windows
     python instalado.py --arranque si|no     arrancar esta copia con Windows
     python instalado.py --quitar             antes de desinstalar esta copia
+    python instalado.py --soltar-claude      quita de Claude Code lo que conectó el Claudito de antes
 """
 import ctypes
 import json
@@ -21,10 +22,11 @@ import winreg
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ)
-from barra import arranque, conectar, vigilante, win  # noqa: E402
+from barra import arranque, vigilante, win  # noqa: E402
 from barra.win import GUID, method, ole32  # noqa: E402
 
 DESTINO = os.path.join(os.environ["LOCALAPPDATA"], "Programs", "Windows Bar")
+# "claudito" ya no viene: se sigue apartando para que se borre la de las versiones de antes.
 PARTES = ("python", "barra", "claudito", "qml", "temas", "lib", "licenses", "barra.pyw", "version.txt", "windows-bar.ico",
           "LICENSE", "README.md", "PRIVACIDAD.md")
 NECESARIAS = ("python/pythonw.exe", "barra/win.py", "qml/Barra.qml", "temas/tokyo/tema.json", "barra.pyw", "version.txt")
@@ -62,8 +64,73 @@ def quitar(raiz=RAIZ):
         parar()
     if arranque.guardado() == arranque.orden():
         arranque.poner(False)
-    conectar.desconectar(os.path.join(raiz, "claudito"))
+    soltar_claude(raiz)
     shutil.rmtree(os.path.join(vigilante.carpeta(), "actualizacion"), ignore_errors=True)
+
+
+# ----- el Claudito de las versiones de antes -----
+
+def _ajustes_claude():
+    return os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude"),
+                        "settings.json")
+
+
+def sin_claudito_de(datos, raiz):
+    """settings.json de Claude Code sin los avisos ni la línea de estado que apuntan
+    al Claudito que traía la barra en `raiz`. Lo demás (también otro Claudito) se queda."""
+    dentro = os.path.join(raiz, "claudito").replace("\\", "/").lower() + "/"
+
+    def suyo(orden):
+        return isinstance(orden, str) and dentro in orden.replace("\\", "/").lower()
+    datos = dict(datos)
+    avisos = datos.get("hooks")
+    if isinstance(avisos, dict):
+        nuevos = {}
+        for evento, grupos in avisos.items():
+            if not isinstance(grupos, list):
+                nuevos[evento] = grupos
+                continue
+            quedan = []
+            for g in grupos:
+                if isinstance(g, dict) and isinstance(g.get("hooks"), list):
+                    hs = [h for h in g["hooks"] if not (isinstance(h, dict) and suyo(h.get("command")))]
+                    if hs:
+                        quedan.append({**g, "hooks": hs})
+                else:
+                    quedan.append(g)
+            if quedan:
+                nuevos[evento] = quedan
+        if nuevos:
+            datos["hooks"] = nuevos
+        else:
+            del datos["hooks"]
+    if isinstance(datos.get("statusLine"), dict) and suyo(datos["statusLine"].get("command")):
+        del datos["statusLine"]
+    return datos
+
+
+def soltar_claude(raiz=RAIZ):
+    """Hasta la 1.0.14 la barra traía a Claudito y podía conectarlo a Claude Code.
+    Sin su carpeta, esos avisos fallarían en cada sesión: se quitan."""
+    ruta = _ajustes_claude()
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            datos = json.load(f)
+    except (OSError, ValueError):
+        return False
+    if not isinstance(datos, dict):
+        return False
+    nuevos = sin_claudito_de(datos, raiz)
+    if nuevos == datos:
+        return False
+    try:
+        texto = json.dumps(nuevos, indent=2, ensure_ascii=False) + "\n"
+        with open(ruta + ".windows-bar-tmp", "w", encoding="utf-8") as f:
+            f.write(texto)
+        os.replace(ruta + ".windows-bar-tmp", ruta)
+        return True
+    except OSError:
+        return False
 
 
 # ----- poner los archivos -----
@@ -106,6 +173,7 @@ def poner(origen, destino, intentos=40, pausa=0.5):
     """Copia `origen` en `destino`. Si falla, queda la versión que había."""
     if not completa(origen):
         raise OSError("a la copia nueva le faltan archivos")
+    soltar_claude(destino)
     os.makedirs(destino, exist_ok=True)
     for i in range(intentos):
         try:
@@ -264,3 +332,5 @@ if __name__ == "__main__":
                 arranque.poner(si)
         if "--quitar" in a:
             quitar()
+        if "--soltar-claude" in a:
+            soltar_claude()

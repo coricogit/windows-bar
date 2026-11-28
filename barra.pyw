@@ -9,6 +9,7 @@ cierra o se cuelga. Salida de emergencia: Ctrl+Alt+Mayús+B.
 """
 import argparse
 import base64
+import copy
 import json
 import os
 import subprocess
@@ -21,14 +22,14 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 
 from PySide6.QtCore import (Property, QAbstractListModel, QByteArray, QEvent, QFileInfo, QLockFile, QModelIndex,  # noqa: E402
-                            QObject, QPoint, QRect, QSize, Qt, QTimer, QUrl, Signal, Slot)
+                            QObject, QPoint, QRect, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal, Slot)
 from PySide6.QtGui import QAction, QColor, QCursor, QGuiApplication, QIcon, QImage, QPainter  # noqa: E402
 from PySide6.QtQml import QQmlComponent, QQmlContext, QQmlEngine  # noqa: E402
 from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRendererInterface  # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
-from PySide6.QtWidgets import QApplication, QFileIconProvider, QInputDialog, QMenu, QMessageBox, QWidget  # noqa: E402
+from PySide6.QtWidgets import QApplication, QFileDialog, QFileIconProvider, QInputDialog, QMenu, QMessageBox, QWidget  # noqa: E402
 
-from barra import (reposo, actualizar, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, calendario, cielo, claudito, conectar, iconos, isla, menu as menu_ajustes, musica, panel_claude, paneles, programas, red, saltos, sesiones, sistema, sitio, temas, tiempo,  # noqa: E402
+from barra import (reposo, actualizar, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, calendario, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
                    vidrio, vista as previa, win)
 
 DATOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas")
@@ -309,12 +310,10 @@ class Barra(QObject):
     cuentaCambio = Signal()
     concentracionCambio = Signal()
     escalaCambio = Signal()
-    claudeCambio = Signal()
     musicaCambio = Signal()
     animarCambio = Signal()
     escritorioCambio = Signal()
     tituloCambio = Signal()
-    ropaCambio = Signal()
     momentoCambio = Signal()
     ritmoCambio = Signal()
     bandejaCambio = Signal()
@@ -327,8 +326,6 @@ class Barra(QObject):
     _ciudad = Signal(object)
     _musica = Signal(object)
     _bandeja = Signal(object)
-    _uso = Signal(object)
-    _ventana_claude = Signal(object)
     _apps = Signal(object)
 
     def __init__(self, app, vista=False):
@@ -351,8 +348,6 @@ class Barra(QObject):
         self._oculto, self._luz = False, reposo.ENCHUFE      # nadie ve la barra; con qué corriente va
         self._elegido, self.novedades = None, None
         self._datos = {"cpu": 0, "ram": 0, "gpu": -1, "volumen": 0, "silencio": False}
-        self._claude = {"modo": "sleep", "texto": ""}
-        self._ropa = {"gorro": "", "traje": ""}
         self._cancion = dict(musica.NADA)
         self._animar = True
         self._titulo = ""
@@ -361,14 +356,12 @@ class Barra(QObject):
         self._plena = {}
         self.cpu, self.gpu, self.vol = sistema.Cpu(), sistema.Gpu(), sistema.Volume()
         self.red, self._red, self._vuelta_red = red.Red(), {}, 0
-        self.claudito = claudito.Claudito()
-        self._personaje = claudito.copia_personaje(os.path.join(DATOS, "claudito")) if self.claudito.disponible else ""
         self.de_windows = anclados()
         self.fijos = cfg.lista_fijos(self.ajustes, self.de_windows)
         self.previa = None
         self._calendario = None
         # Isla dinámica: lo último visto de cada cosa, para avisar solo de cambios.
-        self._isla = self._ult_cancion = self._modo_claude = self._red_antes = self._bat_antes = None
+        self._isla = self._ult_cancion = self._red_antes = self._bat_antes = None
         self._portada_cruda, self._aviso_cancion = b"", None
         self._concentrado, self._concentrado_por_pomodoro = False, False
         self._ajustes_vista = self._menu = self._estudio_menu = None
@@ -387,12 +380,6 @@ class Barra(QObject):
         self._orden = {}            # cuándo se vio cada programa
         self._arrastre = 0          # desde cuándo se arrastra un botón; 0 si no
         self._ids = {}              # ventana -> identificador de app de la Tienda
-        self.panel_claude = None
-        self._uso_datos, self._uso_hora, self._uso_hilo = None, 0, None
-        self._uso.connect(self._set_uso)
-        self._ventana_claude.connect(self._activar_claude)     # un método: corre en el hilo de Qt
-        self._sitio_claude = None
-        self._t_claude = QTimer(self, singleShot=True, interval=350, timeout=self._mostrar_claude)
         self._centrado, self._apariencia = temas.windows_centrado(), temas.apariencia_windows()
         self.fondo = vidrio.fondo = vidrio.Fondo()
         self.temaCambio.connect(self._zonas_vidrio)
@@ -415,14 +402,10 @@ class Barra(QObject):
     def arrancar(self):
         self.musica = musica.Musica(self._musica.emit)
         self._t_sis = QTimer(self, interval=2000, timeout=self._sistema)
-        self._t_cl = QTimer(self, interval=900, timeout=self._leer_claude)
-        self._t_ropa = QTimer(self, interval=5000, timeout=self._leer_ropa)
-        self._t_ropa.start()
-        self._leer_ropa()
         self._t_tema = QTimer(self, interval=10000, timeout=self._revisar_tema)
         self._t_ven = QTimer(self, interval=1200, timeout=self.actualizar_ventanas)
         self._t_pronto = QTimer(self, interval=60, singleShot=True, timeout=self.actualizar_ventanas)
-        for t in (self._t_sis, self._t_cl, self._t_tema, self._t_ven):
+        for t in (self._t_sis, self._t_tema, self._t_ven):
             t.start()
         if not self.vista:
             self._t_arranque = QTimer(self, interval=5 * 60 * 1000, timeout=self._vigilar_arranque)
@@ -456,7 +439,6 @@ class Barra(QObject):
         if self.ajustes["esconder"]:
             self._t_raton.start()
         self._sistema()
-        self._leer_claude()
         self.actualizar_ventanas()
 
     # ----- ajustes y temas -----
@@ -535,8 +517,8 @@ class Barra(QObject):
                  self.vista, self._es_estudio, repr(self._contraste), repr(self._apariencia), repr(self._camaleon),
                  id(self._pix_fondo), len(self._pix_fondo),
                  repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"], a["formatos"].get(self._elegido),
-                       a["opacidad"], a["disenos"], a["sistema"], a["claudito"], a["iconos"], a["icono"],
-                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"]]))
+                       a["opacidad"], a["disenos"], a["sistema"], a["iconos"], a["icono"],
+                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["halo"], a["separar"]]))
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
         t = self._calcular_tema()
@@ -555,7 +537,7 @@ class Barra(QObject):
                                          self.ajustes["opacidad"], detras)
         t = temas.con_posicion(t, self.ajustes["posicion"])
         # Lo elegido en Widgets manda sobre el formato y la posición.
-        t = temas.con_widgets(t, self.ajustes["disenos"], self.ajustes["sistema"], self.ajustes["claudito"])
+        t = temas.con_widgets(t, self.ajustes["disenos"], self.ajustes["sistema"])
         t = temas.con_concentracion(t, self._concentrado)
         t = iconos.con_iconos(t, self.ajustes["iconos"])
         t = temas.con_icono(t, self._tono_fondo if self.ajustes["icono"] == "fondo" or t["vidrio"] or t["adapta"] else None)
@@ -565,14 +547,47 @@ class Barra(QObject):
         t = temas.con_alineacion(t, self._centrado if al == "windows" else al == "centro")
         # WCAG 2.1 AA: siempre lo último, sobre los colores finales. Con un tema de contraste
         # de Windows mandan sus colores, tal como los eligió la persona.
-        return temas.con_alto_contraste(t, self._contraste) if self._contraste else temas.con_accesible(t)
+        t = temas.con_alto_contraste(t, self._contraste) if self._contraste else temas.con_accesible(t)
+        return self._con_retoques(t)
+
+    def _con_retoques(self, t):
+        """Acrílico tras las barras translúcidas, halo bajo los iconos sobre el paisaje y
+        rayas entre zonas del dock (pestaña Forma)."""
+        a = self.ajustes
+        # Translúcida: el acrílico crece con la opacidad; en «Transparente» no hay (se ve todo lo de detrás).
+        op = a["opacidad"] if t["translucida"] else 100
+        acrilico = bool(a["acrilico"] and t["translucida"] and 0 < op < 100 and not self._contraste)
+        halo = ""
+        if a["halo"] and t.get("fondoUrl") and not t["vertical"] and not self._contraste:
+            halo = self._halo(t["colores"]["isla" if t["dentro"] else "fondo"])
+        return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, op / 60) if acrilico else 0.0, "halo": halo,
+                "separar": bool(a["separar"] and t["unica"])}
+
+    def _halo(self, color):
+        """El halo del color de la barra (vidrio.halo), guardado una vez por color. Tan opaco
+        como la barra: en una barra transparente no hay halo (eran recuadros grises)."""
+        q = QColor(color)
+        alfa = q.alphaF()
+        if alfa < 0.05:
+            return ""
+        q.setAlpha(255)
+        nombre = f"halo_{q.name()[1:]}_{round(alfa * 100)}"
+        if self.almacen.get(nombre) is None:
+            self.almacen.poner(nombre, vidrio.halo(q, fuerza=0.9 * alfa))
+        return self.almacen.url(nombre)
+
+    def _set_retoque(self, k, si):
+        self.ajustes[k] = si
+        self._guardar()
+        self.temaCambio.emit()
+        self._zonas_vidrio()
 
     def _zonas_vidrio(self):
         """Qué trozos del fondo hacen falta: los de las barras a la vista."""
         if self.vista:
             return
         t = self._get_tema()
-        activo = bool(t["vidrio"] or t["adapta"]) and self._animar
+        activo = bool(t["vidrio"] or t["adapta"] or t.get("acrilico")) and self._animar
         zonas = [p.zona_real() for p in self.paneles] if activo else []
         self.fondo.poner(zonas, self.ajustes["vidrio"], activo and bool(zonas))
 
@@ -692,7 +707,7 @@ class Barra(QObject):
         ids = list(self.temas)
         self.elegir(ids[(ids.index(self._elegido) + paso) % len(ids)])
 
-    # ----- sistema, música, Claudito -----
+    # ----- sistema y música -----
     def _sistema(self):
         if not self._animar:          # modo juego
             return
@@ -1039,30 +1054,6 @@ class Barra(QObject):
 
     cancion = Property("QVariantMap", lambda self: self._cancion, notify=musicaCambio)
 
-    def _leer_claude(self):
-        if self.claudito.disponible and self._animar:
-            d = self.claudito.leer()
-            if self.panel_claude and self.panel_claude.isVisible():
-                self.panel_claude.poner(self.claudito.sesiones, self._uso_datos)
-            if d and d != self._claude:
-                self._claude = d
-                self.claudeCambio.emit()
-            if d:
-                modo, self._modo_claude = self._modo_claude, d.get("modo")
-                if modo is not None and d.get("modo") == "waiting" and modo != "waiting":
-                    self._avisar({"icono": "", "tipo": "info", "importante": True, "titulo": "Claude te espera", "detalle": d.get("texto", ""),
-                                  "hacer": lambda: self.ir_a_claude()})
-
-    def _leer_ropa(self):
-        r = self.claudito.ropa()
-        if r != self._ropa:
-            self._ropa = r
-            self.ropaCambio.emit()
-
-    ropa = Property("QVariantMap", lambda self: self._ropa, notify=ropaCambio)
-    claude = Property("QVariantMap", lambda self: self._claude, notify=claudeCambio)
-    personaje = Property(str, lambda self: QUrl.fromLocalFile(self._personaje).toString()
-                         if self.claudito.disponible else "", constant=True)
     mes = Property(int, lambda self: time.localtime().tm_mon, notify=momentoCambio)
     def _set_animaciones(self, a):
         self.ajustes["animaciones"] = a
@@ -1077,10 +1068,6 @@ class Barra(QObject):
     ritmo = Property(int, lambda self: reposo.ritmo(self._animaciones(), self._luz), notify=ritmoCambio)
     mover = Property(bool, lambda self: reposo.mover(self._animar, self._animaciones(), self._inactivo,
                                                      self._oculto, self._luz), notify=ritmoCambio)
-
-    # Cada cuántas décimas de segundo se redibuja Claudito.
-    paso = Property(int, lambda self: reposo.paso(self._animaciones(), self._inactivo, self._oculto, self._luz),
-                    notify=ritmoCambio)
 
     def _ver_inactividad(self):
         """Tras un rato sin tocar nada, con la pantalla bloqueada o la barra escondida, los dibujos se paran;
@@ -1098,105 +1085,6 @@ class Barra(QObject):
 
     # Falso en modo juego: nada se anima ni se consulta.
     animar = Property(bool, lambda self: self._animar, notify=animarCambio)
-
-    # ----- Claudito interactivo -----
-    @Slot(float, float)
-    def claude_entrar(self, x, y):
-        self._quitar_previa()
-        self._sitio_claude = (x, y)
-        self._t_claude.start()
-
-    @Slot()
-    def claude_salir(self):
-        self._sitio_claude = None
-        self._t_claude.stop()
-        if self.panel_claude:
-            self.panel_claude.pronto()
-
-    def _mostrar_claude(self):
-        if not self._sitio_claude:
-            return
-        x, y = self._sitio_claude
-        if not self.panel_claude:
-            self.panel_claude = panel_claude.Panel(self.ir_a_claude)
-        self.panel_claude.mostrar(self.claudito.sesiones, self._uso_datos, self.sitio(x, y), self._get_tema())
-        self._pedir_uso()
-
-    def _pedir_uso(self):
-        if time.monotonic() - self._uso_hora < 30 and self._uso_datos or not self.claudito.disponible or self._uso_hilo and self._uso_hilo.is_alive():
-            return
-        self._uso_hilo = threading.Thread(target=self._calcular_uso, daemon=True)
-        self._uso_hilo.start()
-
-    def _calcular_uso(self):
-        try:
-            r = subprocess.run([sys.executable.replace("pythonw.exe", "python.exe"),
-                                os.path.join(AQUI, "barra", "uso.py")], capture_output=True, text=True, timeout=180,
-                               stdin=subprocess.DEVNULL, creationflags=SIN_CONSOLA)
-            if r.returncode:
-                raise ValueError(r.stderr[-1500:])
-            self._uso.emit(json.loads(r.stdout))
-        except (OSError, ValueError, subprocess.TimeoutExpired) as e:
-            if not self._uso_datos:             # si ya había un dato, se queda
-                registrar(f"uso de Claude: {e}")
-                self._uso.emit({"error": True})
-        except RuntimeError:
-            pass                                # la barra se está cerrando
-
-    def _set_uso(self, d):
-        self._uso_datos, self._uso_hora = d, time.monotonic() - (25 if d.get("error") else 0)
-        if self.panel_claude and self.panel_claude.isVisible():
-            self.panel_claude.poner(self.claudito.sesiones, d)
-
-    def _boton_conectar(self):
-        """Solo si no está conectado: el Claudito completo ya lo conecta al instalarse."""
-        if not conectar.hay_claude_code():
-            return []
-        avisos = conectar.estado()["avisos"]
-        if avisos == "no":
-            return [{"texto": "Conectar Claude Code", "hacer": lambda: QTimer.singleShot(0, self._conectar)}]
-        return [{"texto": "Desconectar Claude Code", "hacer": self._desconectar}] if avisos == "nuestra" else []
-
-    def _aviso(self, texto, botones=QMessageBox.StandardButton.Ok):
-        d = QMessageBox(QMessageBox.Icon.Information, "Claudito", texto, botones)
-        d.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
-        QTimer.singleShot(0, lambda: win.user32.SetForegroundWindow(int(d.winId())))
-        return QMessageBox.StandardButton(d.exec())
-
-    def _conectar(self):
-        b = QMessageBox.StandardButton
-        if self._aviso("Para que Claudito vea tus sesiones y los límites del plan, se añaden sus avisos y su línea de estado "
-                       "al settings.json de Claude Code (si ya tienes otra línea de estado, se respeta). Antes se guarda una "
-                       "copia, settings.json.claudito-backup, y se quita en este mismo menú o al desinstalar.\n\n¿Conectar?",
-                       b.Yes | b.No) != b.Yes:
-            return
-        fallo = conectar.conectar()
-        self._uso_datos = None
-        self._aviso("No se pudo conectar:\n" + fallo if fallo else
-                    "Conectado. Las sesiones nuevas de Claude Code lo usarán; en una ya abierta, escribe /hooks una vez.")
-
-    def _desconectar(self):
-        conectar.desconectar()
-        self._uso_datos = None
-
-    def _activar_claude(self, h):
-        win.activate(h)
-
-    @Slot()
-    @Slot(str)
-    def ir_a_claude(self, sesion=""):
-        """Trae al frente la ventana de esa sesión, o de la que te necesita."""
-        if self.panel_claude:
-            self.panel_claude.hide()
-        lista = self.claudito.sesiones
-        sesion = sesion or self.claudito.actual or (lista[0]["id"] if lista else "")
-
-        def buscar():
-            pid = sesiones.pid_de(sesion) if sesion else None
-            h = sesiones.ventana_de(pid) if pid else None
-            if h:
-                self._ventana_claude.emit(h)
-        threading.Thread(target=buscar, daemon=True).start()
 
     titulo = Property(str, lambda self: self._titulo, notify=tituloCambio)
 
@@ -1261,7 +1149,6 @@ class Barra(QObject):
             p.mostrar(p.pantalla_real() not in self._plena, self._vueltas % 4 == 0)
         if self._plena:
             self._quitar_previa()
-            self.claude_salir()
         animar = not self._plena
         if animar != self._animar:
             self._animar = animar
@@ -1655,18 +1542,6 @@ class Barra(QObject):
         if cual == "clima":
             self._pedir_tiempo()
 
-    def _set_claudito(self, si):
-        self.ajustes["claudito"] = si
-        self._guardar()
-        self.temaCambio.emit()
-
-    def _set_claudito_modo(self, modo):
-        self.ajustes["claudito"] = modo != "no"
-        if modo != "no":
-            self.ajustes["disenos"]["claudito"] = modo
-        self._guardar()
-        self.temaCambio.emit()
-
     def _set_diseno(self, cual, k):
         self.ajustes["disenos"][cual] = k
         self._guardar()
@@ -1862,7 +1737,6 @@ class Barra(QObject):
     @Slot()
     def menu(self):
         self._quitar_previa()
-        self.claude_salir()
         if time.monotonic() - self._menu_cerrado < 0.3:
             return                  # el mismo clic que lo cerró
         QTimer.singleShot(0, self._abrir_selector)
@@ -1882,6 +1756,7 @@ class Barra(QObject):
             self._ajustes_vista.hide()
             return
         self._menu.refrescar(self._contexto_menu())
+        self._poner_fondo_menu()
         self._colocar_menu()
         v = self._ajustes_vista
         v.show()
@@ -1906,7 +1781,8 @@ class Barra(QObject):
         carpeta = os.path.join(DATOS, "miniaturas")
         self._estudio_menu = menu_ajustes.Estudio(estudio, base, carpeta)       # la vista previa
         self._fabrica_menu = menu_ajustes.Estudio(estudio, base, carpeta)       # las miniaturas (solo si faltan)
-        self._menu = menu_ajustes.Menu(self._datos_menu, self._estudio_menu, carpeta, self.almacen, self._fabrica_menu)
+        self._menu = menu_ajustes.Menu(self._datos_menu, self._estudio_menu, carpeta, self.almacen, self._fabrica_menu,
+                                        estado=(self._estado_ajustes, self._poner_ajustes))
         self._menu.cerrarPedido.connect(lambda: self._ajustes_vista.hide())
         self._menu.pulsado.connect(self._menu_pulsado)
         v = QQuickView(self.motor, None)
@@ -1993,7 +1869,139 @@ class Barra(QObject):
         a = self.ajustes
         return [self._elegido, a["variantes"].get(self._elegido, "tema"), a["formatos"].get(self._elegido, "tema"),
                 self._momento, a["integrado"], bool(self._contraste), a["iconos"], a["alineacion"], a["disenos"],
-                [a[k] for k in ("widgets", "sistema", "cava", "claudito", "barra_busqueda", "vista_tareas")], a["medidores"], 1]
+                [a[k] for k in ("widgets", "sistema", "cava", "barra_busqueda", "vista_tareas")], a["medidores"], 1]
+
+    # ----- los ajustes enteros: deshacer, importar, exportar, restablecer -----
+    def _estado_ajustes(self):
+        """Una copia de los ajustes, para deshacer (barra/menu.py)."""
+        return copy.deepcopy(self.ajustes)
+
+    def _poner_ajustes(self, nuevos):
+        """Pone unos ajustes enteros (deshacer, importar, restablecer) y hace lo que
+        haría cada opción al cambiar: esconderse, atajos, posición, arranque..."""
+        antes, self.ajustes = self.ajustes, copy.deepcopy(nuevos)
+        self._guardar()
+
+        def cambio(k):
+            return antes.get(k) != self.ajustes.get(k)
+        if cambio("esconder"):
+            self._set_esconder(self.ajustes["esconder"])
+        if cambio("modo_juego"):
+            self._set_juego(self.ajustes["modo_juego"])
+        if cambio("buscador"):
+            self._poner_atajo_buscar()
+        if cambio("isla") and not self.ajustes["isla"] and self._isla:
+            self._isla.hide()
+        if cambio("agrupar") or cambio("pantallas"):
+            self._quitar_previa()
+            self.actualizar_ventanas()
+        if cambio("arranque") and self.ajustes["arranque"] in ("si", "no") and not self.vista:
+            arranque.poner(self.ajustes["arranque"] == "si")
+        if cambio("posicion"):
+            self._set_posicion(self.ajustes["posicion"])
+        if cambio("widgets") or cambio("ciudad"):
+            self._pedir_tiempo()
+        self._zonas_vidrio()
+        self._aplicar_tema(self._tema_que_toca())
+        for s in (self.musicaCambio, self.ritmoCambio, self.animarCambio):
+            s.emit()
+
+    # Lo que es de este equipo: al importar se queda el de aquí; al restablecer, también.
+    DEL_EQUIPO = ("fijados", "quitados", "orden", "ocultos", "lanzados", "intentos", "arranque")
+    CONSERVAR = DEL_EQUIPO + ("ciudad", "actualizar")
+
+    def _restablecer_ajustes(self):
+        nuevos = cfg.normalizar({}, self.temas, temas.FORMATOS)
+        for k in self.CONSERVAR:
+            nuevos[k] = copy.deepcopy(self.ajustes[k])
+        self._poner_ajustes(nuevos)
+
+    def _contar(self, titulo, detalle, error=False):
+        """Cómo fue algo que se hizo fuera del menú: en la isla o, sin ella, en una ventanita."""
+        if self.ajustes["isla"] and not self._concentrado and self._animar:
+            self._avisar({"icono": "" if error else "", "tipo": "error" if error else "ok",
+                          "importante": error, "titulo": titulo, "detalle": detalle})
+            return
+        d = QMessageBox(QMessageBox.Icon.Warning if error else QMessageBox.Icon.Information, titulo, detalle)
+        d.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
+        d.exec()
+
+    def _carpeta_documentos(self):
+        return QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation) or os.path.expanduser("~")
+
+    def _exportar_ajustes(self):
+        ruta, _ = QFileDialog.getSaveFileName(None, "Exportar los ajustes de la barra",
+                                              os.path.join(self._carpeta_documentos(), "windows-bar-ajustes.json"),
+                                              "Ajustes de Windows Bar (*.json)")
+        if not ruta:
+            return
+        datos = {k: v for k, v in self.ajustes.items() if k not in ("intentos", "lanzados")}
+        try:
+            cfg.guardar(ruta, datos)
+        except OSError as e:
+            self._contar("No se pudieron exportar", str(e), error=True)
+            return
+        self._contar("Ajustes exportados", os.path.basename(ruta))
+
+    def _importar_ajustes(self):
+        ruta, _ = QFileDialog.getOpenFileName(None, "Importar ajustes de la barra", self._carpeta_documentos(),
+                                              "Ajustes de Windows Bar (*.json)")
+        if not ruta:
+            return
+        d = cfg.leer(ruta)
+        if not isinstance(d, dict) or not any(k in cfg.DEFECTO for k in d):
+            self._contar("No se pudieron importar", "Ese archivo no tiene ajustes de la barra.", error=True)
+            return
+        try:
+            cfg.guardar(os.path.join(DATOS, "ajustes.antes-importar.json"), self.ajustes)
+        except OSError:
+            pass
+        nuevos = cfg.normalizar({**self.ajustes, **d}, self.temas, temas.FORMATOS)
+        for k in self.DEL_EQUIPO:
+            nuevos[k] = copy.deepcopy(self.ajustes[k])
+        self._poner_ajustes(nuevos)
+        self._contar("Ajustes importados", "Los de antes están en ajustes.antes-importar.json")
+
+    # ----- versión y actualizaciones, para la pestaña General -----
+    def _version_y_estado(self):
+        if self.novedades:
+            return self.novedades.version, self.novedades.estado()
+        try:
+            with open(os.path.join(AQUI, "installer", "version.txt"), encoding="ascii") as f:
+                v = f.read().strip()
+        except OSError:
+            v = ""
+        return v, "Copia del código: se actualiza con git, no sola."
+
+    def _buscar_novedades(self):
+        if not self.novedades:
+            return
+        self.novedades.buscar(forzar=True)
+        vueltas = [0]
+
+        def mirar():
+            vueltas[0] += 1
+            v = self._ajustes_vista
+            if v is not None and v.isVisible():
+                self._menu.refrescar(self._contexto_menu())
+            if self.novedades.buscando() and vueltas[0] < 40:
+                QTimer.singleShot(1000, mirar)
+        QTimer.singleShot(300, mirar)
+
+    def _poner_fondo_menu(self):
+        """Tu fondo de escritorio tras la vista previa del menú: la franja de abajo de la pantalla."""
+        s = QGuiApplication.screenAt(QCursor.pos()) or self.app.primaryScreen()
+        g, f = s.geometry(), s.devicePixelRatio()
+        an = round(g.width() * f)
+        al = max(1, an // 6)
+        x, y = round(g.x() * f), round((g.y() + g.height()) * f) - al
+        try:
+            img = vidrio.foto_escritorio(x, y, an, al)
+        except Exception:
+            img = QImage()
+        if not img.isNull() and img.width() > 1400:
+            img = img.scaledToWidth(1400, Qt.TransformationMode.SmoothTransformation)
+        self._menu.poner_fondo(img)
 
     def _colores_menu(self, t):
         """Los del menú, opacos, con contraste WCAG: texto 4,5:1 y lo que marca (acento, foco) 3:1."""
@@ -2010,7 +2018,9 @@ class Barra(QObject):
         sobre = "#000000" if temas.contraste(ac[:3], (0, 0, 0)) >= temas.contraste(ac[:3], (1, 1, 1)) else "#FFFFFF"
         suave = tuple(x * 0.82 + y * 0.18 for x, y in zip(tarjeta, ac[:3]))
         borde = c["borde"] if temas.rgb(c["borde"])[3] > 0 else c["tenue"]
-        return {"fondo": temas._hex(*fondo), "tarjeta": temas._hex(*tarjeta), "tarjetaEncima": temas._hex(*encima),
+        # La barra sobre el hueco de las baldosas: el fondo de las miniaturas de un módulo.
+        barra_ = tuple(x * f[3] + y * (1 - f[3]) for x, y in zip(f[:3], hueco))
+        return {"fondo": temas._hex(*fondo), "barra": temas._hex(*barra_), "tarjeta": temas._hex(*tarjeta), "tarjetaEncima": temas._hex(*encima),
                 "hueco": temas._hex(*hueco), "acentoSuave": temas._hex(*suave),
                 "texto": temas.ajustar(c["texto"], bases + [suave], temas.TEXTO),
                 "tenue": temas.ajustar(c["tenue"], bases, temas.TEXTO),
@@ -2059,17 +2069,25 @@ class Barra(QObject):
             fondo = temas._hex(*temas.rgb(c["fondo"])[:3])
             return [fondo, c["acento"], c["texto"]]
 
+        def para_todos(clave_, nombres, actual, que):
+            """El aviso antes de copiar el formato o los colores de este tema a todos."""
+            otros = [x["nombre"] for k, x in self.temas.items() if k != el and a[clave_].get(k, "tema") != actual]
+            if not otros:
+                return None
+            lista = ", ".join(otros[:-1]) + (" y " if len(otros) > 1 else "") + otros[-1]
+            return (f"{lista} {'tiene' if len(otros) == 1 else 'tienen'} {que} propio. "
+                    f"Pasarán a «{nombres.get(actual, actual)}».", f"Cambiar en los {len(self.temas)} temas")
+
         tema_ = [{"titulo": "Tema", "tipo": "temas",
-                  "opciones": [op(x["nombre"], k == el, lambda k=k: self.elegir(k), [["tema", k]],
-                                  imagen=QUrl.fromLocalFile(os.path.join(x["carpeta"], "miniatura.png")).toString())
+                  "opciones": [op(x["nombre"], k == el, lambda k=k: self.elegir(k), [["tema", k]], proporcion=6,
+                                  provisional=QUrl.fromLocalFile(os.path.join(x["carpeta"], "miniatura.png")).toString())
                                for k, x in self.temas.items()]},
                  {"titulo": "Cuándo", "tipo": "interruptores",
                   "opciones": [marca("Cambiar de tema según la hora", a["auto"], self._set_auto)]}]
         forma = [{"titulo": "Posición", "tipo": "posicion",
                   "opciones": [op(n, k == a["posicion"], lambda k=k: self._set_posicion(k), muestra=k) for k, n in sitio.LADOS.items()]},
-                 {"titulo": "Formato de " + t["nombre"], "tipo": "imagenes",
-                  "opciones": [op(n, k == formato, lambda k=k: self._set_formato(k), [["formatos." + el, k]], "~inicio",
-                                  cambios_miniatura=[["disenos.claudito", "quieto"]])
+                 {"titulo": "Formato de " + t["nombre"], "tipo": "imagenes", "columnas": 3,      # tiras largas: más grandes
+                  "opciones": [op(n, k == formato, lambda k=k: self._set_formato(k), [["formatos." + el, k]], "~inicio")
                                for k, n in temas.FORMATOS.items()]},
                  {"titulo": "Colores de " + t["nombre"], "tipo": "colores",
                   "opciones": [op(n, k == variante, lambda k=k: self._set_variante(k), [["variantes." + el, k]], muestra=muestras(k))
@@ -2086,14 +2104,26 @@ class Barra(QObject):
                   "opciones": [op("Siempre a la vista", not a["esconder"], lambda: self._set_esconder(False)),
                                op("Se esconde sola", a["esconder"], lambda: self._set_esconder(True))]},
                  {"titulo": "Más", "tipo": "interruptores",
-                  "opciones": [marca("Como Windows (los temas, solo en el color y un paisaje suave)", a["integrado"], self._set_integrado)]},
+                  "opciones": [marca("Como Windows (los temas, solo en el color y un paisaje suave)", a["integrado"], self._set_integrado),
+                               *([marca("Difuminar lo de detrás (acrílico)", a["acrilico"], lambda v: self._set_retoque("acrilico", v))]
+                                 if t["translucida"] else []),
+                               *([marca("Aclarar el paisaje detrás de los iconos", a["halo"], lambda v: self._set_retoque("halo", v))]
+                                 if t.get("fondoUrl") or self.temas[el].get("fondoUrl") else []),
+                               marca("Separar zonas con una raya (dock e isla)", a["separar"], lambda v: self._set_retoque("separar", v))]},
                  {"titulo": "Para todos los temas", "tipo": "botones",
-                  "opciones": [{"texto": "Usar este formato en todos", "hacer": self._formato_para_todos},
-                               {"texto": "Usar estos colores en todos", "hacer": self._variante_para_todos}]}]
-        hora = [{"titulo": "Hora y fecha", "tipo": "imagenes", "opciones": disenos("hora", None, "reloj", con_oculto=False)}]
-        widgets = [{"titulo": "Tiempo", "tipo": "imagenes",
+                  "opciones": [{"texto": "Usar este formato en todos", "hacer": self._formato_para_todos,
+                                "confirmar": para_todos("formatos", temas.FORMATOS, formato, "su formato")},
+                               {"texto": "Usar estos colores en todos", "hacer": self._variante_para_todos,
+                                "confirmar": para_todos("variantes", temas.VARIANTES, variante, "sus colores")}]}]
+        # Widgets: también la hora y el visualizador (antes, pestañas de una sola sección).
+        widgets = [{"titulo": "Hora y fecha", "tipo": "imagenes", "salto": "Hora",
+                    "opciones": disenos("hora", None, "reloj", con_oculto=False)},
+                   {"titulo": "Tiempo", "tipo": "imagenes", "salto": "Tiempo",
                     "opciones": disenos("clima", "widgets", "widgets", poner=lambda k: self._set_widget("clima", k))},
-                   {"titulo": "CPU, RAM y GPU", "tipo": "imagenes",
+                   {"titulo": "Ciudad del tiempo", "tipo": "botones",
+                    "opciones": [{"texto": a["ciudad"].get("nombre") or "Elegir…", "cierra": True,
+                                  "hacer": lambda: QTimer.singleShot(0, self._pedir_ciudad)}]},
+                   {"titulo": "CPU, RAM y GPU", "tipo": "imagenes", "salto": "CPU, RAM y GPU",
                     "opciones": disenos("medidor", "sistema", "sistema", extra=(("medidores_mini", False),),
                                         poner=lambda k: self._set_widget("medidor", k))}]
         if a["sistema"]:
@@ -2101,17 +2131,8 @@ class Barra(QObject):
                             "opciones": [marca(n, m in a["medidores"], lambda v, m=m: self._set_medidor(m))
                                          for m, n in (("cpu", "CPU"), ("ram", "RAM"), ("gpu", "GPU"))]
                             + [marca("Pequeños hasta que pasan del 75 %", a["medidores_mini"], lambda v: self._set_medidores_mini())]})
-        if self.claudito.disponible:
-            actual = a["disenos"].get("claudito", "tema") if a["claudito"] else "no"
-            widgets.append({"titulo": "Claudito", "tipo": "opciones",
-                            "opciones": [op(n, k == actual, lambda k=k: self._set_claudito_modo(k),
-                                            [["claudito", k != "no"]] + ([["disenos.claudito", k]] if k != "no" else []))
-                                         for k, n in {"no": "Oculto", **temas.CLAUDITO}.items()]})
-        widgets.append({"titulo": "Ciudad del tiempo", "tipo": "botones",
-                        "opciones": [{"texto": a["ciudad"].get("nombre") or "Elegir…", "cierra": True,
-                                      "hacer": lambda: QTimer.singleShot(0, self._pedir_ciudad)}]})
-        musica_ = [{"titulo": "Visualizador", "tipo": "imagenes",
-                    "opciones": disenos("cava", "cava", "musica", poner=lambda k: self._set_widget("cava", k))}]
+        widgets.append({"titulo": "Visualizador de música", "tipo": "imagenes", "salto": "Visualizador",
+                        "opciones": disenos("cava", "cava", "musica", poner=lambda k: self._set_widget("cava", k))})
         busqueda = [{"titulo": "Búsqueda", "tipo": "imagenes", "opciones": disenos("busqueda", "barra_busqueda", "buscar", por_defecto="auto")},
                     {"titulo": "Icono de búsqueda", "tipo": "imagenes",
                      "opciones": disenos("icono_busqueda", None, "buscar", extra=(("barra_busqueda", True),), por_defecto="windows", con_oculto=False)},
@@ -2130,42 +2151,50 @@ class Barra(QObject):
                     "opciones": [marca("Agrupar ventanas del mismo programa", a["agrupar"], self._set_agrupar)]},
                    *([{"titulo": "Orden", "tipo": "botones",
                        "opciones": [{"texto": "Restablecer el orden de los botones", "hacer": self._olvidar_orden}]}] if a["orden"] else [])]
-        mas = [{"titulo": "Funciones", "tipo": "interruptores",
-                "opciones": [marca("Atajos (Win+1…, Win+T, Win+B)", a["atajos"], self._set_atajos),
-                             marca("Modo juego", a["modo_juego"], self._set_juego),
-                             marca("Pincel en la barra", a["pincel"], self._set_pincel),
-                             marca("Isla dinámica", a["isla"], self._set_isla),
-                             marca("Buscador (Alt+Espacio)", a["buscador"], self._set_buscador),
-                             marca("Concentrarse durante el pomodoro", a["concentrar_pomodoro"], self._set_concentrar_pomodoro)]},
-               {"titulo": "Cuánto duran los avisos de la isla", "tipo": "opciones",
-                "opciones": chips({"normal": "Unos segundos", "larga": "Más tiempo", "fija": "Hasta que los cierre"},
-                                  a["isla_duracion"], self._set_isla_duracion)},
-               {"titulo": "Acciones", "tipo": "botones",
-                "opciones": [{"texto": "Dejar de concentrarse" if self._concentrado else "Concentrarse ahora",
-                              "hacer": lambda: self.concentrarse(not self._concentrado)},
-                             {"texto": "Pomodoro: {} + {} min".format(*a["pomodoro"]), "cierra": True,
-                              "hacer": lambda: QTimer.singleShot(0, lambda: self.abrir_buscador("pomodoro "))}]
-                + [{**b, "cierra": True} for b in self._boton_conectar()]},
-               {"titulo": "General", "tipo": "interruptores",
-                "opciones": [{"texto": "Arrancar con Windows", "marcado": con_windows, "hacer": lambda: self._set_arranque(not con_windows)},
-                             *(self.novedades.interruptor() if self.novedades else [])]},
-               {"titulo": "Windows", "tipo": "botones",
-                "opciones": [{**b, "cierra": True} for b in (self.novedades.boton() if self.novedades else [])] + [
-                    {"texto": "Administrador de tareas", "cierra": True, "hacer": lambda: win.press(0x11, 0x10, 0x1B)},
-                    {"texto": "Configuración de Windows", "cierra": True, "hacer": lambda: win.press(0x5B, 0x49)},
-                    {"texto": "Salir y volver a la barra de Windows", "cierra": True, "hacer": self.app.quit}]}]
+        # Lo de la columna «Rápido» (Concentración, Modo juego, Isla dinámica, Atajos) no se repite aquí.
+        funciones = [{"titulo": "Funciones", "tipo": "interruptores",
+                      "ayuda": "Concentración, modo juego, isla dinámica y atajos (Win+1…, Win+T, Win+B) están en «Rápido», "
+                               "abajo a la izquierda.",
+                      "opciones": [marca("Buscador (Alt+Espacio)", a["buscador"], self._set_buscador),
+                                   marca("Pincel en la barra", a["pincel"], self._set_pincel),
+                                   marca("Concentrarse durante el pomodoro", a["concentrar_pomodoro"], self._set_concentrar_pomodoro)]},
+                     {"titulo": "Cuánto duran los avisos de la isla", "tipo": "opciones",
+                      "opciones": chips({"normal": "Unos segundos", "larga": "Más tiempo", "fija": "Hasta que los cierre"},
+                                        a["isla_duracion"], self._set_isla_duracion)},
+                     {"titulo": "Pomodoro", "tipo": "botones",
+                      "opciones": [{"texto": "Pomodoro: {} + {} min".format(*a["pomodoro"]), "cierra": True,
+                                    "hacer": lambda: QTimer.singleShot(0, lambda: self.abrir_buscador("pomodoro "))}]}]
+        version, estado = self._version_y_estado()
+        general = [{"titulo": "Windows Bar " + version, "tipo": "botones", "ayuda": estado,
+                    "opciones": ([{**b, "cierra": True} for b in (self.novedades.boton() if self.novedades else [])]
+                                 or ([{"texto": "Buscar actualizaciones", "hacer": self._buscar_novedades}]
+                                     if self.novedades and a["actualizar"] else []))},
+                   {"titulo": "Al empezar", "tipo": "interruptores",
+                    "opciones": [{"texto": "Arrancar con Windows", "marcado": con_windows, "hacer": lambda: self._set_arranque(not con_windows)},
+                                 *(self.novedades.interruptor() if self.novedades else [])]},
+                   {"titulo": "Tus ajustes", "tipo": "botones",
+                    "ayuda": "Exportar los guarda en un archivo para llevarlos a otro equipo. Restablecer devuelve los de "
+                             "fábrica y conserva tus programas anclados, su orden y tu ciudad.",
+                    "opciones": [{"texto": "Exportar…", "cierra": True, "hacer": lambda: QTimer.singleShot(0, self._exportar_ajustes)},
+                                 {"texto": "Importar…", "cierra": True, "hacer": lambda: QTimer.singleShot(0, self._importar_ajustes)},
+                                 {"texto": "Restablecer", "hacer": self._restablecer_ajustes, "peligro": True,
+                                  "confirmar": ("Vuelven los ajustes de fábrica: tema, forma, widgets y funciones. "
+                                                "Se quedan tus programas anclados, su orden y tu ciudad.", "Restablecer")}]},
+                   {"titulo": "Windows", "tipo": "botones",
+                    "opciones": [{"texto": "Administrador de tareas", "cierra": True, "hacer": lambda: win.press(0x11, 0x10, 0x1B)},
+                                 {"texto": "Configuración de Windows", "cierra": True, "hacer": lambda: win.press(0x5B, 0x49)},
+                                 {"texto": "Salir y volver a la barra de Windows", "cierra": True, "hacer": self.app.quit}]}]
         g = (QGuiApplication.screenAt(QCursor.pos()) or self.app.primaryScreen()).availableGeometry()
         return {
             "colores": self._colores_menu(t), "escala": self._escala,
             "radio": {1: 0, 2: 8, 3: 4}.get(self.esquinas_menus(), 8), "maxAlto": g.height() - 24,
             "categorias": [{"titulo": "Tema", "glifo": "", "secciones": tema_},
-                           {"titulo": "Forma", "glifo": "", "secciones": forma},
-                           {"titulo": "Hora", "glifo": "", "secciones": hora},
+                           {"titulo": "Forma", "glifo": "", "secciones": forma},
                            {"titulo": "Widgets", "glifo": "", "secciones": widgets},
-                           {"titulo": "Música", "glifo": "", "secciones": musica_},
                            {"titulo": "Búsqueda", "glifo": "", "secciones": busqueda},
-                           {"titulo": "Iconos", "glifo": "", "secciones": iconos_},
-                           {"titulo": "Más", "glifo": "", "secciones": mas}],
+                           {"titulo": "Iconos", "glifo": "", "secciones": iconos_},
+                           {"titulo": "Funciones", "glifo": "", "secciones": funciones},
+                           {"titulo": "General", "glifo": "", "secciones": general}],
             "rapidos": [{"texto": "Concentración", "marcado": self._concentrado, "hacer": lambda: self.concentrarse(not self._concentrado)},
                         {"texto": "Modo juego", "marcado": a["modo_juego"], "hacer": lambda: self._set_juego(not a["modo_juego"])},
                         {"texto": "Isla dinámica", "marcado": a["isla"], "hacer": lambda: self._set_isla(not a["isla"])},
@@ -2227,7 +2256,7 @@ class Barra(QObject):
     def _algo_abierto(self):
         """Mientras haya algo de la barra abierto, no se esconde."""
         return bool(QApplication.activePopupWidget() or self._arrastre
-                    or any(x is not None and x.isVisible() for x in (self.previa, self._ajustes_vista, self._calendario, self.panel_claude)))
+                    or any(x is not None and x.isVisible() for x in (self.previa, self._ajustes_vista, self._calendario)))
 
     def _vigilar_raton(self):
         pos = QCursor.pos()
@@ -2286,6 +2315,7 @@ class Novedades(QObject):
         self.barra, self.version = barra, version
         self.carpeta = os.path.join(DATOS, "actualizacion")
         self.lista, self._hilo = None, None        # (versión, archivo, SHA-256)
+        self.mirado, self.sin_red = 0.0, False      # cuándo miró por última vez, y si no pudo
         self._lista.connect(self._poner)
         self._t_buscar = QTimer(self, interval=self.CADA, timeout=self.buscar)
         self._t_mirar = QTimer(self, interval=self.MIRAR, timeout=self._mirar)
@@ -2308,9 +2338,26 @@ class Novedades(QObject):
             self.lista = None
             self._t_mirar.stop()
 
-    def buscar(self):
+    def buscando(self):
+        return bool(self._hilo and self._hilo.is_alive())
+
+    def estado(self):
+        """Una línea para la pestaña General."""
+        if not self.barra.ajustes["actualizar"]:
+            return "No se actualiza sola."
+        if self.lista:
+            return f"Hay una versión nueva: la {self.lista[0]}. Se instala sola cuando no uses el equipo un par de minutos."
+        if self.buscando():
+            return "Buscando actualizaciones…"
+        if self.sin_red:
+            return "No se pudo mirar si hay una versión nueva: sin conexión."
+        if self.mirado:
+            return "Al día (mirado a las " + time.strftime("%H:%M", time.localtime(self.mirado)) + ")."
+        return "Se actualiza sola: mira cada pocas horas."
+
+    def buscar(self, forzar=False):
         a = self.barra.ajustes
-        if not a["actualizar"] or self.lista or (self._hilo and self._hilo.is_alive()):
+        if not (a["actualizar"] or forzar) or self.lista or self.buscando():
             return
         self._hilo = threading.Thread(target=self._descargar, args=(a["intentos"],), daemon=True)
         self._hilo.start()
@@ -2320,10 +2367,12 @@ class Novedades(QObject):
             hay = actualizar.descargar(self.version, self.carpeta,
                                        saltar=lambda v: actualizar.intentos(hechos, v) >= actualizar.MAX_INTENTOS)
         except actualizar.SinRed:
+            self.sin_red = True
             return
         except Exception:
             registrar("actualización")
             return
+        self.mirado, self.sin_red = time.time(), False
         if hay:
             self._lista.emit(hay)
 
@@ -2606,8 +2655,6 @@ def preparar_vista(app, todo=False):
     barra.ajustes["widgets"] = barra.ajustes["cava"] = True
     barra._apariencia = (False, "", "")          # igual en todos los equipos
     barra._barras = [35, 62, 88, 100, 81, 66, 74, 52, 60, 43, 38, 49, 30, 24, 17, 10]
-    barra._leer_ropa()
-    barra._claude = {"modo": "idle", "texto": "Construyendo…"}
     exes = [os.path.join(os.environ["WINDIR"], n) for n in ("explorer.exe", "notepad.exe", "regedit.exe")]
     g = app.primaryScreen().geometry()
     barra.fondo.zonas = [(g.x(), g.y() + g.height() - ALTO, g.width(), ALTO)]

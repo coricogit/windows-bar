@@ -101,7 +101,7 @@ begin
     3: Result := 'temas';
     4: Result := 'lib';
     5: Result := 'barra.pyw';
-    6: Result := 'claudito';
+    6: Result := 'claudito';     // ya no viene: se aparta y se borra la de antes
   else
     Result := 'version.txt';
   end;
@@ -200,6 +200,8 @@ begin
   if CurStep <> ssPostInstall then
     exit;
   Installed := True;
+  // Las versiones de antes traían a Claudito: si se conectó a Claude Code, se suelta.
+  Exec(ExpandConstant('{#Py}'), ExpandConstant('"{#Ayuda}" --soltar-claude'), '', SW_HIDE, ewWaitUntilTerminated, Code);
   if Updating then
     exit;                  // el arranque pudo cambiarse en el menú: no se toca
   // --parar: otra copia abierta (la del código) no dejaría abrir esta.

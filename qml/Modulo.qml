@@ -11,8 +11,18 @@ Loader {
   readonly property bool v: tema.vertical
   // Sin tamaño propio: cada módulo pone el suyo. Si el Loader lo impusiera,
   // rompería sus enlaces y al girar la barra se quedaría con el anterior.
+  // Halo del color de la barra bajo el módulo, para que el paisaje del tema no le quite
+  // contraste (las ventanas llevan el suyo, uno por botón: qml/Tarea.qml).
+  BorderImage {
+    z: -1
+    visible: mod.tema.halo !== undefined && mod.tema.halo !== "" && mod.nombre !== "tareas" && mod.width > 0 && !mod.v
+    source: visible ? mod.tema.halo : ""
+    x: -8; width: mod.width + 16
+    height: mod.height
+    border { left: 14; right: 14; top: 6; bottom: 6 }
+  }
   sourceComponent: ({ inicio: inicio, buscar: buscarC, tareas: tareasC, titulo: titulo, musica: musicaC, sistema: sistemaC,
-                      bandeja: bandejaC, vista: vistaC, volumen: volumen, reloj: reloj, widgets: widgetsC, temas: temasC, claudito: clauditoC })[nombre]
+                      bandeja: bandejaC, vista: vistaC, volumen: volumen, reloj: reloj, widgets: widgetsC, temas: temasC })[nombre]
 
   Component {
     id: inicio
@@ -450,17 +460,34 @@ Loader {
 
   Component {
     id: bandejaC
-    Grid {
+    // Las piezas se colocan a mano (no en un Grid): en vertical, la última fila sin
+    // completar va centrada, como la red, la batería y la hora de debajo.
+    Item {
       id: rejilla
       readonly property real celda: (mod.tema.compacto ? 24 : 28) + (mod.v ? 0 : mod.tema.aire / 2)
-      columns: mod.v ? Math.max(1, Math.floor(mod.alto / celda)) : 99
+      readonly property int columnas: mod.v ? Math.max(1, Math.floor(mod.alto / celda)) : 99
+      readonly property int antes: (mic.visible ? 1 : 0) + (flecha.visible ? 1 : 0)
+      readonly property int total: antes + iconos.count
+      readonly property int usadas: Math.max(1, Math.min(columnas, total))
+      readonly property int filas: Math.ceil(total / usadas)
+      width: total === 0 ? 0 : mod.v ? usadas * celda : total * celda
+      height: mod.v ? filas * celda : mod.alto
+      function px(i) {
+        if (!mod.v) return i * celda
+        var fila = Math.floor(i / usadas), col = i % usadas
+        var enFila = Math.min(usadas, total - fila * usadas)
+        return (usadas - enFila) * celda / 2 + col * celda
+      }
+      function py(i) { return mod.v ? Math.floor(i / usadas) * celda : 0 }
       // Sin fondo propio: los iconos van directamente sobre la barra, en todos los temas.
       // Se pliega sola al rato de quitar el ratón.
       HoverHandler { id: sobre }
       Timer { interval: 6000; running: barra.bandejaAbierta && !sobre.hovered; onTriggered: barra.abrir_bandeja(false) }
       Item {           // micrófono en uso (barra/audio.py): solo mientras algún programa graba
+        id: mic
         readonly property var quien: barra.datos.microfono || []
         visible: quien.length > 0
+        x: rejilla.px(0); y: rejilla.py(0)
         width: rejilla.celda
         height: mod.v ? width : mod.alto
         Rectangle {
@@ -486,7 +513,9 @@ Loader {
         }
       }
       Item {           // la flecha de los iconos ocultos
+        id: flecha
         visible: barra.ocultos > 0
+        x: rejilla.px(mic.visible ? 1 : 0); y: rejilla.py(mic.visible ? 1 : 0)
         width: rejilla.celda
         height: mod.v ? width : mod.alto
         Rectangle {
@@ -513,8 +542,10 @@ Loader {
         }
       }
       Repeater {
+        id: iconos
         model: bandeja
         Item {
+          x: rejilla.px(rejilla.antes + index); y: rejilla.py(rejilla.antes + index)
           Accessible.role: Accessible.Button
           Accessible.name: model.tip
           Accessible.focusable: true
@@ -680,7 +711,7 @@ Loader {
       texto: !mod.v ? "" : Qt.formatTime(ahora, "HH:mm") + (!mod.tema.fecha ? ""
              : "
 " + ahora.toLocaleDateString(Qt.locale(), mod.tema.compacto || mod.tema.pixelado || mod.alto < 56 ? "d/M" : "d MMM"))
-      tam: Math.min(mod.tema.tamano, 13)
+      tam: 13            // en vertical, también legible (antes podía bajar con el tema)
       ancho: mod.v ? mod.alto : cara.implicitWidth + (estilo === "pastilla" ? 28 : mod.tema.compacto ? 14 : 20)
       Rectangle {        // En pastilla: la hora sobre el color de acento
         visible: hora.estilo === "pastilla" && !mod.v
@@ -748,10 +779,11 @@ Loader {
           // En temas con un fondo muy dibujado (bosque), una sombra suave para que se lea.
           style: mod.tema.sombraReloj && hora.estilo !== "pastilla" ? Text.Raised : Text.Normal
           styleColor: "#B0000000"
-          font.pixelSize: Math.round((hora.estilo === "windows" ? 12
+          // Nunca menos de 14 px (en los formatos compactos bajaba a 11): se lee de un vistazo.
+          font.pixelSize: Math.max(hora.doble ? 13 : 14, Math.round((hora.estilo === "windows" ? 12
                                       : hora.estilo === "grande" ? Math.max(20, mod.tema.tamano + 8)
                                       : hora.estilo === "una_linea" || hora.estilo === "pastilla" ? Math.max(14, mod.tema.tamano + 1)
-                                      : hora.doble ? Math.max(16, mod.tema.tamano + 3) : Math.max(15, mod.tema.tamano + 2)) * hora.f)
+                                      : hora.doble ? Math.max(16, mod.tema.tamano + 3) : Math.max(15, mod.tema.tamano + 2)) * hora.f))
         }
         Texto {
           visible: hora.conFecha
@@ -764,8 +796,9 @@ Loader {
           styleColor: "#B0000000"
           font.family: hora.letra
           font.bold: false
-          font.pixelSize: Math.round((hora.estilo === "windows" ? 12 : hora.estilo === "digital" ? 10
-                                      : Math.max(13, mod.tema.tamano)) * hora.f)
+          // La fecha, al menos 12 px (bajaba a 10).
+          font.pixelSize: Math.max(hora.doble ? 11 : 12, Math.round((hora.estilo === "windows" ? 12 : hora.estilo === "digital" ? 10
+                                      : Math.max(13, mod.tema.tamano)) * hora.f))
         }
       }
       }
@@ -850,43 +883,4 @@ Clic: calendario · Clic central: notificaciones"
     }
   }
 
-  Component {
-    id: clauditoC
-    Item {
-      Accessible.role: Accessible.Button
-      Accessible.name: "Claudito: " + (({ waiting: "Claude te espera", working: "Claude está trabajando", idle: "sin tareas" })[barra.claude.modo] || "Claude")
-      Accessible.description: barra.claude.texto || ""
-      Accessible.onPressAction: barra.ir_a_claude()
-      width: mod.v ? mod.alto : 60
-      height: mod.v ? 50 : mod.alto
-      clip: true
-      Rectangle {       // late cuando Claude te necesita
-        anchors { fill: parent; margins: 2 }
-        radius: Math.min(mod.tema.radio, height / 2)
-        color: mod.c.alerta
-        opacity: 0
-        SequentialAnimation on opacity {
-          running: barra.claude.modo === "waiting" && barra.animar
-          loops: Animation.Infinite
-          alwaysRunToEnd: true
-          NumberAnimation { to: 0.45; duration: 500 }
-          NumberAnimation { to: 0; duration: 500 }
-          PauseAnimation { duration: 300 }
-        }
-      }
-      Loader {
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: mod.tema.compacto && !mod.v ? -3 : 0 }
-        width: 60; height: 50
-        source: barra.personaje
-        onLoaded: {
-          item.mode = Qt.binding(function() { return barra.claude.modo })
-          if ("minimo" in item) item.minimo = Qt.binding(function() { return barra.paso * (esPrimaria ? 1 : 2) })
-          item.seasonHat = Qt.binding(function() { return barra.ropa.gorro })
-          item.seasonOutfit = Qt.binding(function() { return barra.ropa.traje })
-          item.visible = Qt.binding(function() { return barra.animar })
-        }
-      }
-      ZonaClaude { anchors.fill: parent }
-    }
-  }
 }

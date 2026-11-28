@@ -1,4 +1,5 @@
 import QtQuick
+import BarraTemas
 
 // La barra de una pantalla, en cualquiera de sus cuatro lados. Todo lo que
 // cambia entre temas sale de `barra.tema`. En vertical, "izquierda" es arriba y
@@ -21,7 +22,6 @@ Item {
       var g = []
       for (var j = 0; j < grupos[i].length; j++) {
         var m = grupos[i][j]
-        if (m === "claudito" && (!barra.personaje || (t.paseo && !t.vertical))) continue
         if (m === "temas" && !barra.pincel) continue
         if (m === "widgets" && !barra.widgets) continue
         if (t.vertical && m === "titulo") continue
@@ -97,10 +97,19 @@ Item {
     border.width: root.islas ? 0 : root.t.borde
     border.color: root.c.borde
     gradient: Gradient {
-      GradientStop { position: 0; color: root.islas ? "transparent" : root.c.fondo2
+      // Con acrílico, el relleno lo pinta él (si no, el color saldría dos veces).
+      GradientStop { position: 0; color: root.islas || root.t.acrilico ? "transparent" : root.c.fondo2
         Behavior on color { ColorAnimation { duration: 350 } } }
-      GradientStop { position: 1; color: root.islas ? "transparent" : root.c.fondo
+      GradientStop { position: 1; color: root.islas || root.t.acrilico ? "transparent" : root.c.fondo
         Behavior on color { ColorAnimation { duration: 350 } } }
+    }
+    // Translúcida: lo de detrás, muy difuminado (el relleno lo pinta el acrílico).
+    Acrilico {
+      visible: !!root.t.acrilico && !root.islas
+      anchors { fill: parent; margins: root.t.borde }
+      tinte: root.c.fondo
+      fuerza: root.t.acrilicoFuerza || 0
+      radios: { var r = Math.max(0, root.t.radio - root.t.borde); return [r, r, r, r] }
     }
     Loader {
       id: adorno
@@ -151,7 +160,7 @@ Item {
     y: root.v ? desde : cuerpo.y
     width: root.v ? cuerpo.width : hasta - desde
     height: root.v ? hasta - desde : cuerpo.height
-    color: root.c.isla
+    color: root.t.acrilico ? "transparent" : root.c.isla      // con acrílico, lo pinta él
     border.width: root.t.borde
     border.color: root.c.borde
     topLeftRadius: recta("arriba", "izquierda") ? 0 : r
@@ -159,6 +168,13 @@ Item {
     bottomLeftRadius: recta("abajo", "izquierda") ? 0 : r
     bottomRightRadius: recta("abajo", "derecha") ? 0 : r
     Behavior on color { ColorAnimation { duration: 350 } }
+    Acrilico {
+      visible: !!root.t.acrilico && pieza.visible
+      anchors { fill: parent; margins: root.t.borde }
+      tinte: root.c.isla
+      fuerza: root.t.acrilicoFuerza || 0
+      radios: [pieza.topLeftRadius, pieza.topRightRadius, pieza.bottomRightRadius, pieza.bottomLeftRadius]
+    }
     Loader {
       anchors { fill: parent; margins: root.t.borde }
       active: pieza.visible && root.t.fondoUrl !== "" && pieza.width > 20
@@ -190,10 +206,17 @@ Item {
     width: root.v ? cuerpo.width : root.anchoIsla + 2 * root.aire
     height: root.v ? root.anchoIsla + 2 * root.aire : cuerpo.height
     radius: Math.min(root.t.radio, root.t.alto / 2)
-    color: root.c.isla
+    color: root.t.acrilico ? "transparent" : root.c.isla      // con acrílico, lo pinta él
     border.width: root.t.borde
     border.color: root.c.borde
     Behavior on color { ColorAnimation { duration: 350 } }
+    Acrilico {
+      visible: !!root.t.acrilico && isla.visible
+      anchors { fill: parent; margins: root.t.borde }
+      tinte: root.c.isla
+      fuerza: root.t.acrilicoFuerza || 0
+      radios: [isla.topLeftRadius, isla.topRightRadius, isla.bottomRightRadius, isla.bottomLeftRadius]
+    }
 
     // El degradado, por dentro: en el mismo rectángulo deja huecos junto al borde.
     Rectangle {
@@ -241,6 +264,7 @@ Item {
   Zona {
     id: derecha
     tema: root.t
+    lineaAntes: izquierda.mio > 0 || centro.mio > 0
     alto: root.altoUtil
     // En una isla, el final (bandeja, reloj) va antes que lo de arriba/izquierda: cuenta solo
     // lo imprescindible de ese lado, y así no se pisan.
@@ -254,8 +278,9 @@ Item {
   Zona {
     id: centro
     tema: root.t
+    lineaAntes: izquierda.mio > 0
     alto: root.altoUtil
-    // Las ventanas pueden usar el sitio de todo lo que se esconde (tiempo, medidores, Claudito...):
+    // Las ventanas pueden usar el sitio de todo lo que se esconde (tiempo, medidores...):
     // en una isla, todo menos lo imprescindible de los dos lados; con simetría, el doble del mayor.
     limite: Math.max(80, root.unica ? root.total - izquierda.esencial - derecha.esencial - 2 * root.sep - otros
                                     : root.total - 2 * (Math.max(izquierda.esencial, derecha.esencial) + root.sep) - otros)
@@ -264,18 +289,6 @@ Item {
     grupos: root.visibles(root.t.modulos.centro)
     x: root.v ? cuerpo.x + (cuerpo.width - width) / 2 : root.pCen
     y: root.v ? root.pCen : cuerpo.y + (cuerpo.height - height) / 2
-  }
-
-  // ---------- Claudito de paseo (tema Píxel) ----------
-  Paseo {
-    activo: root.t.paseo && !root.v && barra.personaje !== ""
-    // Con los iconos en el centro, pasea por la izquierda.
-    // En una isla no hay hueco dentro: pasea por fuera, a su izquierda.
-    desde: root.unica ? 10 : (root.t.centrado ? izquierda.x + izquierda.width
-            : Math.max(izquierda.x + izquierda.width, centro.width > 0 ? centro.x + centro.width : 0)) + 10
-    hasta: root.unica ? isla.x - 10 : (root.t.centrado ? centro.x : derecha.x) - 10
-    y: cuerpo.y + cuerpo.height - height
-    height: 48
   }
   }
 }

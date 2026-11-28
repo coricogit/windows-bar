@@ -20,7 +20,7 @@ import threading
 import time
 
 from PySide6.QtCore import Property, QCoreApplication, QObject, QRect, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QColor, QImage, QPainter
 
 ESPERA_MS = 15                   # el estudio ya ha dibujado: grabWindow pinta en el momento
 CALMA_S = 0.0                    # con su propio proceso, las miniaturas ya no estorban: sin pausa
@@ -28,6 +28,9 @@ RESPIRO_MS = 20                  # un respiro entre miniatura y miniatura
 CIERRA_ESTUDIO_MS = 45_000
 PLAZO_MS, PLAZO_ARRANQUE_MS = 8_000, 25_000      # sin respuesta en este tiempo: se da por colgado
 MAX_MINIATURAS = 400
+PROPORCION = 9                   # ancho / alto de una miniatura de barra sin recorte
+DESHACER_MS = 6000               # lo que dura el aviso de «Deshacer»
+VERSION_MINIATURAS = 2           # al cambiar cómo se hacen, que no valgan las guardadas
 
 
 def aplicar(ajustes, cambios):
@@ -193,7 +196,8 @@ class _Servidor(QObject):
         p = self.cola.pop(0)
 
         def listo(img, p=p):
-            ok = bool(not img.isNull() and img.save(p["archivo"]))
+            # PNG sin comprimir: deprisa y con transparencia (el BMP la perdía: salía negro).
+            ok = bool(not img.isNull() and img.save(p["archivo"], "PNG", 100))
             self.salida.write(json.dumps({"n": p["n"], "ok": ok}) + "\n")
             self.salida.flush()
             self.ocupado = False
@@ -275,8 +279,8 @@ class Estudio(QObject):
             ajustes, extra = base[0], base[1]
             reales = base[2] if len(base) > 2 else None
             self._n += 1
-            # BMP: sin comprimir, para ir y volver deprisa (las miniaturas se guardan en PNG después).
-            archivo = os.path.join(self._carpeta, f"_estudio_{id(self)}_{self._n}.bmp")
+            # PNG sin comprimir: para ir y volver deprisa, y con la transparencia de la barra.
+            archivo = os.path.join(self._carpeta, f"_estudio_{id(self)}_{self._n}.png")
             pedido = {"n": self._n, "ajustes": aplicar(ajustes, cambios), "extra": extra, "recorte": recorte,
                       "archivo": archivo, "ajustar": urgente and not recorte, "reales": reales}
             linea = json.dumps(pedido) + "\n"            # en ASCII: da igual la codificación
@@ -342,19 +346,27 @@ class Menu(QObject):
     """Lo que ve qml/Ajustes.qml como `menu`."""
     datosCambio = Signal()
     previaCambio = Signal()
+    fondoCambio = Signal()
     miniaturaCambio = Signal(str, str)          # id de la opción, url
     cerrarPedido = Signal()
     pulsado = Signal(object)                    # la opción pulsada (con sus funciones)
+    confirmarPedido = Signal(str, str, str)     # id, qué va a pasar, el texto del botón
+    deshacerCambio = Signal()
 
-    def __init__(self, datos, estudio, carpeta, almacen, fabrica=None):
+    def __init__(self, datos, estudio, carpeta, almacen, fabrica=None, estado=None):
         """`datos()` da el menú con funciones de Python (barra.pyw, _datos_menu). `estudio`
         hace la vista previa y `fabrica` las miniaturas: en dos procesos, la vista previa
-        nunca espera a que acabe una miniatura."""
+        nunca espera a que acabe una miniatura. `estado` = (leer, poner): para deshacer,
+        una copia de los ajustes y cómo volver a ella."""
         super().__init__()
         self._datos_py, self.estudio, self.carpeta, self.almacen = datos, estudio, carpeta, almacen
         self.fabrica = fabrica or estudio
-        self._datos, self._acciones, self._probando = {}, {}, None
-        self._previa, self._contexto, self._pendientes = "", [], set()
+        self._estado = estado
+        self._datos, self._acciones, self._secciones, self._probando = {}, {}, {}, None
+        self._previa, self._fondo, self._contexto, self._pendientes = "", "", [], set()
+        self._deshacer, self._texto_deshacer = None, ""
+        self.fondo_pieza = QColor("#202020")        # el de la barra, para las piezas recortadas
+        self._t_deshacer = QTimer(self, singleShot=True, interval=DESHACER_MS, timeout=self.olvidar_deshacer)
         os.makedirs(carpeta, exist_ok=True)
 
     # ----- datos para QML -----
@@ -362,7 +374,10 @@ class Menu(QObject):
         """`contexto`: lo que cambia todas las miniaturas (tema, gama, momento...)."""
         self._contexto = contexto
         crudo = self._datos_py()
-        self._acciones = {}
+        barra = (crudo.get("colores") or {}).get("barra")
+        if barra:
+            self.fondo_pieza = QColor(barra)
+        self._acciones, self._secciones = {}, {}
         cats = []
         for ci, cat in enumerate(crudo["categorias"]):
             secciones = []
@@ -371,11 +386,14 @@ class Menu(QObject):
                 for oi, o in enumerate(sec["opciones"]):
                     ident = f"{ci}.{si}.{oi}"
                     self._acciones[ident] = o
-                    q = {k: v for k, v in o.items() if k not in ("hacer", "cambios", "recorte", "cambios_miniatura")}
+                    self._secciones[ident] = sec
+                    q = {k: v for k, v in o.items() if k not in OCULTAS}
                     q["id"] = ident
                     q["prueba"] = "cambios" in o
-                    if sec.get("tipo") == "imagenes" and "cambios" in o and not q.get("imagen") and not o.get("sin_miniatura"):
-                        q["imagen"] = self._miniatura(ident, o)
+                    q["pegada"] = pegada(o)          # un trozo de la barra: la baldosa, de su color
+                    if sec.get("tipo") in ("imagenes", "temas") and "cambios" in o and not q.get("imagen") \
+                            and not o.get("sin_miniatura"):
+                        q["imagen"] = self._miniatura(ident, o) or o.get("provisional", "")
                     ops.append(q)
                 secciones.append({**{k: v for k, v in sec.items() if k != "opciones"}, "opciones": ops})
             cats.append({**{k: v for k, v in cat.items() if k != "secciones"}, "secciones": secciones})
@@ -383,6 +401,7 @@ class Menu(QObject):
         for ri, o in enumerate(crudo["rapidos"]):
             ident = f"r.{ri}"
             self._acciones[ident] = o
+            self._secciones[ident] = {"titulo": "", "tipo": "interruptores"}
             rapidos.append({**{k: v for k, v in o.items() if k != "hacer"}, "id": ident})
         self._datos = {**{k: v for k, v in crudo.items() if k not in ("categorias", "rapidos")},
                        "categorias": cats, "rapidos": rapidos}
@@ -390,9 +409,22 @@ class Menu(QObject):
 
     datos = Property("QVariantMap", lambda self: self._datos, notify=datosCambio)
     previa = Property(str, lambda self: self._previa, notify=previaCambio)
+    # Tu fondo de escritorio, tras la vista previa ("" si no se pudo leer).
+    fondo = Property(str, lambda self: self._fondo, notify=fondoCambio)
+    puedeDeshacer = Property(bool, lambda self: self._deshacer is not None, notify=deshacerCambio)
+    textoDeshacer = Property(str, lambda self: self._texto_deshacer, notify=deshacerCambio)
+
+    def poner_fondo(self, img):
+        if img is None or img.isNull():
+            self._fondo = ""
+        else:
+            self.almacen.poner("menu_fondo", img)
+            self._fondo = self.almacen.url("menu_fondo")
+        self.fondoCambio.emit()
 
     def _miniatura(self, ident, o):
-        nombre = clave([o["cambios"], o.get("cambios_miniatura", []), o.get("recorte", "")], self._contexto) + ".png"
+        nombre = clave([o["cambios"], o.get("cambios_miniatura", []), o.get("recorte", ""), o.get("proporcion"),
+                        self.fondo_pieza.name() if pegada(o) else "", VERSION_MINIATURAS], self._contexto) + ".png"
         ruta = os.path.join(self.carpeta, nombre)
         if os.path.exists(ruta):
             return QUrl.fromLocalFile(ruta).toString()
@@ -402,30 +434,41 @@ class Menu(QObject):
 
         def listo(img, ruta=ruta, ident=ident, o=o, nombre=nombre):
             self._pendientes.discard(nombre)
-            img = self._encuadre(img, o)
+            img = self._encuadre(img, o, self.fondo_pieza)
             if not img.isNull() and img.save(ruta):
                 self.miniaturaCambio.emit(ident, QUrl.fromLocalFile(ruta).toString() + "?" + str(int(time.time())))
         self.fabrica.pedir(o["cambios"] + o.get("cambios_miniatura", []), o.get("recorte", ""), listo, etiqueta=ident)
         return ""
 
     @staticmethod
-    def _encuadre(img, o):
-        """Sin recorte: lo dibujado, y de una barra larga, su principio."""
-        if o.get("recorte") and not o["recorte"].startswith("~"):
-            return img
+    def _encuadre(img, o, fondo=None):
+        """Sin recorte: lo dibujado, y de una barra larga, su principio. Un trozo de la barra
+        (un módulo) va sobre el color de la barra: así no queda un recuadro dentro de la baldosa."""
+        if pegada(o):
+            if fondo is None:
+                return img
+            if img.height() > 20:                # sin el filo de la barra, arriba y abajo
+                img = img.copy(QRect(0, 3, img.width(), img.height() - 6))
+            out = QImage(img.size(), QImage.Format.Format_ARGB32)
+            out.fill(fondo)
+            p = QPainter(out)
+            p.drawImage(0, 0, img)
+            p.end()
+            return out
         if o.get("recorte"):                     # franja: solo quitar lo transparente de arriba y abajo
             r = caja_visible(img)
             return img.copy(QRect(0, r.y(), img.width(), r.height())) if r is not None else img
         r = caja_visible(img)
         if r is None:
             return img
-        an = min(r.width(), int(r.height() * 9))
+        an = min(r.width(), int(r.height() * (o.get("proporcion") or PROPORCION)))
         return img.copy(QRect(r.x(), r.y(), an, r.height()))
 
     def limpiar(self):
         """Que la carpeta no crezca sin fin: fuera las más viejas."""
         try:
-            fs = sorted((os.path.getmtime(os.path.join(self.carpeta, f)), f) for f in os.listdir(self.carpeta))
+            fs = sorted((os.path.getmtime(os.path.join(self.carpeta, f)), f) for f in os.listdir(self.carpeta)
+                        if os.path.isfile(os.path.join(self.carpeta, f)))
             for _, f in fs[:-MAX_MINIATURAS]:
                 os.remove(os.path.join(self.carpeta, f))
         except OSError:
@@ -439,10 +482,51 @@ class Menu(QObject):
     @Slot(str)
     def pulsar(self, ident):
         o = self._acciones.get(ident)
+        if not o or not o.get("hacer"):
+            return
+        if o.get("confirmar"):                   # lo que no se puede ver antes: se pregunta
+            texto, boton = o["confirmar"]
+            self.confirmarPedido.emit(ident, texto, boton)
+            return
+        self._hacer(ident, o)
+
+    @Slot(str)
+    def confirmar(self, ident):
+        o = self._acciones.get(ident)
         if o and o.get("hacer"):
-            self._probando = None
-            o["hacer"]()
-            self.pulsado.emit(o)
+            self._hacer(ident, o)
+
+    def _hacer(self, ident, o):
+        self._probando = None
+        antes = self._estado[0]() if self._estado else None
+        o["hacer"]()
+        if antes is not None and not o.get("cierra"):
+            if self._estado[0]() != antes:
+                self._recordar(antes, texto_cambio(o, self._secciones.get(ident, {})))
+        self.pulsado.emit(o)
+
+    def _recordar(self, antes, texto):
+        self._deshacer, self._texto_deshacer = antes, texto
+        self._t_deshacer.start()
+        self.deshacerCambio.emit()
+
+    @Slot()
+    def deshacer(self):
+        """Vuelve a como estaba antes del último cambio."""
+        if self._deshacer is None or not self._estado:
+            return
+        antes, self._deshacer = self._deshacer, None
+        self._texto_deshacer = ""
+        self._t_deshacer.stop()
+        self.deshacerCambio.emit()
+        self._estado[1](antes)
+        self.pulsado.emit({})
+
+    @Slot()
+    def olvidar_deshacer(self):
+        if self._deshacer is not None:
+            self._deshacer, self._texto_deshacer = None, ""
+            self.deshacerCambio.emit()
 
     @Slot(int)
     def categoria(self, ci):
@@ -470,3 +554,24 @@ class Menu(QObject):
         self.almacen.poner("menu_previa", img)             # ya viene recortada del estudio
         self._previa = self.almacen.url("menu_previa")
         self.previaCambio.emit()
+
+
+# Lo de cada opción que se queda en Python (funciones, o lo que QML no necesita).
+OCULTAS = ("hacer", "cambios", "recorte", "cambios_miniatura", "confirmar", "provisional", "proporcion")
+
+
+def pegada(o):
+    """¿La miniatura es un trozo de la barra (un módulo), y no la barra o una franja?"""
+    r = o.get("recorte") or ""
+    return bool(r) and not r.startswith("~")
+
+
+def texto_cambio(o, seccion):
+    """Lo que dice el aviso de «Deshacer»: «Posición: Izquierda», «Agrupar ventanas: sí»."""
+    texto = o.get("texto", "")
+    tipo = seccion.get("tipo")
+    if tipo == "interruptores":
+        return texto + (": no" if o.get("marcado") else ": sí")      # `marcado` es el de antes de pulsar
+    if tipo == "botones" or not seccion.get("titulo"):
+        return texto
+    return f"{seccion['titulo']}: {texto}"

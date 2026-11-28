@@ -1,5 +1,5 @@
 """La isla dinámica: una píldora que sale junto a la barra cuando pasa algo
-(canción nueva, Claude esperando, red, batería), crece, se queda un momento
+(canción nueva, red, batería), crece, se queda un momento
 y se recoge. No coge el foco; un clic hace lo que toque.
 
 Cada aviso lleva un tipo (musica, ok, aviso, error, info) que le da el color:

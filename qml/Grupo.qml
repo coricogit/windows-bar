@@ -10,6 +10,8 @@ Rectangle {
   property real limite: 600
   property real desde: 0             // dónde está y cuánto mide la barra, para el paisaje
   property real total: 0
+  property bool linea: false         // «Separar zonas»: una raya fina antes del grupo
+  property real hueco: 8             // lo que lo separa del anterior
   // Sin pieza propia: con una isla para todo, en Esquinas (la pone la zona) y,
   // en Burbujas, la de los programas (cada uno lleva su círculo).
   readonly property bool isla: tema.forma === "islas" && !tema.unica && !tema.esquinas && !(tema.burbujas && conTareas)
@@ -46,7 +48,7 @@ Rectangle {
   readonly property bool vacio: modulos.length === 1 && modulos[0] === "musica" && (barra.cancion.titulo === "" || !barra.conCava)
   readonly property real natural: vacio ? 0 : (v ? fila.height : fila.width) + (isla ? 12 : 0)
   readonly property int rango: {        // lo de menos rango se esconde antes
-    var orden = { titulo: 0, musica: 1, widgets: 2, sistema: 3, claudito: 4, temas: 5 }, r = 0
+    var orden = { titulo: 0, musica: 1, widgets: 2, sistema: 3, temas: 5 }, r = 0
     for (var i = 0; i < modulos.length; i++) r = Math.max(r, modulos[i] in orden ? orden[modulos[i]] : 99)
     return r
   }
@@ -55,10 +57,19 @@ Rectangle {
   opacity: oculto || vacio ? 0 : 1
   enabled: opacity > 0
   radius: Math.min(tema.radio, alto / 2)
-  color: isla ? tema.colores.isla : "transparent"
+  color: isla && !(tema.acrilico && !tema.vidrio) ? tema.colores.isla : "transparent"      // con acrílico, lo pinta él
   border.width: isla ? tema.borde : 0
   border.color: tema.colores.borde
   Behavior on color { ColorAnimation { duration: 350 } }
+
+  // Translúcida: lo de detrás, muy difuminado (barra/vidrio.py, Acrilico).
+  Acrilico {
+    visible: !!grupo.tema.acrilico && grupo.isla && !grupo.tema.vidrio && grupo.width > 0
+    anchors { fill: parent; margins: grupo.border.width }
+    tinte: grupo.tema.colores.isla
+    fuerza: grupo.tema.acrilicoFuerza || 0
+    radios: { var r = Math.max(0, grupo.radius - grupo.border.width); return [r, r, r, r] }
+  }
 
   // Vidrio de verdad (barra/vidrio.py), con un destello que sigue al ratón.
   HoverHandler { id: raton; enabled: grupo.isla && grupo.tema.vidrio }
@@ -84,6 +95,16 @@ Rectangle {
       item.desde = Qt.binding(function() { return grupo.desde })
       item.total = Qt.binding(function() { return grupo.total })
     }
+  }
+
+  Rectangle {
+    visible: grupo.linea
+    width: grupo.v ? grupo.alto * 0.5 : 1
+    height: grupo.v ? 1 : grupo.alto * 0.5
+    x: grupo.v ? (grupo.width - width) / 2 : -grupo.hueco / 2
+    y: grupo.v ? -grupo.hueco / 2 : (grupo.height - height) / 2
+    color: grupo.tema.colores.texto
+    opacity: 0.2
   }
 
   // Clic derecho donde no hay botón: menú de temas.

@@ -13,7 +13,7 @@ PROPIOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas", "temas")
 BASE = {
     "nombre": "", "orden": 99, "forma": "completa", "alto": 48, "margen": 0, "radio": 0, "relleno": 6,
     "separacion": 8, "fuente": "Segoe UI", "tamano": 13, "negrita": False, "borde": 0, "indicador": "linea",
-    "reloj": "HH:mm", "fecha": "ddd d MMM", "fondo": "", "pixelado": False, "paseo": False,
+    "reloj": "HH:mm", "fecha": "ddd d MMM", "fondo": "", "pixelado": False,
     "corchetes": False, "dinamico": False, "icono": 24, "estiloIconos": "", "estiloBandeja": "", "vidrio": False,
     "compacto": False, "dock": False, "lupa": 0.38, "pegada": False, "esquinas": False, "burbujas": False, "centrado": False, "vertical": False, "lado": "abajo", "coloresClaros": {}, "adapta": False,
     "medidor": "texto", "momentos": {}, "logoClaros": [], "unica": False, "radioBoton": 0, "relojDoble": True, "sombraReloj": False, "variante": "tema", "dentro": False,
@@ -28,7 +28,7 @@ BASE = {
                 "alerta": "#FF6B6B", "encima": "#22FFFFFF", "fondoBandeja": "transparent",
                 "medidor1": "", "medidor2": "", "medidor3": "", "cava1": "", "cava2": ""},
     "modulos": {"izquierda": [["inicio", "tareas"]], "centro": [["musica"]],
-                "derecha": [["widgets"], ["claudito"], ["sistema"], ["bandeja", "volumen"], ["reloj"], ["temas"]]},
+                "derecha": [["widgets"], ["sistema"], ["bandeja", "volumen"], ["reloj"], ["temas"]]},
 }
 
 
@@ -78,7 +78,7 @@ def con_formato(t, formato):
     if formato in UNA_ISLA:       # todo junto, en el centro
         if t["forma"] != "islas" or rgb(col["isla"])[3] < 0.5:
             col["isla"] = col["fondo"]
-        t.update(forma="islas", unica=True, dentro=True, paseo=False, vidrio=False, adapta=False,
+        t.update(forma="islas", unica=True, dentro=True, vidrio=False, adapta=False,
                  separacion=10 if t["compacto"] else 16, aire=4 if t["compacto"] else 6, relleno=8,
                  borde=2 if t["pixelado"] else 1, alto=42, margen=3)
         t["radio"] = 0 if t["pixelado"] or t["corchetes"] else max(t["radio"], 14)
@@ -239,19 +239,21 @@ def windows_centrado():
 
 def con_alineacion(t, centro):
     """Inicio y ventanas en el centro o a la izquierda. En el centro, los
-    widgets, Claudito, el uso del sistema y lo que había allí pasan a la izquierda."""
+    widgets, el uso del sistema y lo que había allí pasan a la izquierda."""
     m = t["modulos"]
     grupos = m["izquierda"] + m["centro"]
     apps = [g for g in grupos if "inicio" in g or "tareas" in g]
     resto = [g for g in grupos if g not in apps]
     if centro:
-        lado = [g for g in m["derecha"] if {"widgets", "claudito", "sistema"} & set(g)]
+        lado = [g for g in m["derecha"] if {"widgets", "sistema"} & set(g)]
         nuevo = {"izquierda": lado + resto, "centro": apps,
                  "derecha": [g for g in m["derecha"] if g not in lado]}
         if t["unica"]:             # repartido, para que la isla sea más corta
             nuevo.update(izquierda=lado, derecha=resto + nuevo["derecha"])
     else:
-        nuevo = {"izquierda": apps, "centro": resto}
+        # Con los iconos al principio, lo que no son programas (la música) no se queda suelto
+        # en mitad de la barra: va al principio del lado derecho, junto al resto.
+        nuevo = {"izquierda": apps, "centro": [], "derecha": resto + m["derecha"]}
     return {**t, "modulos": {**m, **nuevo}, "centrado": centro}
 
 
@@ -286,11 +288,11 @@ DISTRAEN = ("widgets", "sistema", "musica")
 
 
 def con_concentracion(t, si):
-    """Sin tiempo, medidores ni música, y Claudito quieto."""
+    """Sin tiempo, medidores ni música."""
     if not si:
         return t
     m = {lado: [[x for x in g if x not in DISTRAEN] for g in grupos] for lado, grupos in t["modulos"].items()}
-    return {**t, "modulos": {lado: [g for g in grupos if g] for lado, grupos in m.items()}, "paseo": False}
+    return {**t, "modulos": {lado: [g for g in grupos if g] for lado, grupos in m.items()}}
 
 
 # Qué ventanas enseña cada barra cuando hay varias pantallas.
@@ -359,7 +361,7 @@ def con_integrado(t, si):
             "forma": "completa", "alto": 48, "margen": 0, "radio": 0, "borde": 0, "relleno": 6, "separacion": 4,
             "radioBoton": 5, "fuente": "Segoe UI Variable Text", "tamano": 12, "negrita": False, "glifos": True,
             "medidor": "linea", "indicador": "linea", "clima": "emoji", "cava": "barras", "relojDoble": True,
-            "fecha": "dd/MM/yyyy", "reloj": "HH:mm", "pixelado": False, "paseo": False, "sombraReloj": False,
+            "fecha": "dd/MM/yyyy", "reloj": "HH:mm", "pixelado": False, "sombraReloj": False,
             "corchetes": False, "fondoActiva": True, "estiloIconos": "", "estiloBandeja": "",
             "adorno": 0.3, "integrado": True}
 
@@ -408,7 +410,6 @@ def imagenes_lupa(modo, carpeta=LUPAS):
             return {}
         out[clave] = "file:///" + ruta.replace(os.sep, "/")
     return out
-CLAUDITO = {"tema": "Del tema", "quieto": "Quieto", "paseo": "Paseando"}
 MENUS = {"barra": "Con la forma de la barra", "windows": "Como los de Windows"}
 
 
@@ -424,20 +425,15 @@ def forma_menus(t, modo):
     return pref, max(4, t["margen"])
 
 
-def con_widgets(t, disenos, sistema=True, claudito=True):
+def con_widgets(t, disenos, sistema=True):
     """El diseño elegido para cada widget (si no, el del tema), y fuera los que se apagaron."""
     t = {**t, **{k: v for k, v in disenos.items() if k in DISENOS and v in DISENOS[k] and v != "tema"}}
     t["glifoBusqueda"], t["glifoVista"] = GLIFOS[t["icono_busqueda"]], GLIFOS_VISTA[t["icono_vista"]]
     t["lupaWindows"] = imagenes_lupa(t["icono_busqueda"])
-    modo = disenos.get("claudito", "tema")
-    if modo in ("quieto", "paseo"):
-        t["paseo"] = modo == "paseo" and not t["vertical"]
-    quitar = {m for m, si in (("sistema", sistema), ("claudito", claudito)) if not si}
-    if quitar:
-        t["modulos"] = {lado: [[m for m in g if m not in quitar] for g in grupos] for lado, grupos in t["modulos"].items()}
-        t["modulos"] = {lado: [g for g in grupos if g] for lado, grupos in t["modulos"].items()}
-        if "claudito" in quitar:
-            t["paseo"] = False
+    # Claudito ya no va en la barra: fuera también de los temas propios que lo traigan.
+    quitar = {"claudito"} | ({"sistema"} if not sistema else set())
+    t["modulos"] = {lado: [[m for m in g if m not in quitar] for g in grupos] for lado, grupos in t["modulos"].items()}
+    t["modulos"] = {lado: [g for g in grupos if g] for lado, grupos in t["modulos"].items()}
     return t
 
 

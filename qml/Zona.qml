@@ -10,6 +10,11 @@ Grid {
   property real hueco: 100000
   property int piezas: 0
   property real total: 0             // lo que mide la barra
+  property bool lineaAntes: false    // con «Separar zonas»: una raya antes de su primer grupo
+  readonly property int primero: {   // el primer grupo que se ve
+    for (var i = 0; i < rep.count + piezas * 0; i++) { var g = rep.itemAt(i); if (g && g.width > 0) return i }
+    return -1
+  }
   readonly property bool v: tema.vertical
   readonly property real mio: v ? height : width
 
@@ -53,6 +58,11 @@ Grid {
       desde: zona.x + x
       total: zona.total
       oculto: zona.fuera.indexOf(index) >= 0
+      // Cuatro bloques: widgets | programas | música | sistema (bandeja y hora).
+      linea: !!zona.tema.separar && width > 0
+             && (index === zona.primero ? zona.lineaAntes
+                 : index > zona.primero && (modelData.indexOf("bandeja") >= 0 || modelData.indexOf("musica") >= 0))
+      hueco: zona.spacing
     }
   }
 }

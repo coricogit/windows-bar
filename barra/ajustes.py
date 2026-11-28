@@ -14,8 +14,11 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
            "cava": True, "iconos": "originales", "esconder": False, "isla": True,
            "buscador": True, "barra_busqueda": True, "pomodoro": [25, 5], "variantes": {}, "lanzados": {}, "arranque": "",
            "pantallas": "suya", "vista_tareas": True, "integrado": False,
-           "sistema": True, "claudito": True, "medidores": ["cpu", "ram", "gpu"], "medidores_mini": False, "concentrar_pomodoro": True, "isla_duracion": "normal", "disenos": {},
-           "menus": "barra"}
+           "sistema": True, "medidores": ["cpu", "ram", "gpu"], "medidores_mini": False, "concentrar_pomodoro": True, "isla_duracion": "normal", "disenos": {},
+           "menus": "barra", "acrilico": True, "halo": True, "separar": True}
+
+
+RETIRADOS = ("claudito",)
 
 
 def normalizar(d, temas, formatos):
@@ -41,7 +44,8 @@ def normalizar(d, temas, formatos):
     a["ocultos"] = list(dict.fromkeys(c for c in a["ocultos"] if isinstance(c, str)))[:MAX_ORDEN]
     a["orden"] = list(dict.fromkeys(sin_version(c) for c in a["orden"] if isinstance(c, str)))
     a["medidores"] = [m for m in ("cpu", "ram", "gpu") if m in a["medidores"]]
-    a["disenos"] = {k: v for k, v in a["disenos"].items() if isinstance(v, str)}
+    # Sin los diseños de widgets que ya no existen (Claudito salió de la barra en la 1.0.15).
+    a["disenos"] = {k: v for k, v in a["disenos"].items() if isinstance(v, str) and k not in RETIRADOS}
     return a
 
 

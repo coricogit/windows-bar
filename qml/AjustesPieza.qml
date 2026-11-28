@@ -13,6 +13,12 @@ FocusScope {
   property real esc: 1
   property string imagen: ""         // la miniatura (puede llegar después)
   property var muestra: o.muestra
+  property int columnas: 4           // baldosas: cuántas por fila en `ancho`
+  property real ancho: 0
+  property bool destacado: false     // botón principal (el de confirmar)
+  readonly property bool peligro: !!o.peligro
+  readonly property real anchoBaldosa: ancho > 0 ? Math.floor((ancho - (columnas - 1) * Math.round(8 * esc)) / columnas)
+                                                 : Math.round(176 * esc)
   readonly property bool elegido: !!o.elegido || !!o.marcado
   readonly property bool encima: raton.containsMouse
   signal activar()
@@ -24,10 +30,10 @@ FocusScope {
   Component.onCompleted: if (quiereFoco) forceActiveFocus(Qt.OtherFocusReason)
 
   activeFocusOnTab: forma !== "categoria" || elegido
-  implicitWidth: forma === "baldosa" ? Math.round(176 * esc)
-                 : forma === "categoria" ? Math.round(88 * esc)
+  implicitWidth: forma === "baldosa" ? anchoBaldosa
+                 : forma === "categoria" ? Math.round(190 * esc)
                  : etiqueta.implicitWidth + Math.round((forma === "interruptor" ? 52 : 30) * esc)
-  implicitHeight: forma === "baldosa" ? Math.round(98 * esc) : forma === "categoria" ? Math.round(64 * esc) : Math.round(34 * esc)
+  implicitHeight: forma === "baldosa" ? cuadro.height + Math.round(28 * esc) : forma === "categoria" ? Math.round(38 * esc) : Math.round(34 * esc)
   width: implicitWidth
   height: implicitHeight
 
@@ -47,10 +53,11 @@ FocusScope {
     if (forma === "categoria") { pieza.flecha(paso); return }
     pieza.nextItemInFocusChain(paso > 0).forceActiveFocus(paso > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason)
   }
-  Keys.onRightPressed: mover(1)
-  Keys.onDownPressed: forma === "categoria" ? pieza.nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason) : mover(1)
-  Keys.onLeftPressed: mover(-1)
-  Keys.onUpPressed: forma === "categoria" ? undefined : mover(-1)
+  // Categorías (en columna): arriba y abajo cambian; a la derecha, a las opciones.
+  Keys.onRightPressed: forma === "categoria" ? pieza.nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason) : mover(1)
+  Keys.onDownPressed: mover(1)
+  Keys.onLeftPressed: forma === "categoria" ? undefined : mover(-1)
+  Keys.onUpPressed: mover(-1)
   onActiveFocusChanged: if (activeFocus && o.prueba) pieza.probar()
 
   // ---- el foco: un anillo del color del texto, fuera de la pieza (3:1 con el fondo) ----
@@ -68,9 +75,10 @@ FocusScope {
   Rectangle {
     id: cuadro
     visible: forma === "baldosa"
-    width: parent.width; height: Math.round(70 * esc)
+    width: parent.width; height: Math.round(parent.width * 70 / 176)
     radius: Math.round(8 * esc)
-    color: pieza.c.hueco || "#1A1A1A"
+    // Un trozo de la barra (el reloj, el tiempo...) va sobre el color de la barra: sin recuadro.
+    color: (o.pegada && pieza.imagen !== "" ? pieza.c.barra : pieza.c.hueco) || "#1A1A1A"
     border.width: pieza.elegido ? 2 : 1
     border.color: pieza.elegido ? pieza.c.acento : pieza.encima ? pieza.c.tenue : pieza.c.linea
     clip: true
@@ -134,11 +142,13 @@ FocusScope {
     visible: forma !== "baldosa"
     anchors.fill: parent
     radius: forma === "boton" ? Math.round(6 * esc) : height / 2
-    color: forma === "categoria" ? (pieza.elegido ? pieza.c.acento : pieza.encima ? pieza.c.tarjetaEncima : pieza.c.tarjeta)
+    color: forma === "categoria" ? (pieza.elegido ? pieza.c.acento : pieza.encima ? pieza.c.tarjetaEncima : "transparent")
+           : pieza.destacado ? pieza.c.acento
            : (forma === "opcion" && pieza.elegido) ? pieza.c.acentoSuave
            : pieza.encima ? pieza.c.tarjetaEncima : pieza.c.tarjeta
-    border.width: (forma === "opcion" || forma === "interruptor") && pieza.elegido ? 2 : 1
-    border.color: (forma === "opcion" || forma === "interruptor") && pieza.elegido ? pieza.c.acento : pieza.c.linea
+    border.width: forma === "categoria" ? 0 : (forma === "opcion" || forma === "interruptor") && pieza.elegido || pieza.peligro ? 2 : 1
+    border.color: pieza.peligro ? pieza.c.alerta || "#FF8A80"
+                  : (forma === "opcion" || forma === "interruptor") && pieza.elegido ? pieza.c.acento : pieza.c.linea
   }
   // Interruptor: la casilla, con marca si está puesto.
   Rectangle {
@@ -149,29 +159,28 @@ FocusScope {
     border.width: 2; border.color: pieza.elegido ? pieza.c.acento : pieza.c.tenue
     Text { visible: pieza.elegido; anchors.centerIn: parent; text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: Math.round(11 * esc); color: pieza.c.sobreAcento }
   }
-  // Categoría: icono arriba y nombre debajo.
+  // Categoría: icono a la izquierda y el nombre al lado.
   Text {
     visible: forma === "categoria"
-    anchors.horizontalCenter: parent.horizontalCenter
-    y: Math.round(10 * esc)
+    x: Math.round(12 * esc)
+    anchors.verticalCenter: parent.verticalCenter
     text: o.glifo || ""
     font.family: "Segoe Fluent Icons"
-    font.pixelSize: Math.round(18 * esc)
+    font.pixelSize: Math.round(15 * esc)
     color: pieza.elegido ? pieza.c.sobreAcento : pieza.c.texto
   }
   Text {
     id: etiqueta
     text: (forma === "opcion" && pieza.elegido ? "✓  " : "") + (o.texto || "")
-    color: forma === "categoria" && pieza.elegido ? pieza.c.sobreAcento : pieza.c.texto
+    color: (forma === "categoria" && pieza.elegido) || pieza.destacado ? pieza.c.sobreAcento : pieza.c.texto
     font.family: pieza.c.fuente || "Segoe UI"
-    font.pixelSize: Math.round((forma === "categoria" ? 12 : 13) * esc)
-    font.bold: forma === "baldosa" && pieza.elegido
+    font.pixelSize: Math.round(13 * esc)
+    font.bold: (forma === "baldosa" || forma === "categoria") && pieza.elegido || pieza.destacado
     elide: Text.ElideRight
-    width: forma === "baldosa" ? parent.width : implicitWidth
-    horizontalAlignment: Text.AlignHCenter
-    x: forma === "interruptor" ? Math.round(40 * esc) : forma === "baldosa" ? 0 : (parent.width - width) / 2
-    y: forma === "baldosa" ? cuadro.height + Math.round(6 * esc)
-       : forma === "categoria" ? Math.round(38 * esc) : (parent.height - height) / 2
+    width: forma === "baldosa" ? parent.width : forma === "interruptor" ? Math.min(implicitWidth, parent.width - x - Math.round(8 * esc)) : implicitWidth
+    horizontalAlignment: forma === "categoria" ? Text.AlignLeft : Text.AlignHCenter
+    x: forma === "interruptor" ? Math.round(40 * esc) : forma === "categoria" ? Math.round(40 * esc) : forma === "baldosa" ? 0 : (parent.width - width) / 2
+    y: forma === "baldosa" ? cuadro.height + Math.round(6 * esc) : (parent.height - height) / 2
   }
 
   MouseArea {

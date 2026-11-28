@@ -12,8 +12,6 @@ Solo se conecta a internet para esto:
 
 - **Sonido:** el visualizador mira lo que sale por los altavoces, nunca el micrófono, y no guarda ni envía nada.
 - **Teclado:** los atajos solo se miran con la tecla Windows pulsada o eligiendo con las flechas. No se guarda nada.
-- **Claude Code:** la cuenta, los límites y los tokens se leen de archivos de tu equipo. No se envían. Si pulsas *Conectar
-  Claude Code*, se añaden avisos locales a su `settings.json`; *Desconectar* los quita.
 
 ## Cambios en el equipo
 

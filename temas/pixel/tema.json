@@ -10,7 +10,6 @@
   "negrita": true,
   "indicador": "linea",
   "pixelado": true,
-  "paseo": true,
   "fondo": "Fondo.qml",
   "fecha": "d/M",
   "colores": {

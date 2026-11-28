@@ -1,10 +1,18 @@
 # Barra de temas
 
-Barra de tareas para Windows 11 con 6 temas y Claudito. Reemplaza a la de Windows sin cambiar archivos del
+Barra de tareas para Windows 11 con 6 temas. Reemplaza a la de Windows sin cambiar archivos del
 sistema ni inyectar código: solo la oculta mientras está abierta.
 
 ## Novedades
 
+- **1.0.15**: **menú de ajustes rehecho**: buscador (escribe sin más), categorías a la izquierda y «Rápido» abajo, sin
+  opciones repetidas; vista previa sobre tu fondo de escritorio y sin el fondo negro de antes; *Deshacer* (Ctrl+Z) tras
+  cada cambio, confirmación antes de lo que no se puede probar, y la lista ya no vuelve arriba al elegir. *General*
+  con la versión, exportar, importar y restablecer los ajustes. En la barra: **acrílico** en los temas translúcidos
+  (y de verdad transparente al 0 %), el paisaje se aparta de los iconos, un solo indicador de ventana en todos los
+  temas, rayas finas entre zonas del dock, la hora más legible en los formatos compactos, la música junto al resto
+  con los iconos al principio y la bandeja vertical centrada. **Claudito sale de la barra**: si lo habías conectado a
+  Claude Code desde aquí, se desconecta solo al actualizar.
 - **1.0.14**: **menú de ajustes nuevo**: la barra en grande arriba prueba cada opción al pasar el ratón o el teclado, y
   cada opción se ve en imagen (clic derecho en el reloj, o «ajustes» en el buscador). **Accesible (WCAG 2.1 AA)**:
   contraste suficiente en todos los temas y gamas, todo con teclado y con foco visible, nombres para el lector de
@@ -57,9 +65,6 @@ Windows puede avisar (*Más información > Ejecutar de todas formas*).
 Las dos dejan lo mismo. Lo que se ejecuta después va firmado por sus autores (Python y Qt). La copia instalada se actualiza
 sola: mira este repositorio cada pocas horas, comprueba la descarga y la instala cuando llevas un par de minutos sin tocar el
 equipo. Si falla, vuelve la versión anterior. Se quita en el menú (*Actualizar sola*).
-
-Claudito sale en los equipos con Claude Code. Usa el [instalado](https://github.com/coricogit/claudito) o el de
-`~/src/claudito`; si no hay, el que trae la barra: para que vea tus sesiones y límites, *Conectar Claude Code* en el menú.
 
 Desde el código: `py -m pip install PySide6_Essentials`, y después
 
@@ -170,12 +175,6 @@ El tema Original imita la barra de Windows 11 y sigue su modo claro u oscuro y s
 texto lleva contorno, y si la imagen de fondo es clara tras la barra pasa a oscuro. Cualquier tema puede tener esa fila
 con `"translucida": true` (y `coloresClaros` para el texto oscuro).
 
-## Claudito
-
-Pasa el ratón para ver tus sesiones de Claude, los límites del plan, la cuenta y los tokens de hoy y de la
-semana. Todo sale de archivos de tu equipo. Los límites los da la línea de estado de Claude Code, que solo hay en la terminal. Un clic trae al frente la ventana
-de la sesión que toca (la que te necesita, si la hay). Late cuando Claude te está esperando.
-
 ## Posición de la barra
 
 Abajo, arriba, a la izquierda o a la derecha: en el menú o arrastrando un hueco vacío de la barra hacia ese borde. En
@@ -184,7 +183,7 @@ vertical los temas no llevan paisaje.
 ## Posición de los iconos
 
 Sigue lo elegido en Windows (izquierda o centro) y cambia al momento. Se puede fijar en el menú. Los iconos van en el centro
-exacto o al principio; lo demás se reparte a los lados y, si no cabe, se esconde: título, música, widgets, medidores y Claudito.
+exacto o al principio; lo demás se reparte a los lados y, si no cabe, se esconde: título, música, widgets y medidores.
 
 ## Iconos
 
@@ -197,15 +196,15 @@ Píxel, Bosque y Sakura cambian con la hora (noche, amanecer, día y atardecer, 
 Bosque, también con la estación. CPU, RAM y GPU tienen un dibujo propio en cada tema (`medidor` en `tema.json`:
 `texto`, `onda`, `flor`, `anillo`, `corazones`, `rama`, `linea` o `pildora`). Los colores por momento van en `momentos`. También son de cada
 tema la forma del visualizador (`cava`: `barras`, `neon`, `petalos`, `hojas` o `bloques`) y el dibujo del tiempo (`clima`:
-`emoji`, `neon`, `flor`, `hoja` o `pixel`). En Tokyo Night, las ventanas de la ciudad laten con el sonido.
+`emoji`, `neon`, `flor`, `hoja` o `pixel`). En Tokyo Night, las ventanas de la ciudad laten con el sonido. Detrás de cada icono, el paisaje se aclara en un halo del color de la barra, para que se lea siempre (*Forma → Más*). Con un tema translúcido, lo que hay detrás se difumina como el acrílico de Windows, y en el dock y las islas una raya fina separa widgets, programas, música y sistema; las dos cosas se pueden quitar en *Forma → Más*.
 
 ## Menú y recursos
 
-Clic derecho en el reloj: menú visual en pestañas (Temas, Forma, Iconos, Funciones, General), también *Arrancar con Windows*.
-La *isla dinámica* (pestaña Funciones) avisa junto a la barra de la canción nueva, de Claude esperando, de la red y de la
+Clic derecho en el reloj: el menú de ajustes. A la izquierda, un buscador (o escribe sin más: «opacidad», «reloj»), las categorías (Tema, Forma, Widgets, Búsqueda, Iconos, Funciones y General) y lo rápido (Concentración, Modo juego, Isla dinámica, Atajos). Arriba, la vista previa sobre tu fondo de escritorio prueba cada opción al pasar el ratón. Tras cada cambio, *Deshacer* (o Ctrl+Z) durante unos segundos; lo que no se puede probar antes (usar en todos los temas, restablecer) pregunta primero. En *General*: la versión y las actualizaciones, *Arrancar con Windows*, y exportar, importar o restablecer los ajustes (se quedan tus programas anclados, su orden y tu ciudad).
+La *isla dinámica* (pestaña Funciones) avisa junto a la barra de la canción nueva, de la red y de la
 batería. Las miniaturas
 se rehacen con `py barra.pyw --miniaturas`. *Animaciones* regula cuánto se redibuja; a los 90 s sin tocar el equipo, los
-fondos se paran solos. Claudito se dibuja desde una copia en `%LOCALAPPDATA%\barra-temas\claudito`, hecha al arrancar.
+fondos se paran solos.
 
 ## Si se cae
 
@@ -240,8 +239,6 @@ El icono de Windows sale de `logo` en `tema.json`: colores, redondez de cada esq
 - `barra/vista.py`: vista previa de las ventanas (miniaturas de DWM).
 - `barra/vidrio.py`: lectura del fondo de escritorio para los temas con `vidrio` o `adapta` (Liquid Glass y Camaleón
   están en `temas-retirados`).
-- `barra/sesiones.py`, `barra/uso.py`, `barra/conectar.py`, `barra/panel_claude.py`: Claudito interactivo.
-- `claudito/`: copia exacta de lo que hace falta de Claudito (`py installer\copiar_claudito.py`).
 - `barra/iconos.py`: iconos adaptados al tema.
 - `barra/saltos.py`: listas de saltos (IApplicationResolver, IApplicationDocumentLists y CustomDestinations).
 - `barra/red.py`: Wi-Fi, conexión y batería. `barra/calendario.py`: el calendario. `barra/isla.py`: la isla dinámica.
@@ -250,7 +247,6 @@ El icono de Windows sale de `logo` en `tema.json`: colores, redondez de cada esq
 - `barra/audio.py`: las sesiones de sonido de cada programa: quién usa el micrófono y el volumen por programa.
 - `barra/atencion.py`: programas que piden atención.
 - `barra/ajustes.py`: ajustes guardados y programas anclados.
-- `barra/claudito.py`: lee el estado y el dibujo de `~/src/claudito`, sin escribir allí.
 
 Pruebas: `py -m unittest discover -s tests`
 
