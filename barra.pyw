@@ -29,7 +29,7 @@ from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRe
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QFileIconProvider, QInputDialog, QMenu, QMessageBox, QWidget  # noqa: E402
 
-from barra import (reposo, actualizar, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, calendario, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
+from barra import (reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, calendario, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
                    vidrio, vista as previa, win)
 
 DATOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas")
@@ -906,6 +906,7 @@ class Barra(QObject):
         try:
             imagen = self.almacen.get(self.almacen.de_ventana(h, win.app_exe(h)))
         except Exception:
+            registro.fallo("atención: icono")
             imagen = None
         self._avisar({"icono": "", "tipo": "aviso", "imagen": imagen, "titulo": nombre or titulo or "Un programa te llama",
                       "detalle": titulo if titulo != nombre else "", "hacer": lambda: win.activate(h)})
@@ -1766,7 +1767,7 @@ class Barra(QObject):
         try:
             win.esquinas(int(v.winId()), self.esquinas_menus())
         except Exception:
-            pass
+            registro.fallo("menú: esquinas")
         self._menu.dejar()                    # la vista previa con lo de ahora
 
     def _crear_menu(self):
@@ -1999,6 +2000,7 @@ class Barra(QObject):
         try:
             img = vidrio.foto_escritorio(x, y, an, al)
         except Exception:
+            registro.fallo("menú: foto del escritorio")
             img = QImage()
         if not img.isNull() and img.width() > 1400:
             img = img.scaledToWidth(1400, Qt.TransformationMode.SmoothTransformation)

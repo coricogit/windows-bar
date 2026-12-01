@@ -14,7 +14,7 @@ from PySide6.QtCore import QObject, QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
-from . import win
+from . import registro, win
 
 EMPIEZA, ACABA = 0x000A, 0x000B           # EVENT_SYSTEM_MOVESIZESTART / END
 
@@ -96,7 +96,7 @@ class EncajeAbajo(QObject):
                     # Si Windows ya la ha encajado por su cuenta, se deja como está.
                     QTimer.singleShot(120, lambda: self._encajar(hwnd, destino))
         except Exception:
-            pass
+            registro.fallo("encaje")
 
     def _mirar(self):
         h = self._ventana

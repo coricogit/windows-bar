@@ -117,5 +117,7 @@ jobs:
             exit 0
           fi
           cd publicar
-          { echo "SHA-256"; echo '```'; sha256sum Windows-Bar-*; echo '```'; } > ../notas.md
+          # Recordatorio: sin firma, las copias instaladas no se actualizan (barra/firma.py).
+          { echo "> Antes de publicar: \`py installer\\firmar.py $GITHUB_REF_NAME\`, y borra esta línea."; echo
+            echo "SHA-256"; echo '```'; sha256sum Windows-Bar-*; echo '```'; } > ../notas.md
           gh release create "$GITHUB_REF_NAME" Windows-Bar-* --draft --verify-tag --title "Windows Bar ${GITHUB_REF_NAME#v}" --notes-file ../notas.md

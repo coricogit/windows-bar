@@ -15,7 +15,7 @@ from ctypes import wintypes as w
 
 from PySide6.QtCore import QObject, QTimer
 
-from . import win
+from . import registro, win
 
 PRIMER_PLANO = 0x0003                     # EVENT_SYSTEM_FOREGROUND
 ANFITRIONES = ("shellhost.exe", "shellexperiencehost.exe")
@@ -78,7 +78,7 @@ class Paneles(QObject):
                 self._tic.stop()
             self._colocar(hwnd, nuevo=True)
         except Exception:
-            pass
+            registro.fallo("paneles de Windows")
 
     def _colocar(self, hwnd, nuevo=False):
         rect = self._rect(hwnd)

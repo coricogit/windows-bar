@@ -15,7 +15,7 @@ from PySide6.QtGui import (QBrush, QColor, QImage, QLinearGradient, QPainter, QP
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 
-from . import temas, win
+from . import registro, temas, win
 from .bandeja import BITMAPINFOHEADER, gdi32, user32
 
 user32.PrintWindow.argtypes = (w.HWND, w.HDC, w.UINT)
@@ -176,7 +176,7 @@ class Fondo(QObject):
                     else:
                         quieto += 1
                 except Exception:          # un fallo aquí solo deja el fondo anterior
-                    pass
+                    registro.fallo("vidrio: leer el fondo")
                 # Fondo quieto: cada vez se mira menos, hasta cada 6 s.
                 self._despierta.wait(min(6, CADA * (1 + quieto / 2)))
             else:

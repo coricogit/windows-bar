@@ -13,7 +13,7 @@ from PySide6.QtCore import QEasingCurve, QRect, QRectF, Qt, QTimer, QVariantAnim
 from PySide6.QtGui import QAccessible, QAccessibleEvent, QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
-from . import win
+from . import registro, win
 
 ALTO, MIN, MAX, DURA = 46, 150, 460, 3600
 SOMBRA = 8                       # margen alrededor de la píldora para la sombra
@@ -65,7 +65,7 @@ class Isla(QWidget):
         try:
             win.sin_marco(int(self.winId()))      # sin el borde gris de Windows 11 alrededor de la ventana
         except Exception:
-            pass
+            registro.fallo("isla: sin marco")
         super().showEvent(e)
 
     def avisar(self, aviso, poner, tema):
@@ -98,7 +98,7 @@ class Isla(QWidget):
         try:
             QAccessible.updateAccessibility(QAccessibleEvent(self, QAccessible.Event.Alert))
         except Exception:
-            pass
+            registro.fallo("isla: lector de pantalla")
 
     def recoger(self):
         if self.isVisible():

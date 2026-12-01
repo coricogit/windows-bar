@@ -22,6 +22,8 @@ import time
 from PySide6.QtCore import Property, QCoreApplication, QObject, QRect, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QColor, QImage, QPainter
 
+from . import registro
+
 ESPERA_MS = 15                   # el estudio ya ha dibujado: grabWindow pinta en el momento
 CALMA_S = 0.0                    # con su propio proceso, las miniaturas ya no estorban: sin pausa
 RESPIRO_MS = 20                  # un respiro entre miniatura y miniatura
@@ -205,6 +207,7 @@ class _Servidor(QObject):
         try:
             pintar(self.barra, self.panel, p, listo)
         except Exception:
+            registro.fallo("menú: pintar la vista previa")
             listo(QImage())
 
 
@@ -321,7 +324,7 @@ class Estudio(QObject):
             try:
                 listo(img)
             except Exception:
-                pass
+                registro.fallo("menú: vista previa")
         siguiente_urgente = bool(self._cola) and self._cola[0][0]
         QTimer.singleShot(0 if siguiente_urgente else RESPIRO_MS, self._siguiente)
 

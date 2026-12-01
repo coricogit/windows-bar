@@ -18,7 +18,7 @@ from PySide6.QtCore import QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter, QPen
 from PySide6.QtWidgets import QLineEdit, QWidget
 
-from . import atencion, win
+from . import atencion, registro, win
 
 ANCHO, CABEZA, FILA, MAX, MARGEN = 560, 56, 44, 8, 10
 # Una sola rejilla para la cabecera y las filas: la lupa y los iconos en la misma
@@ -273,7 +273,7 @@ class Atajo:
             try:
                 self._al_pulsar()
             except Exception:
-                pass
+                registro.fallo("buscador: atajo")
             return 0
         return atencion.user32.DefWindowProcW(hwnd, msg, wp, lp)
 

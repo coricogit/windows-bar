@@ -18,6 +18,8 @@ import time
 import urllib.request
 import zipfile
 
+from . import firma
+
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ULTIMO = "https://api.github.com/repos/coricogit/windows-bar/releases/latest"
 DESCARGAS = "https://github.com/coricogit/windows-bar/releases/download/"
@@ -25,6 +27,8 @@ PROTOCOLO = "=https"
 MAX_BYTES = 300_000_000
 MAX_INTENTOS = 2          # al día: la que falla se deja hasta mañana
 SIN_CONSOLA = 0x08000000
+FIRMA = ".firma"          # Windows-Bar-<versión>.zip.firma: ver barra/firma.py
+comprobar_firma = firma.comprobar
 
 
 class SinRed(OSError):
@@ -56,8 +60,8 @@ def archivo(version):
 
 
 def mas_nueva(texto, actual):
-    """(versión, url, sha256) del .zip, según la respuesta de GitHub, o
-    None si no hay nada más nuevo de fiar."""
+    """(versión, url, sha256, url de la firma) del .zip, según la respuesta de
+    GitHub, o None si no hay nada más nuevo de fiar (también si no está firmado)."""
     try:
         r = json.loads(texto)
     except ValueError:
@@ -69,12 +73,16 @@ def mas_nueva(texto, actual):
     if not numeros(version) or numeros(version) <= numeros(actual):
         return None
     nombre = archivo(version)
-    for a in r.get("assets") or ():
-        if not isinstance(a, dict) or a.get("name") != nombre:
+    assets = [a for a in r.get("assets") or () if isinstance(a, dict)]
+    url_firma = DESCARGAS + tag + "/" + nombre + FIRMA
+    if not any(a.get("name") == nombre + FIRMA and a.get("browser_download_url") == url_firma for a in assets):
+        return None
+    for a in assets:
+        if a.get("name") != nombre:
             continue
         suma = re.fullmatch(r"sha256:([0-9a-f]{64})", str(a.get("digest")))
         if suma and a.get("browser_download_url") == DESCARGAS + tag + "/" + nombre:
-            return version, a["browser_download_url"], suma.group(1)
+            return version, a["browser_download_url"], suma.group(1), url_firma
     return None
 
 
@@ -115,7 +123,14 @@ def descargar(actual, carpeta, saltar=lambda version: False, traer=traer):
     if not hay or saltar(hay[0]):
         shutil.rmtree(carpeta, ignore_errors=True)      # lo de la última vez
         return None
-    version, url, suma = hay
+    version, url, suma, url_firma = hay
+    # La firma primero: es pequeña y, si no vale, no se descargan 100 MB para nada.
+    ruta_firma = os.path.join(carpeta, archivo(version) + FIRMA)
+    traer(url_firma, ruta_firma)
+    with open(ruta_firma, encoding="ascii", errors="replace") as f:
+        texto = f.read(1000)
+    if not comprobar_firma(version, suma, texto):
+        raise ValueError(f"la firma de {version} no es válida")
     ruta = os.path.join(carpeta, archivo(version))
     if not (os.path.exists(ruta) and sha256(ruta) == suma):
         parte = ruta + ".part"

@@ -8,6 +8,7 @@ import queue
 import threading
 import time
 
+from . import registro
 from .win import GUID, method
 
 combase = ctypes.WinDLL("combase")
@@ -190,6 +191,7 @@ class Musica:
             try:
                 self._portada = portada(gestor)
             except Exception:
+                registro.fallo("música: carátula")
                 self._portada = b""
         return self._portada
 

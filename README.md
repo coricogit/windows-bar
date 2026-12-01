@@ -64,7 +64,8 @@ Windows puede avisar (*Más información > Ejecutar de todas formas*).
 
 Las dos dejan lo mismo. Lo que se ejecuta después va firmado por sus autores (Python y Qt). La copia instalada se actualiza
 sola: mira este repositorio cada pocas horas, comprueba la descarga y la instala cuando llevas un par de minutos sin tocar el
-equipo. Si falla, vuelve la versión anterior. Se quita en el menú (*Actualizar sola*).
+equipo. Solo acepta versiones firmadas con la clave de quien publica, que no está en GitHub (`barra/firma.py`). Si falla,
+vuelve la versión anterior. Se quita en el menú (*Actualizar sola*).
 
 Desde el código: `py -m pip install PySide6_Essentials`, y después
 
@@ -232,6 +233,10 @@ El icono de Windows sale de `logo` en `tema.json`: colores, redondez de cada esq
 - `barra/cava.py`: proceso aparte con el visualizador.
 - `barra/atajos.py`: proceso aparte con los atajos de teclado. `barra/tiempo.py`: el tiempo.
 - `barra/actualizar.py`, `barra/instalado.py`, `installer/`: instalador y actualización (`py installer\build.py`).
+- `barra/firma.py`, `installer/firmar.py`: firma ed25519 de cada release. Antes de publicar un borrador,
+  `py installer\firmar.py` (la clave está en `%USERPROFILE%\.windows-bar\firma-privada.txt`); sin su `.zip.firma`, las
+  copias instaladas no se actualizan.
+- `barra/registro.py`: anota en `barra.log` los errores que se recogen sin tirar la barra (cada uno, una vez por minuto).
 - `.github/workflows/compilar.yml`: pruebas y compilación en GitHub; con una etiqueta `v*`, borrador del release. La firma, en
   [installer/FIRMA.md](installer/FIRMA.md).
 - `barra/bandeja.py`: proceso aparte que recibe los iconos de la bandeja y los reenvía a Explorer.

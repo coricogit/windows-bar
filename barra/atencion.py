@@ -9,6 +9,8 @@ de Qt, en el hilo principal.
 import ctypes
 from ctypes import wintypes as w
 
+from . import registro
+
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32")
 LRESULT = ctypes.c_ssize_t
@@ -71,7 +73,7 @@ class Atencion:
             try:
                 self.recibir(que_paso(wp), int(lp or 0))
             except Exception:
-                pass
+                registro.fallo("atención: aviso de Windows")
             return 0
         return user32.DefWindowProcW(hwnd, msg, wp, lp)
 

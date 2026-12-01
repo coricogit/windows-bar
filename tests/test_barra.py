@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from barra import firma, registro  # noqa: E402
 from barra import paneles, reposo, actualizar, ajustes, apps, arranque, audio, encaje, atajos, atencion, buscador, calendario, cava, iconos, tiempo, bandeja, cielo, instalado, isla, programas, red, saltos, sistema, sitio, temas, vidrio, vigilante, vista, win  # noqa: E402
 
 
@@ -368,7 +369,9 @@ class Actualizar(unittest.TestCase):
         n = actualizar.archivo(version)
         return {"tag_name": "v" + version, "draft": False, "prerelease": False, "assets": [
             {"name": n, "digest": "sha256:" + "a" * 64,
-             "browser_download_url": actualizar.DESCARGAS + f"v{version}/{n}"}], **k}
+             "browser_download_url": actualizar.DESCARGAS + f"v{version}/{n}"},
+            {"name": n + ".firma", "digest": "sha256:" + "b" * 64,
+             "browser_download_url": actualizar.DESCARGAS + f"v{version}/{n}.firma"}], **k}
 
     def test_versiones(self):
         self.assertLess(actualizar.numeros("1.9.0"), actualizar.numeros("1.10"))
@@ -389,6 +392,11 @@ class Actualizar(unittest.TestCase):
             r = self.release()
             r["assets"][0][campo] = valor
             self.assertIsNone(m(r), (campo, valor))
+        for campo, valor in (("name", "otra.firma"), ("browser_download_url", "https://malo.example/x.zip.firma")):
+            r = self.release()                    # sin firma, o de otro sitio: no se actualiza
+            r["assets"][1][campo] = valor
+            self.assertIsNone(m(r), (campo, valor))
+        self.assertEqual(m(self.release())[3], actualizar.DESCARGAS + "v1.2.0/Windows-Bar-1.2.0.zip.firma")
         for texto in ("", "[]", "no json", "null"):
             self.assertIsNone(actualizar.mas_nueva(texto, "1.0"))
 
@@ -397,15 +405,34 @@ class Actualizar(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             r = self.release()
             bueno = b"instalador"
+            semilla = bytes(range(32))
+            clave = firma.publica(semilla).hex()
+            firmas = {"texto": ""}
 
             def traer(que):
                 def f(url, ruta):
                     with open(ruta, "wb") as s:
-                        s.write(json.dumps(r).encode() if url == actualizar.ULTIMO else que)
+                        if url == actualizar.ULTIMO:
+                            s.write(json.dumps(r).encode())
+                        elif url.endswith(".firma"):
+                            s.write(firmas["texto"].encode())
+                        else:
+                            s.write(que)
                 return f
-            r["assets"][0]["digest"] = "sha256:" + hashlib.sha256(bueno).hexdigest()
+            suma_buena = hashlib.sha256(bueno).hexdigest()
+            r["assets"][0]["digest"] = "sha256:" + suma_buena
             self.assertTrue(actualizar.archivo("1.2").endswith(".zip"))
             c = os.path.join(d, "a")
+            antes = actualizar.comprobar_firma
+            actualizar.comprobar_firma = lambda v, s, t: firma.comprobar(v, s, t, claves=(clave,))
+            self.addCleanup(setattr, actualizar, "comprobar_firma", antes)
+            for texto in ("", "zz", firma.firmar(semilla, firma.mensaje("1.1.0", suma_buena)).hex(),    # otra versión
+                          firma.firmar(bytes(32), firma.mensaje("1.2.0", suma_buena)).hex()):          # otra clave
+                firmas["texto"] = texto
+                with self.assertRaises(ValueError):
+                    actualizar.descargar("1.0", c, traer=traer(bueno))
+            self.assertFalse([n for n in os.listdir(c) if n.endswith(".zip")])     # ni se descargó
+            firmas["texto"] = firma.firmar(semilla, firma.mensaje("1.2.0", suma_buena)).hex() + "\n"
             with self.assertRaises(ValueError):
                 actualizar.descargar("1.0", c, traer=traer(b"otra cosa"))
             self.assertFalse([n for n in os.listdir(c) if "Setup" in n])
@@ -536,6 +563,69 @@ class Actualizar(unittest.TestCase):
                 f.write('{"nombre": "Mío"}')
             t = temas.cargar((temas.RAIZ, d, os.path.join(d, "no-existe")))
             self.assertEqual((t["mio"]["carpeta"], "tokyo" in t), (os.path.join(d, "mio"), True))
+
+
+class Firma(unittest.TestCase):
+    def test_rfc8032(self):
+        semilla = bytes.fromhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
+        clave = firma.publica(semilla)
+        self.assertEqual(clave.hex(), "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
+        f = firma.firmar(semilla, b"")
+        self.assertEqual(f.hex(), "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b")
+        self.assertTrue(firma.valida(clave, b"", f))
+        for malo in (f[:-1], f[:5] + bytes([f[5] ^ 1]) + f[6:], f[:32] + bytes(32), b""):
+            self.assertFalse(firma.valida(clave, b"", malo))
+        self.assertFalse(firma.valida(clave, b"x", f))
+
+    def test_comprobar(self):
+        semilla = bytes(range(32))
+        claves = (firma.publica(semilla).hex(),)
+        texto = firma.firmar(semilla, firma.mensaje("1.2.0", "a" * 64)).hex()
+        self.assertTrue(firma.comprobar("1.2.0", "a" * 64, texto + "\n", claves))
+        self.assertFalse(firma.comprobar("1.3.0", "a" * 64, texto, claves))     # otra versión
+        self.assertFalse(firma.comprobar("1.2.0", "b" * 64, texto, claves))     # otro .zip
+        for basura in ("", "zz", None, "00" * 64):
+            self.assertFalse(firma.comprobar("1.2.0", "a" * 64, basura, claves))
+
+    def test_clave_publicada(self):
+        self.assertTrue(firma.CLAVES)
+        for c in firma.CLAVES:
+            self.assertEqual(len(bytes.fromhex(c)), 32)
+
+
+class Registro(unittest.TestCase):
+    def test_anota_una_vez_por_minuto(self):
+        with tempfile.TemporaryDirectory() as d:
+            antes = registro.CARPETA, dict(registro._vistos)
+            registro.CARPETA = d
+            registro._vistos.clear()
+            try:
+                for _ in range(3):
+                    try:
+                        raise KeyError("prueba")
+                    except KeyError:
+                        registro.fallo("aquí")
+                try:
+                    raise ValueError("otra")
+                except ValueError:
+                    registro.fallo("aquí")
+                with open(os.path.join(d, "barra.log"), encoding="utf-8") as f:
+                    texto = f.read()
+            finally:
+                registro.CARPETA = antes[0]
+                registro._vistos.clear()
+                registro._vistos.update(antes[1])
+            self.assertEqual(texto.count("KeyError: 'prueba'"), 1)
+            self.assertEqual(texto.count("ValueError: otra"), 1)
+            self.assertIn("aquí", texto)
+
+    def test_nunca_lanza(self):
+        antes = registro.CARPETA
+        registro.CARPETA = "\0no vale"
+        try:
+            registro.fallo("sin carpeta")          # sin error que atender y con una ruta imposible
+        finally:
+            registro.CARPETA = antes
 
 
 class Atajos(unittest.TestCase):
@@ -1368,6 +1458,10 @@ class TodoCarga(unittest.TestCase):
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QGuiApplication
         from PySide6.QtQml import QQmlComponent, QQmlEngine
+        from PySide6.QtQuickControls2 import QQuickStyle
+        # Como en barra.pyw: sin esto, QtQuick.Controls busca el estilo nativo de Windows, que la copia
+        # instalada no lleva (installer/build.py), y la prueba solo pasaba con PySide6 entero.
+        QQuickStyle.setStyle("Basic")
         app = QGuiApplication.instance() or QGuiApplication([])        # noqa: F841
         vidrio.registrar_tipo()
         raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
