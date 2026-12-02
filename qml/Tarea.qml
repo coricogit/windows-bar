@@ -16,6 +16,8 @@ Item {
   // estado: "normal", "pausa", "error" o "indeterminado" (sin medida).
   property var progreso: null
   readonly property bool conProgreso: !!progreso && !!progreso.estado
+  // La marca que el programa pone sobre su icono (mensajes sin leer, su estado...): una imagen o "".
+  property string marca: ""
   property int cuenta: 0
   property int indice: 0
   // Lector de pantalla: el programa y cómo está (WCAG 4.1.2).
@@ -141,6 +143,24 @@ Item {
     scale: tarea.tema.dock ? tarea.lupa * (raton.pressed ? 0.9 : 1)
            : raton.pressed ? 0.85 : raton.containsMouse || suelta.containsDrag ? 1.1 : 1
     Behavior on scale { NumberAnimation { duration: tarea.tema.dock ? 70 : 110 } }
+  }
+  // La marca del programa, en la esquina de abajo a la derecha del icono como en Windows, a la mitad
+  // de su tamaño y con un filo del color de la barra para que se despegue del dibujo del icono.
+  Rectangle {
+    visible: tarea.marca !== "" && tarea.abierta
+    readonly property real lado: Math.round(tarea.tema.icono * 0.55)
+    width: lado + 2; height: lado + 2
+    radius: tarea.tema.pixelado ? 0 : width / 2
+    color: tarea.c.fondo
+    x: dibujo.x + dibujo.width * (0.5 + 0.5 * dibujo.scale) - lado * 0.75
+    y: dibujo.y + dibujo.height * (0.5 + 0.5 * dibujo.scale) - lado * 0.75
+    Image {
+      anchors.centerIn: parent
+      width: parent.lado; height: parent.lado
+      sourceSize: Qt.size(parent.lado * 2, parent.lado * 2)
+      source: tarea.marca
+      smooth: !tarea.tema.pixelado
+    }
   }
   Text {         // sin icono: la inicial
     anchors.centerIn: parent

@@ -57,6 +57,18 @@ class Bandeja(unittest.TestCase):
         self.assertEqual(p.olvidar(lambda h: False), [{"op": "progreso", "hwnd": 9, "estado": "", "valor": 0}])
         self.assertEqual(p.ventanas, {})
 
+    def test_marcas(self):
+        m = bandeja.Marcas()
+        self.assertIsNone(m.aviso(7, ""))                       # quitar lo que no había: nada
+        self.assertEqual(m.aviso(7, "AAAA"), {"op": "marca", "hwnd": 7, "pixels": "AAAA"})
+        self.assertIsNone(m.aviso(7, "AAAA"))                   # la misma: no se repite
+        self.assertEqual(m.aviso(7, "BBBB")["pixels"], "BBBB")
+        self.assertEqual(m.aviso(7, ""), {"op": "marca", "hwnd": 7, "pixels": ""})
+        m.aviso(9, "CCCC")
+        self.assertEqual(m.olvidar(lambda h: False), [{"op": "marca", "hwnd": 9, "pixels": ""}])
+        self.assertEqual(m.ventanas, {})
+        self.assertEqual(bandeja.SUPERPUESTO, 0x400 + 79)
+
     def test_mensajes_de_clic(self):
         self.assertEqual(win.tray_messages(True, 4), [0x204, 0x205, 0x7B])
         self.assertEqual(win.tray_messages(False, 0), [0x201, 0x202])
@@ -379,6 +391,14 @@ class Programas(unittest.TestCase):
         self.assertEqual(f, {"1": p, "2": None, "3": None})
         fijo = {"clave": "nota", "exe": "nota.exe", "nombre": "Nota", "ruta": "r", "icono": ""}
         self.assertIsNone(programas.agrupar([], [fijo], True, {})[0]["progreso"])
+
+    def test_marca_en_el_boton(self):
+        # con varias ventanas, la de la más reciente que tenga marca
+        info = [self.v(1, "zen", z=2, marca="vieja"), self.v(2, "zen", z=0), self.v(3, "zen", z=1, marca="nueva"), self.v(4, "disc")]
+        f = {x["key"]: x["marca"] for x in programas.agrupar(info, [], True, {})}
+        self.assertEqual(f, {"g:zen": "nueva", "g:disc": ""})
+        fijo = {"clave": "nota", "exe": "nota.exe", "nombre": "Nota", "ruta": "r", "icono": ""}
+        self.assertEqual(programas.agrupar([], [fijo], True, {})[0]["marca"], "")
 
 
 class IconosOcultos(unittest.TestCase):

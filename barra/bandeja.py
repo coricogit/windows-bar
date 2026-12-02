@@ -37,6 +37,7 @@ NIF_MESSAGE, NIF_ICON, NIF_TIP, NIF_STATE, NIF_GUID = 1, 2, 4, 8, 0x20
 NIS_HIDDEN = 1
 WM_USER = 0x400
 PROGRESO_VALOR, PROGRESO_ESTADO = WM_USER + 64, WM_USER + 65    # wParam: la ventana; lParam: 0-65535 / TBPF_*
+SUPERPUESTO = WM_USER + 79        # wParam: la ventana; lParam: el icono (una copia de Windows, válida al llegar) o 0
 # TBPF_INDETERMINATE, NORMAL, ERROR, PAUSED (0 es sin progreso)
 ESTADOS = {1: "indeterminado", 2: "normal", 4: "error", 8: "pausa"}
 SIGNATURE = 0x34753423
@@ -154,6 +155,30 @@ class Progreso:
         return out
 
 
+class Marcas:
+    """La marca que cada programa pone sobre su icono (ITaskbarList3::SetOverlayIcon: mensajes sin
+    leer, estado...), en píxeles. Solo se avisa si cambia."""
+
+    def __init__(self):
+        self.ventanas = {}       # hwnd -> píxeles en base64
+
+    def aviso(self, hwnd, pixeles):
+        if pixeles == self.ventanas.get(hwnd, ""):
+            return None
+        if pixeles:
+            self.ventanas[hwnd] = pixeles
+        else:
+            self.ventanas.pop(hwnd, None)
+        return {"op": "marca", "hwnd": hwnd, "pixels": pixeles}
+
+    def olvidar(self, viva):
+        out = []
+        for h in [h for h in self.ventanas if not viva(h)]:
+            del self.ventanas[h]
+            out.append({"op": "marca", "hwnd": h, "pixels": ""})
+        return out
+
+
 def parse(data):
     """El mensaje de Shell_NotifyIcon, o None si no lo es. Los manejadores van
     en 32 bits aunque el programa sea de 64."""
@@ -242,6 +267,7 @@ class Host:
         self.out = out
         self.icons = Icons()
         self.progreso = Progreso()
+        self.marcas = Marcas()
         self.hwnd = self.banda = None
         self._real = None
 
@@ -288,6 +314,11 @@ class Host:
                 if aviso:
                     self.decir(aviso)
                 return 0
+            if msg == SUPERPUESTO:     # los píxeles, ya: Windows puede destruir su copia al volver
+                aviso = self.marcas.aviso(int(wp), icon_pixels(lp) if lp else "")
+                if aviso:
+                    self.decir(aviso)
+                return 0
             if WM_USER <= msg < WM_USER + 100:
                 return 0
         except Exception as e:
@@ -329,7 +360,7 @@ class Host:
             if not user32.IsWindow(it["hwnd"]):       # el programa se cerró sin avisar
                 del self.icons.items[key]
                 self.emit(key)
-        for aviso in self.progreso.olvidar(user32.IsWindow):
+        for aviso in self.progreso.olvidar(user32.IsWindow) + self.marcas.olvidar(user32.IsWindow):
             self.decir(aviso)
         self.on_top()
 
@@ -359,7 +390,7 @@ class Host:
             self.banda = user32.CreateWindowExW(0x08000080, "BarraTemasProgreso", "", 0x80000000, 0, 0, 0, 0,
                                                 None, None, inst, None)
         if self.banda:
-            for m in (PROGRESO_VALOR, PROGRESO_ESTADO):      # también de programas con más permisos
+            for m in (PROGRESO_VALOR, PROGRESO_ESTADO, SUPERPUESTO):      # también de programas con más permisos
                 user32.ChangeWindowMessageFilterEx(self.banda, m, 1, None)
             user32.SetPropW(self.hwnd, "TaskbandHWND", self.banda)
         self.on_top()

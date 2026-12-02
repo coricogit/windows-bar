@@ -331,6 +331,7 @@ Loader {
         minimizada: !!model.minimizada
         atencion: !!model.atencion
         progreso: model.progreso || null
+        marca: model.marca || ""
         cuenta: model.cuenta || 0
         indice: index
         lista: ListView.view

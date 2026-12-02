@@ -137,7 +137,8 @@ def agrupar(info, fijos, juntar, orden, elegido=()):
                 "icono": vs[0]["icono"], "activa": any(v["activa"] for v in vs), "atencion": any(v.get("atencion") for v in vs),
                 "minimizada": all(v["minimizada"] for v in vs), "abierta": True, "hwnd": str(cerca["hwnd"]),
                 "exe": vs[0]["exe"], "ruta": "", "cuenta": len(vs), "ventanas": [v["hwnd"] for v in vs],
-                "titulos": [v["titulo"] for v in vs], "progreso": juntar_progreso(v.get("progreso") for v in vs)}
+                "titulos": [v["titulo"] for v in vs], "progreso": juntar_progreso(v.get("progreso") for v in vs),
+                "marca": next((v["marca"] for v in sorted(vs, key=lambda v: v["z"]) if v.get("marca")), "")}
 
     def filas_de(clave):
         vs = por_clave[clave]
@@ -153,7 +154,7 @@ def agrupar(info, fijos, juntar, orden, elegido=()):
                         "titulo": x["nombre"],
                         "nombre": x["nombre"], "icono": x["icono"], "activa": False, "atencion": False, "minimizada": False,
                         "abierta": False, "hwnd": "", "exe": x["exe"], "ruta": x["ruta"], "cuenta": 0,
-                        "ventanas": [], "titulos": [], "progreso": None})
+                        "ventanas": [], "titulos": [], "progreso": None, "marca": ""})
     for clave in sorted((k for k in por_clave if k not in puestas), key=orden.get):
         out.extend(filas_de(clave))
     puesto = {c: i for i, c in enumerate(elegido)}

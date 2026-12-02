@@ -17,7 +17,7 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
            "sistema": True, "medidores": ["cpu", "ram", "gpu"], "medidores_mini": False, "concentrar_pomodoro": True, "isla_duracion": "normal", "disenos": {},
            "menus": "barra", "acrilico": True, "halo": True, "separar": True,
            "progreso": True, "anillo_reloj": False, "acento_fondo": False, "pilas": False,
-           "marca_desliza": False}
+           "marca_desliza": False, "marcas": True}
 
 
 RETIRADOS = ("claudito",)
