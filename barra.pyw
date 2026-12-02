@@ -1714,9 +1714,16 @@ class Barra(QObject):
     def _clave_bandeja(v):
         return programas.clave_bandeja(v["exe"], v["guid"], v["tip"])
 
+    def _esta_oculto(self, clave):
+        """Tras la flecha. Como Windows 11 (bandeja_windows): todos salvo los que fijaste a la vista;
+        si no, solo los que escondiste."""
+        if self.ajustes["bandeja_windows"]:
+            return clave not in self.ajustes["visibles"]
+        return clave in self.ajustes["ocultos"]
+
     def _en_bandeja(self):
         """[(clave del icono, sus datos, si está oculto)], los ocultos primero."""
-        out = [(k, v, self._clave_bandeja(v) in self.ajustes["ocultos"])
+        out = [(k, v, self._esta_oculto(self._clave_bandeja(v)))
                for k, v in self._tray.items() if not v["hidden"] and v["icono"]]
         return sorted(out, key=lambda x: not x[2])
 
@@ -1744,11 +1751,13 @@ class Barra(QObject):
         if clave in self._tray:
             c = self._clave_bandeja(self._tray[clave])
             # Después del clic: el botón pulsado puede desaparecer de la lista.
-            QTimer.singleShot(0, lambda: self._ocultar([c], c not in self.ajustes["ocultos"]))
+            QTimer.singleShot(0, lambda: self._ocultar([c], not self._esta_oculto(c)))
 
     def _ocultar(self, claves, si):
-        resto = [c for c in self.ajustes["ocultos"] if c not in claves]
-        self.ajustes["ocultos"] = resto + list(dict.fromkeys(claves)) if si else resto
+        """`si`: tras la flecha; si no, a la vista. Como Windows se anota lo que está a la vista."""
+        lista, poner = ("visibles", not si) if self.ajustes["bandeja_windows"] else ("ocultos", si)
+        resto = [c for c in self.ajustes[lista] if c not in claves]
+        self.ajustes[lista] = resto + list(dict.fromkeys(claves)) if poner else resto
         self._guardar()
         self._poner_bandeja()
 
@@ -1977,7 +1986,7 @@ class Barra(QObject):
             s.emit()
 
     # Lo que es de este equipo: al importar se queda el de aquí; al restablecer, también.
-    DEL_EQUIPO = ("fijados", "quitados", "orden", "ocultos", "lanzados", "intentos", "arranque")
+    DEL_EQUIPO = ("fijados", "quitados", "orden", "ocultos", "visibles", "lanzados", "intentos", "arranque")
     CONSERVAR = DEL_EQUIPO + ("ciudad", "actualizar")
 
     def _restablecer_ajustes(self):
@@ -2218,6 +2227,10 @@ class Barra(QObject):
                      if len(self.paneles) > 1 else []),
                    {"titulo": "Botón de inicio", "tipo": "opciones", "opciones": chips(temas.ICONO, a["icono"], self._set_icono, "icono")},
                    *([{"titulo": "Bandeja: iconos a la vista", "tipo": "opciones", "opciones": self._fila_bandeja()}] if self._tray else []),
+                   {"titulo": "Bandeja", "tipo": "interruptores",
+                    "ayuda": "Clic central en un icono de la bandeja: lo pasa a la vista o tras la flecha.",
+                    "opciones": [marca("Como Windows: los iconos nuevos, escondidos tras la flecha", a["bandeja_windows"],
+                                       self._set_bandeja_windows)]},
                    {"titulo": "Ventanas", "tipo": "interruptores",
                     "opciones": [marca("Agrupar ventanas del mismo programa", a["agrupar"], self._set_agrupar)]},
                    *([{"titulo": "Orden", "tipo": "botones",
@@ -2310,6 +2323,11 @@ class Barra(QObject):
         self.ajustes["marcas"] = si
         self._guardar()
         self.actualizar_ventanas()
+
+    def _set_bandeja_windows(self, si):
+        self.ajustes["bandeja_windows"] = si
+        self._guardar()
+        self._poner_bandeja()
 
     def _set_progreso(self, si):
         self.ajustes["progreso"] = si
@@ -2761,6 +2779,7 @@ def preparar_vista(app, todo=False):
     barra._titulo = "Documento sin título - Bloc de notas"
     barra._clima = {"hay": True, "icono": "🌤️", "grados": "22°", "texto": "Poco nuboso", "tipo": "parcial", "noche": False}
     barra.ajustes["widgets"] = barra.ajustes["cava"] = True
+    barra.ajustes["bandeja_windows"] = False     # los iconos de ejemplo, a la vista: ayudan a juzgar cada tema
     barra._apariencia = (False, "", "")          # igual en todos los equipos
     barra._barras = [35, 62, 88, 100, 81, 66, 74, 52, 60, 43, 38, 49, 30, 24, 17, 10]
     exes = [os.path.join(os.environ["WINDIR"], n) for n in ("explorer.exe", "notepad.exe", "regedit.exe")]

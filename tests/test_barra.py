@@ -1040,6 +1040,13 @@ class Ajustes(unittest.TestCase):
             self.assertFalse(ajustes.normalizar({}, self.T, self.F)[k], k)
             self.assertTrue(ajustes.normalizar({k: True}, self.T, self.F)[k], k)
 
+    def test_bandeja_como_windows(self):
+        a = ajustes.normalizar({}, self.T, self.F)
+        self.assertTrue(a["bandeja_windows"])
+        self.assertEqual(a["visibles"], [])
+        a = ajustes.normalizar({"visibles": ["discord.exe", "discord.exe", 3]}, self.T, self.F)
+        self.assertEqual(a["visibles"], ["discord.exe"])
+
     def test_acento_del_fondo_de_pantalla(self):
         todos = temas.cargar()
         # un fondo de pantalla naranja y azul

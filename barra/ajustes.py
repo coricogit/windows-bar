@@ -17,7 +17,9 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
            "sistema": True, "medidores": ["cpu", "ram", "gpu"], "medidores_mini": False, "concentrar_pomodoro": True, "isla_duracion": "normal", "disenos": {},
            "menus": "barra", "acrilico": True, "halo": True, "separar": True,
            "progreso": True, "anillo_reloj": False, "acento_fondo": False, "pilas": False,
-           "marca_desliza": False, "marcas": True}
+           "marca_desliza": False, "marcas": True,
+           # Bandeja como Windows 11: todo icono va tras la flecha salvo los de «visibles» (si no, al revés: «ocultos»).
+           "bandeja_windows": True, "visibles": []}
 
 
 RETIRADOS = ("claudito",)
@@ -44,6 +46,7 @@ def normalizar(d, temas, formatos):
     a["opacidad"] = max(0, min(100, int(a["opacidad"])))
     a["quitados"] = list(dict.fromkeys(sin_version(q) for q in a["quitados"] if isinstance(q, str)))
     a["ocultos"] = list(dict.fromkeys(c for c in a["ocultos"] if isinstance(c, str)))[:MAX_ORDEN]
+    a["visibles"] = list(dict.fromkeys(c for c in a["visibles"] if isinstance(c, str)))[:MAX_ORDEN]
     a["orden"] = list(dict.fromkeys(sin_version(c) for c in a["orden"] if isinstance(c, str)))
     a["medidores"] = [m for m in ("cpu", "ram", "gpu") if m in a["medidores"]]
     # Sin los diseños de widgets que ya no existen (Claudito salió de la barra en la 1.0.15).
