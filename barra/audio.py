@@ -202,3 +202,22 @@ def poner_volumen(exe, nivel):
                     n.poner(nivel)
                     puesto = nivel
     return puesto
+
+
+def cambiar_volumen_si(cual, paso):
+    """Como cambiar_volumen, pero para los programas cuyo .exe cumple `cual(exe)` (el reproductor que
+    suena, cuando solo se sabe su nombre o su paquete de la Tienda)."""
+    nuevo = None
+    for ctl, pid, _ in _sesiones(SALIDA):
+        if not pid or not cual(_nombre_exe(pid)):
+            continue
+        with _Nivel(ctl) as n:
+            if not n:
+                continue
+            if nuevo is None:
+                antes = n.leer()
+                if antes is None:
+                    continue
+                nuevo = max(0, min(100, antes + paso))
+            n.poner(nuevo)
+    return nuevo

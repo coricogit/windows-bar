@@ -30,7 +30,7 @@ from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRe
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QFileIconProvider, QInputDialog, QMenu, QMessageBox, QWidget  # noqa: E402
 
-from barra import (avisos, controles, emergente, estante, preajustes, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
+from barra import (avisos, control, controles, emergente, estante, preajustes, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
                    vidrio, vista as previa, win)
 
 DATOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas")
@@ -330,6 +330,7 @@ class Barra(QObject):
     escritorioCambio = Signal()
     tituloCambio = Signal()
     tonoCambio = Signal()
+    progresoCambio = Signal()
     estanteCambio = Signal()
     avisoRelojCambio = Signal()
     momentoCambio = Signal()
@@ -371,7 +372,7 @@ class Barra(QObject):
         self._datos = {"cpu": 0, "ram": 0, "gpu": -1, "volumen": 0, "silencio": False}
         self._cancion = dict(musica.NADA)
         self._animar = True
-        self._titulo, self._tono_activo = "", ""
+        self._titulo, self._tono_activo, self._progreso_reloj = "", "", {}
         self._aviso_reloj, self._aviso_reloj_py, self._aviso_reloj_n = {}, None, 0
         self.avisos = avisos.Historial(os.path.join(DATOS, "avisos.json"), guardar=not vista)
         self._fin_aviso_reloj = self._queda_aviso_reloj = 0.0
@@ -1273,6 +1274,51 @@ class Barra(QObject):
     animar = Property(bool, lambda self: self._animar, notify=animarCambio)
 
     titulo = Property(str, lambda self: self._titulo, notify=tituloCambio)
+    # Reloj vivo: lo que se está descargando o copiando, el que va más despacio
+    # ({"estado", "valor", "nombre", "icono", "mas"}, o {} si nada).
+    progresoReloj = Property("QVariantMap", lambda self: self._progreso_reloj, notify=progresoCambio)
+
+    def _poner_progreso_reloj(self, info):
+        p = {}
+        if self.ajustes["reloj_vivo"]:
+            con = [(self._progreso[i["hwnd"]], i) for i in info if i["hwnd"] in self._progreso]
+            if con:
+                # Primero los que tienen medida (el más lento); sin medida, solo si no hay otro.
+                orden = sorted(con, key=lambda x: (x[0]["estado"] == "indeterminado", x[0]["valor"]))
+                prog, i = orden[0]
+                p = {"estado": prog["estado"], "valor": int(prog["valor"]), "nombre": i["nombre"], "icono": i["icono"],
+                     "hwnd": str(i["hwnd"]), "mas": len(con) - 1}
+        if p != self._progreso_reloj:
+            self._progreso_reloj = p
+            self.progresoCambio.emit()
+
+    @Slot()
+    def ir_al_progreso(self):
+        h = self._progreso_reloj.get("hwnd")
+        if h:
+            win.activate(int(h))
+
+    @Slot(int)
+    def volumen_musica(self, paso):
+        """La rueda sobre la música del Reloj vivo: el volumen del programa que suena (si se sabe cuál);
+        si no, el general."""
+        app = (self._cancion.get("app") or "").lower()
+        if app.endswith(".exe"):
+            cual = lambda exe: os.path.basename(exe).lower() == app           # noqa: E731
+        elif "!" in app:                                                    # de la Tienda: «Familia_editor!App»
+            familia = app.split("!")[0].split("_")[0]
+            cual = lambda exe: familia in exe.lower()                         # noqa: E731
+        else:
+            cual = None
+        try:
+            if cual is None or audio.cambiar_volumen_si(cual, paso) is None:
+                v = self.vol.read()
+                if v:
+                    control.poner_nivel(v[0] + paso)
+            QTimer.singleShot(60, self._sistema)
+        except Exception:
+            registrar("volumen de la música")
+
     # Prisma: el color propio del icono del programa activo ("" si no tiene o está apagado).
     tonoActivo = Property(str, lambda self: self._tono_activo, notify=tonoCambio)
     # Los avisos que ya pasaron (barra/avisos.py): el número de «sin ver» junto a la hora, y el calendario.
@@ -1325,6 +1371,7 @@ class Barra(QObject):
                          "minimizada": bool(win.user32.IsIconic(h)), "pantalla": win.monitor_of(h), "atencion": h in piden,
                          "progreso": progreso.get(h), "marca": marcas.get(h, ""), "icono": self.almacen.url(self.almacen.de_ventana(h, exe))})
         self._ventanas_info = info
+        self._poner_progreso_reloj(info)
         tono = self.almacen.tono(next((i["icono"] for i in info if i["activa"]), "")) if self.ajustes["prisma"] else ""
         if tono != self._tono_activo:
             self._tono_activo = tono
@@ -1822,7 +1869,14 @@ class Barra(QObject):
             if m["estado"]:
                 self._progreso[h] = {"estado": m["estado"], "valor": m["valor"]}
             else:
-                self._progreso.pop(h, None)
+                antes = self._progreso.pop(h, None)
+                # Llegó al final y lo quita: «Terminado» (si lo quita a medias, se canceló: nada).
+                if antes and antes["estado"] == "normal" and antes["valor"] >= 95 and self.ajustes["reloj_vivo"]:
+                    info = next((i for i in self._ventanas_info if i["hwnd"] == h), None)
+                    if info:
+                        self._avisar({"icono": "\ue73e", "tipo": "ok", "titulo": "Terminado", "detalle": info["nombre"],
+                                      "imagen": self.almacen.get(info["icono"].split("/")[3]) if info["icono"].count("/") >= 4 else None,
+                                      "hacer": lambda h=h: win.activate(h)})
             if self.ajustes["progreso"]:
                 self.pronto()
             return
