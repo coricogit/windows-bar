@@ -26,10 +26,3 @@ def ritmo(animaciones, luz):
     base = RITMO.get(animaciones, 200)
     return base * 2 if luz != ENCHUFE else base
 
-
-def fps_cava(animaciones, oculto, luz):
-    """Fotogramas del visualizador (0: no hace falta el proceso)."""
-    if oculto or luz == AHORRO:
-        return 0
-    fps = {"completas": 30, "suaves": 20}.get(animaciones, 0)
-    return min(fps, 15) if luz == BATERIA else fps

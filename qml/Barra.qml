@@ -22,7 +22,6 @@ Item {
       var g = []
       for (var j = 0; j < grupos[i].length; j++) {
         var m = grupos[i][j]
-        if (m === "temas" && !barra.pincel) continue
         if (m === "widgets" && !barra.widgets) continue
         if (t.vertical && m === "titulo") continue
         if (!esPrimaria && m === "bandeja") continue

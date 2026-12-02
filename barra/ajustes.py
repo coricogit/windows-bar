@@ -7,20 +7,23 @@ from . import tiempo
 from .win import sin_version
 
 DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque", "tema_noche": "tokyo",
-           "dia": 8, "noche": 19, "por_programa": {}, "modo_juego": True, "pincel": False,
+           "dia": 8, "noche": 19, "por_programa": {}, "modo_juego": True,
            "fijados": [], "quitados": [], "alineacion": "windows", "vidrio": "normal", "animaciones": "suaves", "icono": "tema", "agrupar": True,
            "orden": [], "posicion": "abajo", "opacidad": 85, "ocultos": [],
            "actualizar": True, "intentos": "", "atajos": True, "widgets": True, "ciudad": {},
-           "cava": True, "iconos": "originales", "esconder": False, "isla": True,
+           "iconos": "originales", "esconder": False, "isla": True,
            "buscador": True, "barra_busqueda": True, "pomodoro": [25, 5], "variantes": {}, "lanzados": {}, "arranque": "",
            "pantallas": "suya", "vista_tareas": True, "integrado": False,
            "sistema": True, "medidores": ["cpu", "ram", "gpu"], "medidores_mini": False, "concentrar_pomodoro": True, "isla_duracion": "normal", "disenos": {},
            "menus": "barra", "acrilico": True, "separar": True,
-           "progreso": True, "anillo_reloj": False, "acento_fondo": False, "pilas": False,
-           "marca_desliza": False, "marcas": True,
+           "progreso": True, "anillo_reloj": True, "acento_fondo": True, "pilas": True,
+           "marca_desliza": True, "marcas": True,
            # 1.1: Prisma (el color de cada icono en el dock), la hora que cuenta los avisos («Reloj vivo»),
            # el estante para dejar archivos y los espacios (programas que se abren juntos).
-           "prisma": False, "reloj_vivo": False, "estante": False, "espacios": [],
+           "prisma": True, "reloj_vivo": True, "estante": True, "espacios": [],
+           # Desde la 1.1 todo lo de Funciones viene encendido; los ajustes de antes (que lo guardaban
+           # apagado) se encienden una vez (normalizar) y luego manda lo que elijas.
+           "funciones_1_1": True,
            # Tema → Preajustes: lo que tenías antes de elegir uno (barra/preajustes.py).
            "mi_preajuste": {},
            # Bandeja como Windows 11: todo icono va tras la flecha salvo los de «visibles» (si no, al revés: «ocultos»).
@@ -31,6 +34,9 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
 
 RETIRADOS = ("claudito",)
 MAX_ESPACIOS = 12
+# Lo de Funciones que se enciende al pasar a la 1.1.
+FUNCIONES_1_1 = ("anillo_reloj", "acento_fondo", "pilas", "marca_desliza", "prisma", "reloj_vivo", "estante",
+                 "progreso", "marcas", "buscador", "concentrar_pomodoro")
 
 
 def espacio_valido(e):
@@ -74,6 +80,10 @@ def normalizar(d, temas, formatos):
     a["orden"] = list(dict.fromkeys(sin_version(c) for c in a["orden"] if isinstance(c, str)))
     a["medidores"] = [m for m in ("cpu", "ram", "gpu") if m in a["medidores"]]
     a["espacios"] = [e for e in a["espacios"] if espacio_valido(e)][:MAX_ESPACIOS]
+    if isinstance(d, dict) and d and not d.get("funciones_1_1"):
+        for k in FUNCIONES_1_1:
+            a[k] = True
+        a["funciones_1_1"] = True
     # Sin los diseños de widgets que ya no existen (Claudito salió de la barra en la 1.0.15).
     a["disenos"] = {k: v for k, v in a["disenos"].items() if isinstance(v, str) and k not in RETIRADOS}
     return a

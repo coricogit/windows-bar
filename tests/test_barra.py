@@ -10,7 +10,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from barra import firma, registro  # noqa: E402
-from barra import paneles, reposo, actualizar, ajustes, apps, arranque, audio, encaje, atajos, atencion, buscador, calendario, cava, iconos, tiempo, bandeja, cielo, instalado, isla, programas, red, saltos, sistema, sitio, temas, vidrio, vigilante, vista, win  # noqa: E402
+from barra import paneles, reposo, actualizar, ajustes, apps, arranque, audio, encaje, atajos, atencion, buscador, calendario, iconos, tiempo, bandeja, cielo, instalado, isla, programas, red, saltos, sistema, sitio, temas, vidrio, vigilante, vista, win  # noqa: E402
 
 
 def menu_ajustes_aplicar(a, cambios):
@@ -316,12 +316,9 @@ class Reposo(unittest.TestCase):
         self.assertTrue(reposo.mover(True, "suaves", False, False, reposo.ENCHUFE))
         self.assertFalse(reposo.mover(True, "suaves", False, True, reposo.ENCHUFE))
         self.assertFalse(reposo.mover(True, "suaves", False, False, reposo.AHORRO))
-        self.assertEqual(reposo.fps_cava("completas", True, reposo.ENCHUFE), 0)
 
     def test_con_bateria_mas_despacio(self):
         self.assertEqual(reposo.ritmo("suaves", reposo.BATERIA), 2 * reposo.ritmo("suaves", reposo.ENCHUFE))
-        self.assertEqual(reposo.fps_cava("completas", False, reposo.BATERIA), 15)
-        self.assertEqual(reposo.fps_cava("completas", False, reposo.ENCHUFE), 30)
 
     def test_bloqueo_responde(self):
         self.assertIn(win.pantalla_bloqueada(), (True, False))
@@ -743,45 +740,6 @@ class Atajos(unittest.TestCase):
         self.assertEqual(self.pulsa(0x27), (False, {"op": "cancelar"}))      # caducó: la flecha no se pierde
 
 
-class Cava(unittest.TestCase):
-    @staticmethod
-    def tono(hz, volumen, fs=24000):
-        import math
-        return [volumen * math.sin(2 * math.pi * hz * i / fs) for i in range(cava.MAX_MUESTRAS)]
-
-    def mas_alta(self, hz, volumen=0.3):
-        e = cava.Espectro(24000)
-        e.anadir(self.tono(hz, volumen))
-        for _ in range(20):
-            b = e.fotograma(1 / 30)
-        return b.index(max(b)), b
-
-    def test_cada_tono_en_su_barra(self):
-        sitios = [self.mas_alta(hz)[0] for hz in (70, 150, 400, 1000, 2500, 6000)]
-        self.assertEqual(sitios, sorted(set(sitios)))
-        self.assertTrue(sitios[0] <= 2 and sitios[-1] >= 13, sitios)
-
-    def test_el_volumen_no_importa(self):
-        self.assertGreater(max(self.mas_alta(440, 0.9)[1]), 95)
-        self.assertGreater(max(self.mas_alta(440, 0.02)[1]), 95)
-
-    def test_silencio_y_caida(self):
-        e = cava.Espectro(24000)
-        self.assertEqual(e.fotograma(0.03), [0] * cava.BARRAS)
-        e.anadir(self.tono(440, 0.3))
-        for _ in range(20):
-            e.fotograma(0.03)
-        e.anadir([0.0] * cava.MAX_MUESTRAS)
-        maximos = [max(e.fotograma(0.03)) for _ in range(60)]
-        self.assertEqual(maximos, sorted(maximos, reverse=True))
-        self.assertEqual(maximos[-1], 0)
-
-    def test_mono(self):
-        datos = struct.pack("<8f", .5, .3, 9, 9, .1, .1, 9, 9)
-        self.assertEqual([round(x, 3) for x in cava.a_mono(datos, 2, 2, True)], [0.4, 0.1])
-        self.assertEqual(cava.a_mono(struct.pack("<2h", 16384, -16384), 1, 1, False), [0.5, -0.5])
-
-
 class IconosDelTema(unittest.TestCase):
     @staticmethod
     def icono(colores):
@@ -1116,12 +1074,16 @@ class Ajustes(unittest.TestCase):
     T = {"tokyo": 1, "bosque": 1, "liquid": 1}
     F = temas.FORMATOS
 
-    def test_lo_nuevo_que_cambia_el_aspecto_viene_apagado(self):
-        # Para no cambiar ningún tema sin pedirlo (tests/comparar_temas.py).
-        for k in ("anillo_reloj", "acento_fondo", "pilas", "marca_desliza", "prisma", "reloj_vivo", "estante"):
-            self.assertFalse(ajustes.DEFECTO[k], k)
-            self.assertFalse(ajustes.normalizar({}, self.T, self.F)[k], k)
-            self.assertTrue(ajustes.normalizar({k: True}, self.T, self.F)[k], k)
+    def test_funciones_encendidas_desde_la_1_1(self):
+        # Desde la 1.1 todo lo de Funciones viene encendido, también para quien lo tenía guardado apagado;
+        # después de esa vez, manda lo que elijas.
+        for k in ajustes.FUNCIONES_1_1:
+            self.assertTrue(ajustes.DEFECTO[k], k)
+            self.assertTrue(ajustes.normalizar({}, self.T, self.F)[k], k)
+            self.assertTrue(ajustes.normalizar({"tema": "tokyo", k: False}, self.T, self.F)[k], k)        # de antes
+            self.assertFalse(ajustes.normalizar({k: False, "funciones_1_1": True}, self.T, self.F)[k], k)  # elegido
+        for viejo in ("pincel", "cava"):
+            self.assertNotIn(viejo, ajustes.normalizar({viejo: True}, self.T, self.F))
 
     def test_preajustes_y_volver_a_lo_tuyo(self):
         from barra import preajustes
@@ -1934,10 +1896,10 @@ class WCAG(unittest.TestCase):
 class Widgets(unittest.TestCase):
     def test_diseno_elegido(self):
         t = temas.cargar()["tokyo"]
-        x = temas.con_widgets(t, {"medidor": "anillo", "clima": "tema", "cava": "raro"})
+        x = temas.con_widgets(t, {"medidor": "anillo", "clima": "tema", "cava": "bloques"})
         self.assertEqual(x["medidor"], "anillo")
         self.assertEqual(x["clima"], t["clima"])            # «Del tema»
-        self.assertEqual(x["cava"], t["cava"])              # uno que no existe no cambia nada
+        self.assertEqual(x.get("cava"), t.get("cava"))       # un widget que ya no existe no cambia nada
 
     def test_apagados_fuera(self):
         t = temas.cargar()["pixel"]
@@ -1954,7 +1916,7 @@ class Widgets(unittest.TestCase):
         def leer(f):
             with open(os.path.join(raiz, "qml", f), encoding="utf-8") as h:
                 return h.read()
-        qml = {k: leer(f) for k, f in (("clima", "Clima.qml"), ("medidor", "Medidor.qml"), ("cava", "Cava.qml"))}
+        qml = {k: leer(f) for k, f in (("clima", "Clima.qml"), ("medidor", "Medidor.qml"))}
         for cual, d in ((k, temas.DISENOS[k]) for k in qml):
             for k in d:
                 if k not in ("tema", "texto", "barras", "emoji"):       # los de por defecto no se nombran
@@ -1970,14 +1932,13 @@ class WidgetsEnTodosLosFormatos(unittest.TestCase):
 
 
 class RetoquesVisuales(unittest.TestCase):
-    def test_la_musica_no_se_queda_en_medio(self):
+    def test_sin_visualizador_ni_pincel(self):
         for ident, t in temas.cargar().items():
-            n = temas.con_alineacion(t, False)
-            self.assertEqual(n["modulos"]["centro"], [], ident)
-            derecha = [m for g in n["modulos"]["derecha"] for m in g]
-            if any("musica" in g for z in t["modulos"].values() for g in z):
-                self.assertIn("musica", derecha, ident)
-                self.assertEqual(derecha[0], "musica", ident)      # al principio del lado derecho
+            x = temas.con_widgets(t, {})
+            todos = [m for z in x["modulos"].values() for g in z for m in g]
+            self.assertNotIn("musica", todos, ident)          # la música va en el Reloj vivo
+            self.assertNotIn("temas", todos, ident)
+            self.assertTrue(all(g for z in x["modulos"].values() for g in z), ident)
 
     def test_ajustes_sin_claudito(self):
         a = ajustes.normalizar({"disenos": {"claudito": "paseo", "hora": "pastilla"}}, {"tokyo": 1}, temas.FORMATOS)

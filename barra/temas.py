@@ -17,7 +17,7 @@ BASE = {
     "corchetes": False, "dinamico": False, "icono": 24, "estiloIconos": "", "estiloBandeja": "", "vidrio": False,
     "compacto": False, "dock": False, "lupa": 0.38, "pegada": False, "esquinas": False, "burbujas": False, "centrado": False, "vertical": False, "lado": "abajo", "coloresClaros": {}, "adapta": False,
     "medidor": "texto", "momentos": {}, "paletas": {}, "logoClaros": [], "unica": False, "radioBoton": 0, "relojDoble": True, "sombraReloj": False, "variante": "tema", "dentro": False,
-    "glifos": False, "acentoWindows": True, "fondoActiva": True, "pastillaSoloOriginales": False, "translucida": False, "opacidad": 100, "aire": 0, "cava": "barras", "clima": "emoji", "windows": False, "claro": {}, "clara": False, "contorno": False, "adorno": 1,
+    "glifos": False, "acentoWindows": True, "fondoActiva": True, "pastillaSoloOriginales": False, "translucida": False, "opacidad": 100, "aire": 0, "clima": "emoji", "windows": False, "claro": {}, "clara": False, "contorno": False, "adorno": 1,
     "altoContraste": False,
     "busqueda": "auto", "icono_busqueda": "windows", "vista": "insignia", "icono_vista": "windows", "glifoBusqueda": "\uE721", "glifoVista": "\uE7C4",
     "hora": "tema", "lupaWindows": {},
@@ -381,7 +381,7 @@ def con_integrado(t, si):
     return {**t, "colores": col, "logo": logo, "coloresClaros": {}, "logoClaros": [], "claro": {},
             "forma": "completa", "alto": 48, "margen": 0, "radio": 0, "borde": 0, "relleno": 6, "separacion": 4,
             "radioBoton": 5, "fuente": "Segoe UI Variable Text", "tamano": 12, "negrita": False, "glifos": True,
-            "medidor": "linea", "indicador": "linea", "clima": "emoji", "cava": "barras", "relojDoble": True,
+            "medidor": "linea", "indicador": "linea", "clima": "emoji", "relojDoble": True,
             "fecha": "dd/MM/yyyy", "reloj": "HH:mm", "pixelado": False, "sombraReloj": False,
             "corchetes": False, "fondoActiva": True, "estiloIconos": "", "estiloBandeja": "",
             "adorno": 0.3, "integrado": True}
@@ -392,8 +392,6 @@ DISENOS = {
     "clima": {"tema": "Del tema", "emoji": "Emoji", "neon": "Neón", "flor": "Flor", "hoja": "Hoja", "pixel": "Píxel"},
     "medidor": {"tema": "Del tema", "texto": "Texto", "linea": "Línea", "pildora": "Píldora", "onda": "Onda",
                 "anillo": "Anillo", "flor": "Flor", "corazones": "Corazones", "rama": "Rama"},
-    "cava": {"tema": "Del tema", "barras": "Barras", "neon": "Neón", "petalos": "Pétalos", "hojas": "Hojas",
-             "bloques": "Bloques"},
     "busqueda": {"auto": "Automática", "windows": "Como Windows 11", "campo": "Campo", "pastilla": "Pastilla",
                  "subrayado": "Subrayado", "lupa": "Solo el icono"},
     "icono_busqueda": {"windows": "Windows 11", "windows_mono": "Windows 11 sin color", "lupa": "Lupa",
@@ -446,13 +444,17 @@ def forma_menus(t, modo):
     return pref, max(4, t["margen"])
 
 
+RETIRADOS = ("claudito", "musica", "temas")
+
+
 def con_widgets(t, disenos, sistema=True):
     """El diseño elegido para cada widget (si no, el del tema), y fuera los que se apagaron."""
     t = {**t, **{k: v for k, v in disenos.items() if k in DISENOS and v in DISENOS[k] and v != "tema"}}
     t["glifoBusqueda"], t["glifoVista"] = GLIFOS[t["icono_busqueda"]], GLIFOS_VISTA[t["icono_vista"]]
     t["lupaWindows"] = imagenes_lupa(t["icono_busqueda"])
-    # Claudito ya no va en la barra: fuera también de los temas propios que lo traigan.
-    quitar = {"claudito"} | ({"sistema"} if not sistema else set())
+    # Fuera de la barra: Claudito (1.0.15), el visualizador de música y el pincel de temas (1.1; la música
+    # sigue en el Reloj vivo), también de los temas propios que los traigan.
+    quitar = set(RETIRADOS) | ({"sistema"} if not sistema else set())
     t["modulos"] = {lado: [[m for m in g if m not in quitar] for g in grupos] for lado, grupos in t["modulos"].items()}
     t["modulos"] = {lado: [g for g in grupos if g] for lado, grupos in t["modulos"].items()}
     return t

@@ -45,7 +45,7 @@ Rectangle {
   // Al no caber se queda sin tamaño, pero sus piezas siguen midiendo lo suyo.
   property bool oculto: false
   readonly property bool conTareas: modulos.indexOf("tareas") >= 0
-  readonly property bool vacio: modulos.length === 1 && modulos[0] === "musica" && (barra.cancion.titulo === "" || !barra.conCava)
+  readonly property bool vacio: modulos.length === 0
   readonly property real natural: vacio ? 0 : (v ? fila.height : fila.width) + (isla ? 12 : 0)
   readonly property int rango: {        // lo de menos rango se esconde antes
     var orden = { titulo: 0, musica: 1, widgets: 2, sistema: 3, temas: 5 }, r = 0

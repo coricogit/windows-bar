@@ -13,8 +13,8 @@ Loader {
   readonly property bool v: tema.vertical
   // Sin tamaño propio: cada módulo pone el suyo. Si el Loader lo impusiera,
   // rompería sus enlaces y al girar la barra se quedaría con el anterior.
-  sourceComponent: ({ inicio: inicio, buscar: buscarC, tareas: tareasC, titulo: titulo, musica: musicaC, sistema: sistemaC,
-                      bandeja: bandejaC, vista: vistaC, volumen: volumen, reloj: reloj, widgets: widgetsC, temas: temasC })[nombre]
+  sourceComponent: ({ inicio: inicio, buscar: buscarC, tareas: tareasC, titulo: titulo, sistema: sistemaC,
+                      bandeja: bandejaC, vista: vistaC, volumen: volumen, reloj: reloj, widgets: widgetsC })[nombre]
 
   Component {
     id: inicio
@@ -347,45 +347,6 @@ Loader {
       elide: Text.ElideRight
       text: barra.titulo
       color: mod.c.texto
-    }
-  }
-
-  Component {
-    id: musicaC
-    Item {             // solo las barras; con el ratón se maneja la música
-      Accessible.role: Accessible.Button
-      Accessible.name: "Música: " + barra.cancion.titulo + (barra.cancion.artista ? ", de " + barra.cancion.artista : "")
-                       + (barra.cancion.sonando ? ", sonando" : ", en pausa")
-      Accessible.description: "Pulsar: pausar o seguir"
-      Accessible.onPressAction: barra.accion("pausa")
-      // No `visible`: dentro de un grupo oculto siempre sería falso.
-      // En pausa se queda 8 s (para seguir con un clic) y luego se recoge.
-      readonly property bool sonando: barra.cancion.sonando === true
-      property bool reciente: sonando
-      onSonandoChanged: if (sonando) reciente = true; else recoger.restart()
-      Timer { id: recoger; interval: 8000; onTriggered: if (!parent.sonando) parent.reciente = false }
-      readonly property bool hay: barra.cancion.titulo !== "" && barra.conCava && (sonando || reciente)
-      width: mod.v ? mod.alto : hay ? (mod.tema.dock ? 70 : 122) : 0       // en el dock, compacto (Cava: 60)
-      height: mod.v ? (hay ? 40 : 0) : mod.alto
-      clip: true
-      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-      Cava {
-        anchors.centerIn: parent
-        tema: mod.tema
-        cuantas: mod.v ? 8 : mod.tema.dock ? 10 : 16
-        visible: parent.hay
-        width: mod.v ? mod.alto - 14 : mod.tema.dock ? 60 : 112
-        height: mod.v ? 30 : Math.min(32, mod.alto - 8)
-      }
-      Aviso { texto: "Clic: pausar o seguir · Rueda: anterior o siguiente"; fuente: zc }
-      MouseArea {
-        id: zc
-        anchors.fill: parent
-        hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: function(e) { if (e.button === Qt.RightButton) barra.menu(); else barra.accion("pausa") }
-        onWheel: function(e) { barra.accion(e.angleDelta.y > 0 ? "anterior" : "siguiente") }
-      }
     }
   }
 
@@ -902,15 +863,13 @@ Loader {
           fillMode: Image.PreserveAspectCrop
           smooth: true
         }
-        Row {           // cuatro barritas: las del visualizador si está puesto; si no, quietas
+        Row {           // cuatro barritas quietas: «suena música»
           anchors.verticalCenter: parent.verticalCenter
           spacing: 2
           Repeater {
             model: 4
             Rectangle {
-              readonly property var b: barra.cava
-              readonly property real nivel: barra.conCava && b.length > 12 ? Math.max(b[index * 3 + 1], b[index * 3 + 2]) / 100
-                                                                            : [0.55, 0.9, 0.4, 0.7][index]
+              readonly property real nivel: [0.55, 0.9, 0.4, 0.7][index]
               anchors.bottom: parent.bottom
               width: 3
               height: Math.max(3, Math.round(16 * Math.min(1, nivel)))
@@ -1190,21 +1149,6 @@ Clic: calendario · Clic central: notificaciones"
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: function(e) { if (e.button === Qt.RightButton) barra.menu(); else barra.accion("widgets") }
       }
-    }
-  }
-
-  Component {
-    id: temasC
-    Boton {
-      alto: mod.alto
-      colores: mod.c
-      texto: "\uE771"
-      fuente: "Segoe Fluent Icons"
-      colorTexto: mod.c.acento2
-      tam: mod.tema.tamano + 3
-      ayuda: mod.tema.nombre + " · Clic: temas · Rueda: cambiar"
-      onPulsado: barra.menu()
-      onRueda: function(p) { barra.girar_tema(-p) }
     }
   }
 

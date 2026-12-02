@@ -337,8 +337,6 @@ class Barra(QObject):
     bandejaCambio = Signal()
     seleccionCambio = Signal()
     tiempoCambio = Signal()
-    cavaCambio = Signal()
-    _cava = Signal(object)
     _atajo = Signal(object)
     _tiempo = Signal(object)
     _ciudad = Signal(object)
@@ -421,8 +419,6 @@ class Barra(QObject):
         self._t_previa = QTimer(self, singleShot=True, interval=380, timeout=self._mostrar_previa)
         self._seleccion = ""        # lo elegido con el teclado: "t:" y una fila, o "b:" y un icono
         self._clima, self._hilo_tiempo = dict(tiempo.NADA), None
-        self._barras = [0] * 16
-        self._cava.connect(self._set_cava)
         self._atajo.connect(self._hacer_atajo)
         self._apps.connect(self._apps_leidas)
         self._tiempo.connect(self._set_tiempo)
@@ -776,13 +772,6 @@ class Barra(QObject):
         f = self.ajustes["formatos"].get(self._elegido, "tema")
         self.ajustes["formatos"] = {t: f for t in self.temas}
         self._guardar()
-
-    pincel = Property(bool, lambda self: self.ajustes["pincel"], notify=temaCambio)
-
-    def _set_pincel(self, si):
-        self.ajustes["pincel"] = si
-        self._guardar()
-        self.temaCambio.emit()
 
     @Slot(int)
     def girar_tema(self, paso):
@@ -1683,30 +1672,6 @@ class Barra(QObject):
             self._quitar_previa()
             self._abrir_menu(self._crear_menu_tarea(f), a[1:] if a and a[0] == clave else None)
 
-    # ----- visualizador (barra/cava.py) -----
-    cava = Property("QVariantList", lambda self: self._barras, notify=cavaCambio)
-    conCava = Property(bool, lambda self: self.ajustes["cava"], notify=temaCambio)
-
-    def _set_cava(self, b):
-        if isinstance(b, list) and b != self._barras:
-            self._barras = b
-            self.cavaCambio.emit()
-
-    def _poner_cava(self, si):
-        self.ajustes["cava"] = si
-        self._guardar()
-        self.temaCambio.emit()
-        self.musicaCambio.emit()
-
-    def fps_cava(self):
-        """Fotogramas por segundo del visualizador; 0 si ahora no toca."""
-        if not (self.ajustes["cava"] and self._cancion["sonando"] and self._animar):
-            return 0
-        # Sin el visualizador en la barra (concentración, o un tema sin música), ni capturar ni calcular.
-        if self._concentrado or not any("musica" in g for grupos in self._get_tema()["modulos"].values() for g in grupos):
-            return 0
-        return reposo.fps_cava(self._animaciones(), self._oculto, self._luz)
-
     # ----- widgets y tiempo -----
     widgets = Property(bool, lambda self: self.ajustes["widgets"], notify=temaCambio)
     medidores = Property("QVariantList", lambda self: self.ajustes["medidores"], notify=temaCambio)
@@ -1720,7 +1685,7 @@ class Barra(QObject):
     def _set_widget(self, cual, diseno):
         """Una fila de la pestaña Widgets: "no" lo apaga; si no, lo enciende con ese diseño."""
         si = diseno != "no"
-        llave = {"clima": "widgets", "medidor": "sistema", "cava": "cava"}[cual]
+        llave = {"clima": "widgets", "medidor": "sistema"}[cual]
         self.ajustes[llave] = si
         if si:
             self.ajustes["disenos"][cual] = diseno
@@ -2115,7 +2080,7 @@ class Barra(QObject):
         a = self.ajustes
         return [self._elegido, a["variantes"].get(self._elegido, "tema"), a["formatos"].get(self._elegido, "tema"),
                 self._momento, a["integrado"], bool(self._contraste), a["iconos"], a["alineacion"], a["disenos"],
-                [a[k] for k in ("widgets", "sistema", "cava", "barra_busqueda", "vista_tareas")], a["medidores"], 1]
+                [a[k] for k in ("widgets", "sistema", "barra_busqueda", "vista_tareas")], a["medidores"], 1]
 
     # ----- los ajustes enteros: deshacer, importar, exportar, restablecer -----
     def _estado_ajustes(self):
@@ -2392,8 +2357,6 @@ class Barra(QObject):
                             "opciones": [marca(n, m in a["medidores"], lambda v, m=m: self._set_medidor(m))
                                          for m, n in (("cpu", "CPU"), ("ram", "RAM"), ("gpu", "GPU"))]
                             + [marca("Pequeños hasta que pasan del 75 %", a["medidores_mini"], lambda v: self._set_medidores_mini())]})
-        widgets.append({"titulo": "Visualizador de música", "tipo": "imagenes", "salto": "Visualizador",
-                        "opciones": disenos("cava", "cava", "musica", poner=lambda k: self._set_widget("cava", k))})
         busqueda = [{"titulo": "Búsqueda", "tipo": "imagenes", "opciones": disenos("busqueda", "barra_busqueda", "buscar", por_defecto="auto")},
                     {"titulo": "Icono de búsqueda", "tipo": "imagenes",
                      "opciones": disenos("icono_busqueda", None, "buscar", extra=(("barra_busqueda", True),), por_defecto="windows", con_oculto=False)},
@@ -2429,7 +2392,6 @@ class Barra(QObject):
                       "ayuda": "Concentración, modo juego, isla dinámica y atajos (Win+1…, Win+T, Win+B) están en «Rápido», "
                                "abajo a la izquierda.",
                       "opciones": [marca("Buscador (Alt+Espacio)", a["buscador"], self._set_buscador),
-                                   marca("Pincel en la barra", a["pincel"], self._set_pincel),
                                    marca("Concentrarse durante el pomodoro", a["concentrar_pomodoro"], self._set_concentrar_pomodoro)]},
                      {"titulo": "En los botones", "tipo": "interruptores",
                       "ayuda": "Pasa el ratón por cada una para verla en la barra de arriba, con un ejemplo.",
@@ -3060,8 +3022,7 @@ class Reemplazo(QObject):
         super().__init__(barra)
         self.barra = barra
         self.activo = True
-        self.vigilante = self.tray = self.teclas = self.cava = None
-        self._fps = self._fallos_cava = 0
+        self.vigilante = self.tray = self.teclas = None
         self._fallos = self._fallos_teclas = self._fallos_bandeja = 0
         self._timer = QTimer(self, interval=1000, timeout=self.latido)
 
@@ -3070,9 +3031,6 @@ class Reemplazo(QObject):
         self._bandeja()
         self._atajos()
         self.barra.animarCambio.connect(self._atajos)
-        for s in (self.barra.musicaCambio, self.barra.animarCambio, self.barra.ritmoCambio):
-            s.connect(self._ver_cava)
-        self._ver_cava()
         self._timer.start()
         self.barra.temaCambio.connect(self.ajustar)
         self.latido()
@@ -3107,38 +3065,6 @@ class Reemplazo(QObject):
         except (OSError, ValueError):
             pass
 
-    def _ver_cava(self):
-        """El proceso del visualizador solo existe mientras hay algo que enseñar."""
-        fps = self.barra.fps_cava() if self.activo else 0
-        vivo = self.cava is not None and self.cava.poll() is None
-        if vivo and fps == self._fps:
-            return
-        if vivo:
-            try:
-                self.cava.stdin.close()
-            except (OSError, ValueError):
-                pass
-        self._fps, self.cava = fps, None
-        if fps and self._fallos_cava < 4:
-            self._fallos_cava += 1               # se perdona si aguanta
-            self.cava = proc = lanzar(os.path.join(AQUI, "barra", "cava.py"), str(fps))
-            QTimer.singleShot(10_000, lambda: self._perdonar_cava(proc))
-
-            def leer():
-                for linea in proc.stdout:
-                    if proc is self.cava:
-                        try:
-                            self.barra._cava.emit(json.loads(linea))
-                        except (ValueError, RuntimeError):
-                            pass
-            threading.Thread(target=leer, daemon=True).start()
-        elif not fps:
-            self.barra._set_cava([0] * 16)
-
-    def _perdonar_cava(self, proc):
-        if proc.poll() is None or proc is not self.cava:
-            self._fallos_cava = 0
-
     @staticmethod
     def _leer(proc, aviso):
         for linea in proc.stdout:
@@ -3150,8 +3076,6 @@ class Reemplazo(QObject):
     def latido(self):
         if not self.activo:
             return
-        if self.cava is not None and self.cava.poll() is not None:
-            self._ver_cava()
         if self.barra.ajustes["atajos"] and self.teclas is not None and self.teclas.poll() is not None:
             self._atajos()
         if self.vigilante.poll() is not None:
@@ -3187,7 +3111,7 @@ class Reemplazo(QObject):
             return                  # ya se paró
         self.activo = False
         self._timer.stop()
-        for p in (self.cava, self.teclas, self.tray, self.vigilante):
+        for p in (self.teclas, self.tray, self.vigilante):
             try:
                 if p is self.vigilante:
                     p.stdin.write("adios\n")      # cierre a propósito: que no la reabra
@@ -3211,10 +3135,9 @@ def preparar_vista(app, todo=False):
     barra._cancion = {"titulo": "Canción de ejemplo", "artista": "Artista", "sonando": True}
     barra._titulo = "Documento sin título - Bloc de notas"
     barra._clima = {"hay": True, "icono": "🌤️", "grados": "22°", "texto": "Poco nuboso", "tipo": "parcial", "noche": False}
-    barra.ajustes["widgets"] = barra.ajustes["cava"] = True
+    barra.ajustes["widgets"] = True
     barra.ajustes["bandeja_windows"] = False     # los iconos de ejemplo, a la vista: ayudan a juzgar cada tema
     barra._apariencia = (False, "", "")          # igual en todos los equipos
-    barra._barras = [35, 62, 88, 100, 81, 66, 74, 52, 60, 43, 38, 49, 30, 24, 17, 10]
     exes = [os.path.join(os.environ["WINDIR"], n) for n in ("explorer.exe", "notepad.exe", "regedit.exe")]
     g = app.primaryScreen().geometry()
     barra.fondo.zonas = [(g.x(), g.y() + g.height() - ALTO, g.width(), ALTO)]

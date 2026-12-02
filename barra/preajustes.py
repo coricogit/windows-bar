@@ -6,22 +6,22 @@ tuyo (ya no coincide con ningún preajuste)."""
 import copy
 
 # Lo que toca un preajuste (y lo que se guarda para volver).
-CLAVES = ("tema", "auto", "formatos", "widgets", "sistema", "cava", "esconder", "animaciones", "prisma", "reloj_vivo",
+CLAVES = ("tema", "auto", "formatos", "widgets", "sistema", "esconder", "animaciones", "prisma", "reloj_vivo",
           "anillo_reloj", "modo_juego")
 
 PREAJUSTES = {
     "sereno": {"nombre": "Sereno", "detalle": "Mínimo y sin widgets",
-               "tema": "minimo", "formato": "isla_compacta", "widgets": False, "sistema": False, "cava": False,
+               "tema": "minimo", "formato": "isla_compacta", "widgets": False, "sistema": False,
                "animaciones": "suaves", "prisma": False, "reloj_vivo": False, "anillo_reloj": False, "esconder": False},
     "productivo": {"nombre": "Productivo", "detalle": "Medidores y avisos en la hora",
-                   "tema": "tokyo", "formato": "tema", "widgets": True, "sistema": True, "cava": False,
+                   "tema": "tokyo", "formato": "tema", "widgets": True, "sistema": True,
                    "animaciones": "suaves", "prisma": False, "reloj_vivo": True, "anillo_reloj": True, "esconder": False},
     "juego": {"nombre": "Juego", "detalle": "Píxel, dock y Prisma",
-              "tema": "pixel", "formato": "dock", "widgets": True, "sistema": True, "cava": True,
+              "tema": "pixel", "formato": "dock", "widgets": True, "sistema": True,
               "animaciones": "completas", "prisma": True, "reloj_vivo": True, "anillo_reloj": False, "esconder": True,
               "modo_juego": True},
 }
-SIMPLES = ("widgets", "sistema", "cava", "animaciones", "prisma", "reloj_vivo", "anillo_reloj", "esconder", "modo_juego")
+SIMPLES = ("widgets", "sistema", "animaciones", "prisma", "reloj_vivo", "anillo_reloj", "esconder", "modo_juego")
 
 
 def cambios(k, temas):
