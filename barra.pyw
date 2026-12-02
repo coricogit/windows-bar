@@ -813,15 +813,24 @@ class Barra(QObject):
         except Exception:
             pass
         if c["pomodoro"] and c["fase"] == "trabajo" and c["descanso"]:
-            self._avisar({"icono": "", "tipo": "ok", "importante": True, "titulo": "Pomodoro hecho", "detalle": buscador.duracion(c["descanso"]) + " de descanso"})
+            self._avisar({"icono": "", "tipo": "ok", "importante": True, "titulo": "Pomodoro hecho", "detalle": buscador.duracion(c["descanso"]) + " de descanso",
+                          "acciones": [("Saltar descanso", lambda t=c["total"], d=c["descanso"]: self._empezar_cuenta(t, True, descanso=d)),
+                                       ("Parar", self.parar_cuenta)]})
             self._empezar_cuenta(c["descanso"], True, "descanso")
             return
         if self._concentrado_por_pomodoro:
             self.concentrarse(False, avisar=False)            # ya sale el del temporizador
         titulo = "Descanso terminado" if c["fase"] == "descanso" else "Temporizador"
-        self._avisar({"icono": "", "tipo": "ok", "importante": True, "titulo": titulo, "detalle": buscador.duracion(c["total"]) + " cumplidos"})
+        self._avisar({"icono": "", "tipo": "ok", "importante": True, "titulo": titulo, "detalle": buscador.duracion(c["total"]) + " cumplidos",
+                      "acciones": [("Otro pomodoro", self._otro_pomodoro) if c["fase"] == "descanso"
+                                   else ("+5 min", lambda: self._empezar_cuenta(300)),
+                                   ("Parar", self.parar_cuenta)]})
         c["hecho"] = ahora
         self.cuentaCambio.emit()
+
+    def _otro_pomodoro(self):
+        trabajo, descanso = self.ajustes["pomodoro"]          # en minutos (Funciones → Pomodoro)
+        self._empezar_cuenta(trabajo * 60, True, descanso=descanso * 60)
 
     @Slot()
     def parar_cuenta(self):
@@ -1055,7 +1064,8 @@ class Barra(QObject):
                               "titulo": "Conectado", "detalle": r["nombre"]})
             else:
                 self._avisar({"icono": red.glifo_red(r), "tipo": "error",
-                              "titulo": "Sin internet" if r["tipo"] != "no" else "Sin conexión", "detalle": r["nombre"]})
+                              "titulo": "Sin internet" if r["tipo"] != "no" else "Sin conexión", "detalle": r["nombre"],
+                              "acciones": [("Ajustes de red", lambda: os.startfile("ms-settings:network-status"))]})
         bat, self._bat_antes = self._bat_antes, b
         if b and bat:
             if b[1] and not bat[1]:
@@ -1063,7 +1073,8 @@ class Barra(QObject):
                               "titulo": "Cargando", "detalle": f"{b[0]} %"})
             elif not b[1] and b[0] <= 20 < bat[0]:
                 self._avisar({"icono": red.glifo_bateria(*b), "tipo": "error", "importante": True,
-                              "titulo": "Batería baja", "detalle": f"Queda un {b[0]} %"})
+                              "titulo": "Batería baja", "detalle": f"Queda un {b[0]} %",
+                              "acciones": [("Ahorro de batería", lambda: os.startfile("ms-settings:batterysaver"))]})
 
     cancion = Property("QVariantMap", lambda self: self._cancion, notify=musicaCambio)
 

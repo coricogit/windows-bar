@@ -1347,6 +1347,14 @@ class Pantalla(unittest.TestCase):
         self.assertEqual(isla.ancho_para("x" * 200, "", medir), isla.MAX)
         self.assertEqual(isla.ancho_para("Canción", "y" * 30, medir), 30 * 6 + 76)
 
+    def test_isla_acciones(self):
+        medir = lambda t: len(t) * 7
+        anchos, total = isla.anchos_acciones(["+5 min", "Parar"], medir)
+        self.assertEqual(anchos, [6 * 7 + 2 * isla.ACCION_RELLENO, 5 * 7 + 2 * isla.ACCION_RELLENO])
+        self.assertEqual(total, sum(anchos) + isla.ACCION_HUECO)
+        self.assertEqual(isla.anchos_acciones([], medir), ([], 0))
+        self.assertEqual(isla.MAS, "")
+
     def test_saltos_crc64(self):
         # Los nombres que usa Windows para el Explorador, Zen y Terminal.
         self.assertEqual(saltos.crc64("Microsoft.Windows.Explorer"), "f01b4d95cf55d32a")

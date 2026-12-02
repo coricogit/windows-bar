@@ -22,6 +22,15 @@ CHEVRON = ""
 # Anterior, pausa o seguir y siguiente (Segoe Fluent Icons), en la música al pasar el ratón.
 ANTERIOR, PAUSA, SEGUIR, SIGUIENTE = "", "", "", ""
 BOTON = 26                       # ancho de cada uno
+# Acciones de un aviso ("+5 min", "Parar"...): botoncitos con texto, al pasar el ratón.
+ACCION_ALTO, ACCION_RELLENO, ACCION_HUECO = 24, 10, 4
+MAS = ""                  # «más» (Segoe Fluent Icons): hay acciones, sin el ratón encima
+
+
+def anchos_acciones(textos, medir):
+    """El ancho de cada botón de acción y el total que ocupan (con los huecos); `medir(texto)` da el ancho."""
+    anchos = [int(medir(t)) + 2 * ACCION_RELLENO for t in textos]
+    return anchos, sum(anchos) + ACCION_HUECO * max(0, len(anchos) - 1)
 
 
 def ancho_para(titulo, detalle, medir):
@@ -52,6 +61,7 @@ class Isla(QWidget):
         self._abierta = 0.0                    # 0 recogida ... 1 del todo
         self._encima, self._desde, self._dura = False, 0.0, DURA
         self._botones, self._sobre = [], None         # [(QRectF, orden)] de la música; el que tiene el ratón
+        self._anchos_acciones = []                    # los botones del aviso (anchos_acciones)
         self.setMouseTracking(True)
         self.setProperty("sinMarco", True)       # Esquinas (barra.pyw) no la toca: dibuja su propia forma
         self._anim = QVariantAnimation(self, duration=260)
@@ -69,12 +79,16 @@ class Isla(QWidget):
         super().showEvent(e)
 
     def avisar(self, aviso, poner, tema):
-        """`aviso`: {"icono", "titulo", "detalle", "tipo", "imagen", "fuente_icono", "hacer", "dura"};
-        `poner(an, al)` da la esquina."""
+        """`aviso`: {"icono", "titulo", "detalle", "tipo", "imagen", "fuente_icono", "hacer", "dura",
+        "acciones": [(texto, función)]}; `poner(an, al)` da la esquina."""
         self._aviso, self._col, self._fuente = aviso, tema["colores"], tema["fuente"]
         self._escala = max(1.0, min(1.6, aviso.get("escala", 1.0)))     # el «Tamaño del texto» de Windows
         f = QFontMetrics(self._f(13, True)), QFontMetrics(self._f(11))
-        extra = 3 * BOTON + 6 if aviso.get("controles") else 22 if aviso.get("hacer") or aviso.get("tipo") == "musica" else 0
+        acciones = aviso.get("acciones") or []
+        fa = QFontMetrics(self._f(11, True))
+        self._anchos_acciones, total = anchos_acciones([t for t, _ in acciones], fa.horizontalAdvance)
+        extra = (3 * BOTON + 6 if aviso.get("controles") else total + 6 if acciones
+                 else 22 if aviso.get("hacer") or aviso.get("tipo") == "musica" else 0)
         self._ancho = min(MAX, ancho_para(aviso["titulo"], aviso.get("detalle", ""),
                                           lambda t, b: (f[0] if b else f[1]).horizontalAdvance(t)) + extra)
         self._alto = round(ALTO * (1 + (self._escala - 1) * 0.6))
@@ -94,7 +108,8 @@ class Isla(QWidget):
         else:
             self._latido.stop()
         # Para el lector de pantalla, como mensaje de estado (WCAG 4.1.3).
-        self.setAccessibleName(aviso["titulo"] + (". " + aviso["detalle"] if aviso.get("detalle") else ""))
+        self.setAccessibleName(aviso["titulo"] + (". " + aviso["detalle"] if aviso.get("detalle") else "")
+                               + (". Botones: " + ", ".join(t for t, _ in acciones) if acciones else ""))
         try:
             QAccessible.updateAccessibility(QAccessibleEvent(self, QAccessible.Event.Alert))
         except Exception:
@@ -148,6 +163,12 @@ class Isla(QWidget):
 
     def mousePressEvent(self, e):
         orden = next((o for r, o in self._botones if r.contains(e.position())), None)
+        if isinstance(orden, int) and e.button() == Qt.MouseButton.LeftButton:
+            # Una acción del aviso: se hace y la isla se recoge.
+            hacer = self._aviso["acciones"][orden][1]
+            self.recoger()
+            hacer()
+            return
         if orden and e.button() == Qt.MouseButton.LeftButton:
             # Un botón de la música: la isla se queda, y pausa/seguir cambia al momento.
             self._aviso["controles"](orden)
@@ -221,6 +242,14 @@ class Isla(QWidget):
                 self._controles(p, caja, tono, c)
             else:
                 self._barras(p, QRectF(caja.right() - 16 - derecha / 2 - 7, caja.top() + 13, 14, caja.height() - 26), tono)
+        elif self._aviso.get("acciones"):
+            derecha = sum(self._anchos_acciones) + ACCION_HUECO * (len(self._anchos_acciones) - 1)
+            if self._encima:
+                self._acciones(p, caja, tono, c)
+            else:
+                p.setFont(self._f(12, False, "Segoe Fluent Icons"))
+                p.setPen(c.get("isla_tenue", c.get("tenue", QColor("#A0A0A0"))))
+                p.drawText(QRectF(caja.right() - 16 - 20, caja.top(), 20, caja.height()), Qt.AlignmentFlag.AlignCenter, MAS)
         elif tipo == "musica":
             derecha = 22
             self._barras(p, QRectF(caja.right() - 30, caja.top() + 13, 14, caja.height() - 26), tono)
@@ -281,6 +310,32 @@ class Isla(QWidget):
             p.setPen(fondo if orden == "pausa" else c.get("isla_texto", c.get("texto", QColor("#FFFFFF"))))
             p.setFont(self._f(10 if orden == "pausa" else 11, False, "Segoe Fluent Icons"))
             p.drawText(r, Qt.AlignmentFlag.AlignCenter, glifo)
+        p.restore()
+
+    def _acciones(self, p, caja, tono, c):
+        """Los botones del aviso, pegados a la derecha: el primero relleno del color del aviso
+        (lo que se hace normalmente) y los demás, discretos."""
+        texto = QColor(c.get("isla_texto", c.get("texto", QColor("#FFFFFF"))))
+        fondo = QColor(c.get("fondo", QColor("#202020")))
+        fondo.setAlpha(255)
+        alto = ACCION_ALTO * min(1.3, self._escala)
+        x = caja.right() - 16 - sum(self._anchos_acciones) - ACCION_HUECO * (len(self._anchos_acciones) - 1)
+        p.save()
+        p.setFont(self._f(11, True))
+        for i, ((etiqueta, _), ancho) in enumerate(zip(self._aviso["acciones"], self._anchos_acciones)):
+            r = QRectF(x, caja.top() + (caja.height() - alto) / 2, ancho, alto)
+            self._botones.append((r, i))
+            p.setPen(Qt.PenStyle.NoPen)
+            if i == 0:
+                p.setBrush(tono.lighter(115) if self._sobre == i else tono)
+            else:
+                suave = QColor(texto)
+                suave.setAlphaF(0.20 if self._sobre == i else 0.10)
+                p.setBrush(suave)
+            p.drawRoundedRect(r, alto / 2, alto / 2)
+            p.setPen(fondo if i == 0 else texto)
+            p.drawText(r, Qt.AlignmentFlag.AlignCenter, etiqueta)
+            x += ancho + ACCION_HUECO
         p.restore()
 
     def _sombra(self, p, caja, r, a):
