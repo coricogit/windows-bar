@@ -12,12 +12,18 @@ Item {
   property bool abierta: false
   property bool minimizada: false
   property bool atencion: false        // el programa pide atención (el naranja de Windows)
+  // Lo que el programa pone en su botón (descargas, copias...): {estado, valor 0-100} o null.
+  // estado: "normal", "pausa", "error" o "indeterminado" (sin medida).
+  property var progreso: null
+  readonly property bool conProgreso: !!progreso && !!progreso.estado
   property int cuenta: 0
   property int indice: 0
   // Lector de pantalla: el programa y cómo está (WCAG 4.1.2).
   Accessible.role: Accessible.Button
   Accessible.name: titulo + (cuenta > 1 ? ", " + cuenta + " ventanas" : "") + (activa ? ", activa" : "")
                    + (minimizada ? ", minimizada" : "") + (atencion ? ", pide atención" : "") + (!abierta ? ", anclado" : "")
+                   + (!conProgreso ? "" : progreso.estado === "indeterminado" ? ", trabajando"
+                      : ", " + progreso.valor + " %" + (progreso.estado === "pausa" ? " en pausa" : progreso.estado === "error" ? " con error" : ""))
   Accessible.focusable: true
   Accessible.onPressAction: barra.pulsar_tarea(tarea.clave, false)
   property var lista
@@ -166,6 +172,43 @@ Item {
       color: tarea.activa ? tarea.c.acento : tarea.c.tenue
       font.family: tarea.tema.fuente
       font.pixelSize: tarea.tema.tamano + 4
+    }
+  }
+
+  // Progreso: una barrita encima de la raya de abierta, del color de acento; ámbar en pausa
+  // y del de alerta si falla. Sin medida, un trozo va y viene (quieto si no se anima nada).
+  Item {
+    id: barrita
+    visible: tarea.conProgreso
+    readonly property string estado: tarea.conProgreso ? tarea.progreso.estado : ""
+    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom
+              bottomMargin: (tarea.tema.compacto ? 0 : 2) + (indicador.visible ? raya.height + 2 : 1) }
+    width: Math.max(14, tarea.width - (tarea.tema.compacto ? 8 : 12))
+    height: tarea.tema.compacto ? 2 : 3
+    readonly property color color: estado === "error" ? tarea.c.alerta
+                                 : estado === "pausa" ? (tarea.c.atencion || "#E8912D") : tarea.c.acento
+    Rectangle {      // el carril
+      anchors.fill: parent
+      radius: tarea.tema.pixelado ? 0 : height / 2
+      color: tarea.c.tenue
+      opacity: 0.35
+    }
+    Rectangle {
+      id: lleno
+      readonly property bool sinMedida: barrita.estado === "indeterminado"
+      property real ida: 0.35          // dónde va el trozo sin medida (0-1)
+      x: sinMedida ? (barrita.width - width) * ida : 0
+      width: sinMedida ? barrita.width * 0.35 : barrita.width * Math.max(0, Math.min(100, tarea.conProgreso ? tarea.progreso.valor : 0)) / 100
+      height: parent.height
+      radius: tarea.tema.pixelado ? 0 : height / 2
+      color: barrita.color
+      Behavior on width { enabled: barra.mover && !lleno.sinMedida; NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+      SequentialAnimation on ida {
+        running: barrita.visible && lleno.sinMedida && barra.mover
+        loops: Animation.Infinite
+        NumberAnimation { from: 0; to: 1; duration: 900; easing.type: Easing.InOutSine }
+        NumberAnimation { from: 1; to: 0; duration: 900; easing.type: Easing.InOutSine }
+      }
     }
   }
 

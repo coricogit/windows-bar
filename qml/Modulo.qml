@@ -290,6 +290,7 @@ Loader {
         abierta: !!model.abierta
         minimizada: !!model.minimizada
         atencion: !!model.atencion
+        progreso: model.progreso || null
         cuenta: model.cuenta || 0
         indice: index
         lista: ListView.view

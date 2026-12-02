@@ -342,6 +342,7 @@ class Barra(QObject):
         self._escritorio = (1, 1)
         self.tray = Lista(["key", "icono", "tip", "oculto"], self)
         self._tray = {}
+        self._progreso = {}          # hwnd -> {"estado", "valor"}: lo que el programa pone en su botón
         self._abierta, self._ocultos = False, 0      # la flecha de la bandeja
         self._camaleon, self._camaleon_imagen, self._tono_fondo = {}, None, None
         self._pix_fondo = []
@@ -1130,13 +1131,15 @@ class Barra(QObject):
             self.escritorioCambio.emit()
         info = []
         self._ids = {h: i for h, i in self._ids.items() if h in todas}
+        self._progreso = {h: p for h, p in self._progreso.items() if h in todas}
+        progreso = self._progreso if self.ajustes["progreso"] else {}
         for z, h in enumerate(hwnds):            # de la más reciente a la más antigua
             exe = programas.principal(win.app_exe(h))
             info.append({"hwnd": h, "exe": exe, "titulo": win.title(h), "z": z,
                          "activa": h == activa and not win.user32.IsIconic(h),
                          "clave": win.clave_exe(exe), "nombre": self._nombre(h, exe),
                          "minimizada": bool(win.user32.IsIconic(h)), "pantalla": win.monitor_of(h), "atencion": h in piden,
-                         "icono": self.almacen.url(self.almacen.de_ventana(h, exe))})
+                         "progreso": progreso.get(h), "icono": self.almacen.url(self.almacen.de_ventana(h, exe))})
         self._ventanas_info = info
         titulo = next((i["titulo"] for i in info if i["activa"]), "")
         if titulo != self._titulo:
@@ -1645,6 +1648,15 @@ class Barra(QObject):
 
     # ----- bandeja -----
     def _set_bandeja(self, m):
+        if m["op"] == "progreso":        # el de un botón (barra/bandeja.py)
+            h = m["hwnd"]
+            if m["estado"]:
+                self._progreso[h] = {"estado": m["estado"], "valor": m["valor"]}
+            else:
+                self._progreso.pop(h, None)
+            if self.ajustes["progreso"]:
+                self._t_pronto.start()
+            return
         if m["op"] == "quitar":
             self._tray.pop(m["key"], None)
         else:
@@ -2171,7 +2183,8 @@ class Barra(QObject):
                                "abajo a la izquierda.",
                       "opciones": [marca("Buscador (Alt+Espacio)", a["buscador"], self._set_buscador),
                                    marca("Pincel en la barra", a["pincel"], self._set_pincel),
-                                   marca("Concentrarse durante el pomodoro", a["concentrar_pomodoro"], self._set_concentrar_pomodoro)]},
+                                   marca("Concentrarse durante el pomodoro", a["concentrar_pomodoro"], self._set_concentrar_pomodoro),
+                                   marca("Progreso de descargas y copias en el botón del programa", a["progreso"], self._set_progreso)]},
                      {"titulo": "Cuánto duran los avisos de la isla", "tipo": "opciones",
                       "opciones": chips({"normal": "Unos segundos", "larga": "Más tiempo", "fija": "Hasta que los cierre"},
                                         a["isla_duracion"], self._set_isla_duracion)},
@@ -2222,6 +2235,11 @@ class Barra(QObject):
         self.ajustes["agrupar"] = si
         self._guardar()
         self._quitar_previa()
+        self.actualizar_ventanas()
+
+    def _set_progreso(self, si):
+        self.ajustes["progreso"] = si
+        self._guardar()
         self.actualizar_ventanas()
 
     def _set_icono(self, i):
@@ -2420,7 +2438,8 @@ class Panel:
 
     def __init__(self, barra, pantalla, primaria):
         self.barra, self.pantalla, self.primaria = barra, pantalla, primaria
-        self.tareas = Lista(["key", "titulo", "icono", "activa", "minimizada", "abierta", "hwnd", "exe", "ruta", "cuenta", "atencion"])
+        self.tareas = Lista(["key", "titulo", "icono", "activa", "minimizada", "abierta", "hwnd", "exe", "ruta", "cuenta", "atencion",
+                             "progreso"])
         if barra.motor is None:              # uno para todas las pantallas: ahorra unos 15 MB
             barra.motor = QQmlEngine(barra)
             barra.motor.addImageProvider("iconos", Iconos(barra.almacen))

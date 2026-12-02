@@ -109,6 +109,16 @@ def abrir_con(exe, ruta, rutas):
     return None          # apps de la Tienda: no aceptan archivos por la línea de órdenes
 
 
+URGENCIA = {"error": 0, "pausa": 1, "normal": 2, "indeterminado": 3}
+
+
+def juntar_progreso(progresos):
+    """El progreso de un botón con varias ventanas ({"estado", "valor"} o None cada una): el más
+    urgente (error, pausa, normal, sin medida) y, entre iguales, el que menos lleva."""
+    hay = [p for p in progresos if p and p.get("estado") in URGENCIA]
+    return min(hay, key=lambda p: (URGENCIA[p["estado"]], p.get("valor", 0))) if hay else None
+
+
 def agrupar(info, fijos, juntar, orden, elegido=()):
     """Las filas de la barra a partir de las ventanas `info` ({"hwnd", "clave",
     "nombre", "titulo", "icono", "activa", "minimizada", "exe", "z"}) y de los
@@ -127,7 +137,7 @@ def agrupar(info, fijos, juntar, orden, elegido=()):
                 "icono": vs[0]["icono"], "activa": any(v["activa"] for v in vs), "atencion": any(v.get("atencion") for v in vs),
                 "minimizada": all(v["minimizada"] for v in vs), "abierta": True, "hwnd": str(cerca["hwnd"]),
                 "exe": vs[0]["exe"], "ruta": "", "cuenta": len(vs), "ventanas": [v["hwnd"] for v in vs],
-                "titulos": [v["titulo"] for v in vs]}
+                "titulos": [v["titulo"] for v in vs], "progreso": juntar_progreso(v.get("progreso") for v in vs)}
 
     def filas_de(clave):
         vs = por_clave[clave]
@@ -143,7 +153,7 @@ def agrupar(info, fijos, juntar, orden, elegido=()):
                         "titulo": x["nombre"],
                         "nombre": x["nombre"], "icono": x["icono"], "activa": False, "atencion": False, "minimizada": False,
                         "abierta": False, "hwnd": "", "exe": x["exe"], "ruta": x["ruta"], "cuenta": 0,
-                        "ventanas": [], "titulos": []})
+                        "ventanas": [], "titulos": [], "progreso": None})
     for clave in sorted((k for k in por_clave if k not in puestas), key=orden.get):
         out.extend(filas_de(clave))
     puesto = {c: i for i, c in enumerate(elegido)}

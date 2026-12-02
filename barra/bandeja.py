@@ -6,6 +6,12 @@ invisible de clase Shell_TrayWnd por delante de la de Explorer, anota los
 iconos y reenvía cada mensaje a la barra real, que sigue al día. No inyecta
 código en ningún proceso; al cerrarse, todo vuelve a ir a Explorer.
 
+También recibe el progreso que los programas ponen en su botón (ITaskbarList3:
+descargas, copias...). Windows lo manda a la ventana que diga la propiedad
+"TaskbandHWND" de la primera Shell_TrayWnd, que es la nuestra; sin ella, a los
+programas que se abren con la barra puesta les falla ITaskbarList. Solo se
+toca nuestra ventana, nunca la de Explorer.
+
 Salida: una línea JSON por cambio. Termina cuando se cierra su entrada
 estándar (es decir, cuando muere la barra).
 """
@@ -29,6 +35,10 @@ WM_DESTROY, WM_CLOSE, WM_COPYDATA, WM_TIMER = 0x02, 0x10, 0x4A, 0x113
 NIM_ADD, NIM_MODIFY, NIM_DELETE, NIM_SETFOCUS, NIM_SETVERSION = range(5)
 NIF_MESSAGE, NIF_ICON, NIF_TIP, NIF_STATE, NIF_GUID = 1, 2, 4, 8, 0x20
 NIS_HIDDEN = 1
+WM_USER = 0x400
+PROGRESO_VALOR, PROGRESO_ESTADO = WM_USER + 64, WM_USER + 65    # wParam: la ventana; lParam: 0-65535 / TBPF_*
+# TBPF_INDETERMINATE, NORMAL, ERROR, PAUSED (0 es sin progreso)
+ESTADOS = {1: "indeterminado", 2: "normal", 4: "error", 8: "pausa"}
 SIGNATURE = 0x34753423
 ICON = 32
 
@@ -75,6 +85,7 @@ _sig(user32, "IsWindow", w.BOOL, w.HWND)
 _sig(user32, "DestroyWindow", w.BOOL, w.HWND)
 _sig(user32, "SetTimer", ctypes.c_size_t, w.HWND, ctypes.c_size_t, w.UINT, ctypes.c_void_p)
 _sig(user32, "RegisterWindowMessageW", w.UINT, w.LPCWSTR)
+_sig(user32, "SetPropW", w.BOOL, w.HWND, w.LPCWSTR, w.HANDLE)
 _sig(user32, "ChangeWindowMessageFilterEx", w.BOOL, w.HWND, w.UINT, w.DWORD, ctypes.c_void_p)
 _sig(user32, "DrawIconEx", w.BOOL, w.HDC, ctypes.c_int, ctypes.c_int, w.HICON, ctypes.c_int, ctypes.c_int,
      w.UINT, w.HBRUSH, w.UINT)
@@ -107,6 +118,40 @@ def exe_of(pid):
         return buf.value if kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)) else ""
     finally:
         kernel32.CloseHandle(h)
+
+
+class Progreso:
+    """El progreso de cada ventana. Solo cuenta lo que se ve: el estado y el tanto por ciento entero
+    (una descarga puede avisar cientos de veces por segundo)."""
+
+    def __init__(self):
+        self.ventanas = {}       # hwnd -> [estado TBPF, valor 0-65535]
+
+    def aviso(self, msg, hwnd, valor):
+        """Lo que hay que contar a la barra, o None si no cambia nada a la vista."""
+        antes = self.ventanas.get(hwnd)
+        estado, cuanto = antes or [0, 0]
+        if msg == PROGRESO_ESTADO:
+            estado = valor if valor in ESTADOS else 0
+        else:
+            cuanto = max(0, min(65535, valor))
+            if not estado:       # valor sin estado: Windows lo pone en normal
+                estado = 2
+        if not estado:
+            self.ventanas.pop(hwnd, None)
+            return {"op": "progreso", "hwnd": hwnd, "estado": "", "valor": 0} if antes else None
+        self.ventanas[hwnd] = [estado, cuanto]
+        if antes and antes[0] == estado and round(antes[1] * 100 / 65535) == round(cuanto * 100 / 65535):
+            return None
+        return {"op": "progreso", "hwnd": hwnd, "estado": ESTADOS[estado], "valor": round(cuanto * 100 / 65535)}
+
+    def olvidar(self, viva):
+        """Las de ventanas que ya no existen: [aviso para quitarlas]."""
+        out = []
+        for h in [h for h in self.ventanas if not viva(h)]:
+            del self.ventanas[h]
+            out.append({"op": "progreso", "hwnd": h, "estado": "", "valor": 0})
+        return out
 
 
 def parse(data):
@@ -196,7 +241,8 @@ class Host:
     def __init__(self, out):
         self.out = out
         self.icons = Icons()
-        self.hwnd = None
+        self.progreso = Progreso()
+        self.hwnd = self.banda = None
         self._real = None
 
     def real(self):
@@ -227,8 +273,26 @@ class Host:
         else:
             exe = exe_of(pid_of(it["hwnd"]))
             msg = {"op": "poner", **it, "exe": exe, "pixels": icon_pixels(it["hicon"])}
+        self.decir(msg)
+
+    def decir(self, msg):
         self.out.write(json.dumps(msg) + "\n")
         self.out.flush()
+
+    def proc_banda(self, hwnd, msg, wp, lp):
+        """Lo que los programas mandan con ITaskbarList: del progreso se toma nota; lo demás
+        (miniaturas, superposiciones...) se acepta sin hacer nada, como en una barra sin eso."""
+        try:
+            if msg in (PROGRESO_VALOR, PROGRESO_ESTADO):
+                aviso = self.progreso.aviso(msg, int(wp), int(lp))
+                if aviso:
+                    self.decir(aviso)
+                return 0
+            if WM_USER <= msg < WM_USER + 100:
+                return 0
+        except Exception as e:
+            print("bandeja (progreso):", repr(e), file=sys.stderr)
+        return user32.DefWindowProcW(hwnd, msg, wp, lp)
 
     def proc(self, hwnd, msg, wp, lp):
         try:
@@ -265,6 +329,8 @@ class Host:
             if not user32.IsWindow(it["hwnd"]):       # el programa se cerró sin avisar
                 del self.icons.items[key]
                 self.emit(key)
+        for aviso in self.progreso.olvidar(user32.IsWindow):
+            self.decir(aviso)
         self.on_top()
 
     def on_top(self):
@@ -287,6 +353,15 @@ class Host:
         if not self.hwnd:
             raise ctypes.WinError(ctypes.get_last_error())
         user32.ChangeWindowMessageFilterEx(self.hwnd, WM_COPYDATA, 1, None)
+        self._proc_banda = WNDPROC(self.proc_banda)
+        wc = WNDCLASSW(lpfnWndProc=self._proc_banda, hInstance=inst, lpszClassName="BarraTemasProgreso")
+        if user32.RegisterClassW(ctypes.byref(wc)):
+            self.banda = user32.CreateWindowExW(0x08000080, "BarraTemasProgreso", "", 0x80000000, 0, 0, 0, 0,
+                                                None, None, inst, None)
+        if self.banda:
+            for m in (PROGRESO_VALOR, PROGRESO_ESTADO):      # también de programas con más permisos
+                user32.ChangeWindowMessageFilterEx(self.banda, m, 1, None)
+            user32.SetPropW(self.hwnd, "TaskbandHWND", self.banda)
         self.on_top()
         user32.SetTimer(self.hwnd, 1, 1000, None)
         threading.Thread(target=self._wait_stdin, daemon=True).start()

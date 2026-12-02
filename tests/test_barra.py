@@ -42,6 +42,21 @@ class Bandeja(unittest.TestCase):
         self.assertEqual(ic.apply(bandeja.parse(aviso(2))), k)
         self.assertEqual(ic.items, {})
 
+    def test_progreso(self):
+        p, V, E = bandeja.Progreso(), bandeja.PROGRESO_VALOR, bandeja.PROGRESO_ESTADO
+        self.assertIsNone(p.aviso(E, 7, 0))                     # quitar lo que no había: nada
+        self.assertEqual(p.aviso(E, 7, 2), {"op": "progreso", "hwnd": 7, "estado": "normal", "valor": 0})
+        self.assertEqual(p.aviso(V, 7, 19660)["valor"], 30)     # 30 de 100, como llega de Windows
+        self.assertIsNone(p.aviso(V, 7, 19661))                 # mismo tanto por ciento: no se repite
+        self.assertEqual(p.aviso(V, 7, 65535)["valor"], 100)
+        self.assertEqual(p.aviso(E, 7, 8)["estado"], "pausa")
+        self.assertEqual(p.aviso(E, 7, 4)["estado"], "error")
+        self.assertEqual(p.aviso(V, 9, 32767)["estado"], "normal")   # valor sin estado: normal
+        self.assertEqual(p.aviso(E, 7, 0), {"op": "progreso", "hwnd": 7, "estado": "", "valor": 0})
+        self.assertNotIn(7, p.ventanas)
+        self.assertEqual(p.olvidar(lambda h: False), [{"op": "progreso", "hwnd": 9, "estado": "", "valor": 0}])
+        self.assertEqual(p.ventanas, {})
+
     def test_mensajes_de_clic(self):
         self.assertEqual(win.tray_messages(True, 4), [0x204, 0x205, 0x7B])
         self.assertEqual(win.tray_messages(False, 0), [0x201, 0x202])
@@ -347,6 +362,23 @@ class Programas(unittest.TestCase):
         self.assertEqual([(x["key"], x["abierta"], x["cuenta"]) for x in f], [("g:zen", False, 0), ("g:disc", True, 1)])
         f = programas.agrupar([self.v(1, "disc"), self.v(2, "zen")], [fijo], True, {})
         self.assertEqual([x["key"] for x in f], ["g:zen", "g:disc"])       # misma clave: el botón no salta
+
+    def test_progreso_en_el_boton(self):
+        j = programas.juntar_progreso
+        self.assertIsNone(j([None, None]))
+        self.assertIsNone(j([]))
+        # manda el más urgente; entre iguales, el que menos lleva
+        self.assertEqual(j([{"estado": "normal", "valor": 80}, {"estado": "error", "valor": 90}])["estado"], "error")
+        self.assertEqual(j([{"estado": "normal", "valor": 80}, {"estado": "normal", "valor": 20}])["valor"], 20)
+        self.assertEqual(j([{"estado": "indeterminado", "valor": 0}, {"estado": "pausa", "valor": 5}])["estado"], "pausa")
+        p = {"estado": "normal", "valor": 40}
+        info = [self.v(1, "zen", progreso=p), self.v(2, "zen"), self.v(3, "disc")]
+        f = {x["key"]: x["progreso"] for x in programas.agrupar(info, [], True, {})}
+        self.assertEqual(f, {"g:zen": p, "g:disc": None})
+        f = {x["key"]: x["progreso"] for x in programas.agrupar(info, [], False, {})}
+        self.assertEqual(f, {"1": p, "2": None, "3": None})
+        fijo = {"clave": "nota", "exe": "nota.exe", "nombre": "Nota", "ruta": "r", "icono": ""}
+        self.assertIsNone(programas.agrupar([], [fijo], True, {})[0]["progreso"])
 
 
 class IconosOcultos(unittest.TestCase):
