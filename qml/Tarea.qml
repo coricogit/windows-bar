@@ -40,14 +40,6 @@ Item {
     y: tarea.arrastrando && tarea.v ? tarea.ratonX - tarea.agarre - tarea.y : 0
   }
   readonly property var c: tema.colores
-  BorderImage {      // halo bajo el icono, sobre el paisaje del tema (ver Modulo.qml)
-    z: -1
-    visible: tarea.tema.halo !== undefined && tarea.tema.halo !== "" && !tarea.v
-    source: visible ? tarea.tema.halo : ""
-    x: -4; width: tarea.width + 8
-    height: tarea.height
-    border { left: 14; right: 14; top: 6; bottom: 6 }
-  }
   readonly property string estilo: tema.indicador
   readonly property real paso: tema.dock ? tema.icono + 16 : tema.burbujas ? alto : tema.compacto ? 32 : 42
   // Dock: los iconos crecen cuanto más cerca está el ratón, hacia dentro de la pantalla.
@@ -77,8 +69,11 @@ Item {
     visible: !tarea.tema.burbujas
     anchors { fill: parent; margins: tarea.tema.compacto ? 1 : 3 }
     radius: Math.min(Math.max(tema.radio, tema.radioBoton), 10)
+    // Sin fondo oscuro detrás de los iconos: la ventana activa se ve por su raya, y al pasar el ratón
+    // (o al traer un archivo) solo un velo suave del color del texto, claro en los temas oscuros.
     color: tarea.activa && tarea.estilo === "relleno" ? tarea.c.acento
-           : (raton.containsMouse && !tarea.tema.dock) || suelta.containsDrag || (tarea.activa && tarea.tema.fondoActiva && tarea.estilo !== "corchetes" && tarea.estilo !== "gota") ? tarea.c.encima : "transparent"
+           : (raton.containsMouse && !tarea.tema.dock) || suelta.containsDrag ? Qt.rgba(tarea.c.texto.r, tarea.c.texto.g, tarea.c.texto.b, 0.12)
+           : "transparent"
     border.width: tarea.elegida ? 2 : 0        // elegida con el teclado
     border.color: tarea.c.acento
     Behavior on color { ColorAnimation { duration: 140 } }

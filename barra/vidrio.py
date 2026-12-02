@@ -516,26 +516,6 @@ class Acrilico(QQuickPaintedItem):
         p.drawPath(forma)
 
 
-def halo(color, lado=40, borde=14, fuerza=0.9, alto=6):
-    """Una mancha suave de `color` para poner bajo un icono, encima del paisaje del tema:
-    opaca en el centro y transparente en los bordes. Se estira con BorderImage (bordes de
-    `borde` px a los lados y `alto` arriba y abajo), así el difuminado mide lo mismo con
-    cualquier ancho y apenas recorta el alto de la barra."""
-    img = QImage(lado, lado, QImage.Format.Format_ARGB32)
-    img.fill(QColor(0, 0, 0, 0))
-    for y in range(lado):
-        for x in range(lado):
-            # distancia al rectángulo interior, en fracción del borde
-            dx = max(borde - x - 0.5, x + 0.5 - (lado - borde), 0) / borde
-            dy = max(alto - y - 0.5, y + 0.5 - (lado - alto), 0) / alto
-            d = min(1.0, (dx * dx + dy * dy) ** 0.5)
-            a = fuerza * (1 - d * d * (3 - 2 * d))          # suave (smoothstep)
-            c = QColor(color)
-            c.setAlphaF(max(0.0, a))
-            img.setPixelColor(x, y, c)
-    return img
-
-
 def camino_esquinas(caja, radios):
     """Un rectángulo con un radio por esquina: arriba izq., arriba der., abajo der., abajo izq."""
     x, y, an, al = caja.x(), caja.y(), caja.width(), caja.height()

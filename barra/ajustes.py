@@ -15,7 +15,7 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
            "buscador": True, "barra_busqueda": True, "pomodoro": [25, 5], "variantes": {}, "lanzados": {}, "arranque": "",
            "pantallas": "suya", "vista_tareas": True, "integrado": False,
            "sistema": True, "medidores": ["cpu", "ram", "gpu"], "medidores_mini": False, "concentrar_pomodoro": True, "isla_duracion": "normal", "disenos": {},
-           "menus": "barra", "acrilico": True, "halo": True, "separar": True,
+           "menus": "barra", "acrilico": True, "separar": True,
            "progreso": True, "anillo_reloj": False, "acento_fondo": False, "pilas": False,
            "marca_desliza": False, "marcas": True,
            # Bandeja como Windows 11: todo icono va tras la flecha salvo los de «visibles» (si no, al revés: «ocultos»).

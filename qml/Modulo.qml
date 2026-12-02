@@ -11,16 +11,6 @@ Loader {
   readonly property bool v: tema.vertical
   // Sin tamaño propio: cada módulo pone el suyo. Si el Loader lo impusiera,
   // rompería sus enlaces y al girar la barra se quedaría con el anterior.
-  // Halo del color de la barra bajo el módulo, para que el paisaje del tema no le quite
-  // contraste (las ventanas llevan el suyo, uno por botón: qml/Tarea.qml).
-  BorderImage {
-    z: -1
-    visible: mod.tema.halo !== undefined && mod.tema.halo !== "" && mod.nombre !== "tareas" && mod.width > 0 && !mod.v
-    source: visible ? mod.tema.halo : ""
-    x: -8; width: mod.width + 16
-    height: mod.height
-    border { left: 14; right: 14; top: 6; bottom: 6 }
-  }
   sourceComponent: ({ inicio: inicio, buscar: buscarC, tareas: tareasC, titulo: titulo, musica: musicaC, sistema: sistemaC,
                       bandeja: bandejaC, vista: vistaC, volumen: volumen, reloj: reloj, widgets: widgetsC, temas: temasC })[nombre]
 

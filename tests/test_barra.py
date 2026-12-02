@@ -1798,15 +1798,7 @@ class RetoquesVisuales(unittest.TestCase):
     def test_ajustes_sin_claudito(self):
         a = ajustes.normalizar({"disenos": {"claudito": "paseo", "hora": "pastilla"}}, {"tokyo": 1}, temas.FORMATOS)
         self.assertEqual(a["disenos"], {"hora": "pastilla"})
-        self.assertTrue(a["acrilico"] and a["halo"] and a["separar"])
-
-    def test_halo(self):
-        from PySide6.QtGui import QColor
-        img = vidrio.halo(QColor("#336699"))
-        self.assertGreater(img.pixelColor(20, 20).alphaF(), 0.85)      # el centro, casi opaco
-        self.assertLess(img.pixelColor(0, 20).alphaF(), 0.1)            # los lados, transparentes
-        self.assertGreater(img.pixelColor(20, 8).alphaF(), 0.85)        # arriba y abajo apenas se difumina
-        self.assertEqual(img.pixelColor(20, 20).name(), "#336699")
+        self.assertTrue(a["acrilico"] and a["separar"])
 
     def test_esquinas_distintas(self):
         from PySide6.QtCore import QPointF, QRectF

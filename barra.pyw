@@ -546,7 +546,7 @@ class Barra(QObject):
                  id(self._pix_fondo), len(self._pix_fondo),
                  repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"], a["formatos"].get(self._elegido),
                        self._opacidad(), a["disenos"], a["sistema"], a["iconos"], a["icono"],
-                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["halo"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"]]))
+                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"]]))
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
         t = self._calcular_tema()
@@ -595,32 +595,14 @@ class Barra(QObject):
         return temas.fondo_detras(self._pix_suave if acrilico else self._pix_fondo, self.ajustes["posicion"])
 
     def _con_retoques(self, t):
-        """Acrílico tras las barras translúcidas, halo bajo los iconos sobre el paisaje y
-        rayas entre zonas del dock (pestaña Forma)."""
+        """Acrílico tras las barras translúcidas y rayas entre zonas del dock (pestaña Forma)."""
         a = self.ajustes
         # Translúcida: el acrílico crece con la opacidad; en «Transparente» no hay (se ve todo lo de detrás).
         op = self._opacidad() if t["translucida"] else 100
         acrilico = bool(a["acrilico"] and t["translucida"] and 0 < op < 100 and not self._contraste)
-        halo = ""
-        if a["halo"] and t.get("fondoUrl") and not t["vertical"] and not self._contraste:
-            halo = self._halo(t["colores"]["isla" if t["dentro"] else "fondo"])
-        return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, op / 60) if acrilico else 0.0, "halo": halo,
+        return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, op / 60) if acrilico else 0.0,
                 "separar": bool(a["separar"] and t["unica"]), "anilloReloj": bool(a["anillo_reloj"]), "pilas": bool(a["pilas"]),
                 "marcaDesliza": bool(a["marca_desliza"])}
-
-    def _halo(self, color):
-        """El halo del color de la barra (vidrio.halo), guardado una vez por color. Solo en
-        barras opacas: en una translúcida dejaba franjas oscuras alrededor de cada icono,
-        como quemadas (y ahí no hay paisaje que tape los iconos)."""
-        q = QColor(color)
-        alfa = q.alphaF()
-        if alfa < 0.95:
-            return ""
-        q.setAlpha(255)
-        nombre = f"halo_{q.name()[1:]}_{round(alfa * 100)}"
-        if self.almacen.get(nombre) is None:
-            self.almacen.poner(nombre, vidrio.halo(q, fuerza=0.9 * alfa))
-        return self.almacen.url(nombre)
 
     def _set_retoque(self, k, si):
         self.ajustes[k] = si
@@ -2202,8 +2184,6 @@ class Barra(QObject):
                   "opciones": [marca("Como Windows (los temas, solo en el color y un paisaje suave)", a["integrado"], self._set_integrado),
                                *([marca("Difuminar lo de detrás (acrílico)", a["acrilico"], lambda v: self._set_retoque("acrilico", v))]
                                  if t["translucida"] else []),
-                               *([marca("Aclarar el paisaje detrás de los iconos", a["halo"], lambda v: self._set_retoque("halo", v))]
-                                 if t.get("fondoUrl") or self.temas[el].get("fondoUrl") else []),
                                marca("Separar zonas con una raya (dock e isla)", a["separar"], lambda v: self._set_retoque("separar", v))]},
                  {"titulo": "Para todos los temas", "tipo": "botones",
                   "opciones": [{"texto": "Usar este formato en todos", "hacer": self._formato_para_todos,
@@ -2794,6 +2774,10 @@ def preparar_vista(app, todo=False):
     barra._titulo = "Documento sin título - Bloc de notas"
     barra._clima = {"hay": True, "icono": "🌤️", "grados": "22°", "texto": "Poco nuboso", "tipo": "parcial", "noche": False}
     barra.ajustes["widgets"] = barra.ajustes["cava"] = True
+    # Lo nuevo, de fábrica: si no, lo que tengas puesto (la opacidad de un tema, el anillo...) se cuela en las
+    # imágenes y tests/comparar_temas.py lo toma por un cambio del código.
+    for k in ("opacidades", "progreso", "marcas", "anillo_reloj", "acento_fondo", "pilas", "marca_desliza", "visibles"):
+        barra.ajustes[k] = copy.deepcopy(cfg.DEFECTO[k])
     barra.ajustes["bandeja_windows"] = False     # los iconos de ejemplo, a la vista: ayudan a juzgar cada tema
     barra._apariencia = (False, "", "")          # igual en todos los equipos
     barra._barras = [35, 62, 88, 100, 81, 66, 74, 52, 60, 43, 38, 49, 30, 24, 17, 10]
