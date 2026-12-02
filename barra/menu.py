@@ -116,6 +116,13 @@ def poner_muestra(barra, panel, si):
     """En el estudio: con `si`, un pomodoro en marcha y, en el primer botón, varias ventanas, progreso
     y una marca, para que al probar un interruptor de Funciones se vea lo que cambia. Sin él, todo
     como estaba (la vista previa de las demás opciones no lleva nada de esto)."""
+    if barra.ajustes.get("reloj_vivo") and si:          # Reloj vivo: un aviso de ejemplo dentro de la hora
+        barra._aviso_reloj = {"n": 1, "titulo": "Descarga terminada", "detalle": "informe.pdf", "icono": "",
+                              "dura": 0, "imagen": "", "acciones": ["Abrir"], "pulsable": True,
+                              "color": barra._get_tema()["colores"].get("isla_ok") or "#3DD68C"}
+    else:
+        barra._aviso_reloj = {}
+    barra.avisoRelojCambio.emit()
     if si:
         barra._cuenta = {"fin": time.monotonic() + 0.65 * 1500, "total": 1500, "pomodoro": True, "fase": "trabajo",
                          "hecho": False, "descanso": 300}

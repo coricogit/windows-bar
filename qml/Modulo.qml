@@ -650,7 +650,7 @@ Loader {
     id: reloj
     Grid {
     // Columnas justas: con alguna de más, Grid deja un hueco al final.
-    columns: mod.v ? 1 : 1 + (foco.visible ? 1 : 0) + (crono.visible ? 1 : 0)
+    columns: mod.v ? 1 : 1 + (foco.visible ? 1 : 0) + (crono.visible ? 1 : 0) + (vivo.visible ? 1 : 0)
     verticalItemAlignment: Grid.AlignVCenter
     horizontalItemAlignment: Grid.AlignHCenter
     Item {             // modo concentración: una luna; clic para salir
@@ -720,6 +720,166 @@ Loader {
       }
       Aviso { texto: (crono.c.hecho ? "Hecho" : crono.c.fase === "descanso" ? "Descanso" : "Temporizador") + " · Clic: quitar"; fuente: zc }
       MouseArea { id: zc; anchors.fill: parent; hoverEnabled: true; onClicked: barra.parar_cuenta() }
+    }
+    // Reloj vivo (Funciones → En el reloj): junto a la hora, el aviso que antes salía en la isla (su icono, el
+    // texto y hasta dos botones) y, sin aviso y con música sonando, la carátula con cuatro barritas del
+    // visualizador. Crece y se recoge; con el ratón encima no se va (barra.aviso_reloj_encima).
+    Item {
+      id: vivo
+      readonly property var a: barra.avisoReloj
+      readonly property bool conAviso: !!mod.tema.relojVivo && !mod.v && !!a.titulo
+      readonly property bool conMusica: !!mod.tema.relojVivo && !mod.v && !conAviso && !barra.concentrado
+                                        && !!barra.cancion.sonando && !!barra.cancion.titulo
+      readonly property real natural: conAviso ? filaAviso.implicitWidth + 26 : conMusica ? filaMusica.implicitWidth + 18 : 0
+      width: natural
+      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+      height: mod.alto
+      visible: width > 1
+      clip: true
+      Accessible.role: conAviso ? Accessible.AlertMessage : Accessible.Button
+      Accessible.name: conAviso ? a.titulo + (a.detalle ? ". " + a.detalle : "")
+                       : (barra.cancion.titulo || "") + (barra.cancion.artista ? ", " + barra.cancion.artista : "") + ". Pausa"
+      Accessible.onPressAction: vivo.conAviso ? barra.pulsar_aviso_reloj(-1) : barra.accion("pausa")
+      readonly property color marca: conAviso ? a.color : mod.c.tenue
+      Rectangle {
+        id: pildora
+        anchors.centerIn: parent
+        width: parent.width - 4; height: Math.min(parent.height - 10, 32)
+        radius: mod.tema.pixelado ? 0 : height / 2
+        color: zv.containsMouse ? mod.c.encima : mod.velo(0.08)
+        border.width: vivo.conAviso ? 1 : 0
+        border.color: vivo.marca
+        Behavior on border.color { ColorAnimation { duration: 200 } }
+        Rectangle {        // lo que le queda al aviso
+          id: queda
+          visible: vivo.conAviso && (vivo.a.dura || 0) > 0
+          x: pildora.radius; y: parent.height - 3; height: 2
+          property real parte: 1
+          width: Math.max(0, (parent.width - 2 * pildora.radius) * parte)
+          color: vivo.marca
+          opacity: 0.8
+          NumberAnimation on parte { id: gasta; running: false; from: 1; to: 0; duration: Math.max(1, vivo.a.dura || 1) }
+        }
+      }
+      readonly property int n: a.n || 0
+      onNChanged: { if (conAviso && (a.dura || 0) > 0) gasta.restart(); else gasta.stop() }
+      Row {
+        id: filaAviso
+        visible: vivo.conAviso
+        anchors.verticalCenter: parent.verticalCenter
+        x: 13
+        spacing: 8
+        Image {
+          visible: (vivo.a.imagen || "") !== ""
+          anchors.verticalCenter: parent.verticalCenter
+          width: 20; height: 20
+          sourceSize: Qt.size(40, 40)
+          source: vivo.a.imagen || ""
+          smooth: true
+        }
+        Texto {
+          visible: (vivo.a.imagen || "") === "" && (vivo.a.icono || "") !== ""
+          anchors.verticalCenter: parent.verticalCenter
+          text: vivo.a.icono || ""
+          font.family: "Segoe Fluent Icons"
+          font.pixelSize: 15
+          font.bold: false
+          color: vivo.marca
+        }
+        Column {
+          anchors.verticalCenter: parent.verticalCenter
+          Texto {
+            text: vivo.a.titulo || ""
+            width: Math.min(implicitWidth, 220)
+            elide: Text.ElideRight
+            font.pixelSize: 12
+            font.bold: true
+          }
+          Texto {
+            visible: text !== ""
+            text: vivo.a.detalle || ""
+            width: Math.min(implicitWidth, 220)
+            elide: Text.ElideRight
+            font.pixelSize: 11
+            font.bold: false
+            color: mod.c.tenue
+          }
+        }
+        Repeater {
+          model: vivo.a.acciones || []
+          Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: textoAccion.implicitWidth + 18; height: 22
+            radius: mod.tema.pixelado ? 0 : 11
+            color: index === 0 ? vivo.marca : za.containsMouse ? mod.c.encima : mod.velo(0.12)
+            Accessible.role: Accessible.Button
+            Accessible.name: modelData
+            Accessible.onPressAction: barra.pulsar_aviso_reloj(index)
+            Texto {
+              id: textoAccion
+              anchors.centerIn: parent
+              text: modelData
+              font.pixelSize: 11
+              font.bold: true
+              color: index === 0 ? (Qt.lighter(vivo.marca, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF") : mod.c.texto
+            }
+            MouseArea { id: za; anchors.fill: parent; hoverEnabled: true; onClicked: barra.pulsar_aviso_reloj(index) }
+          }
+        }
+      }
+      Row {
+        id: filaMusica
+        visible: vivo.conMusica
+        anchors.verticalCenter: parent.verticalCenter
+        x: 9
+        spacing: 7
+        Image {
+          visible: (barra.cancion.portada || "") !== ""
+          anchors.verticalCenter: parent.verticalCenter
+          width: 22; height: 22
+          sourceSize: Qt.size(44, 44)
+          source: barra.cancion.portada || ""
+          fillMode: Image.PreserveAspectCrop
+          smooth: true
+        }
+        Row {           // cuatro barritas: las del visualizador si está puesto; si no, quietas
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: 2
+          Repeater {
+            model: 4
+            Rectangle {
+              readonly property var b: barra.cava
+              readonly property real nivel: barra.conCava && b.length > 12 ? Math.max(b[index * 3 + 1], b[index * 3 + 2]) / 100
+                                                                            : [0.55, 0.9, 0.4, 0.7][index]
+              anchors.bottom: parent.bottom
+              width: 3
+              height: Math.max(3, Math.round(16 * Math.min(1, nivel)))
+              radius: 1.5
+              color: mod.c.acento_grafico || mod.c.acento
+            }
+          }
+        }
+      }
+      // Un HoverHandler y no el MouseArea: sigue «encima» también sobre los botones del aviso.
+      HoverHandler {
+        onHoveredChanged: {
+          barra.aviso_reloj_encima(hovered)
+          if (hovered) gasta.pause(); else gasta.resume()
+        }
+      }
+      Aviso { texto: vivo.conAviso ? "" : (barra.cancion.titulo || "") + (barra.cancion.artista ? " · " + barra.cancion.artista : "") + " · Clic: pausa"; fuente: zv }
+      MouseArea {
+        id: zv
+        z: -1                    // debajo de los botones del aviso
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+        onClicked: function(e) {
+          if (!vivo.conAviso) { barra.accion("pausa"); return }
+          if (e.button === Qt.MiddleButton) barra.cerrar_aviso_reloj()
+          else barra.pulsar_aviso_reloj(-1)
+        }
+      }
     }
     Boton {
       alto: mod.alto

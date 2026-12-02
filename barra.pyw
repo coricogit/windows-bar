@@ -330,6 +330,7 @@ class Barra(QObject):
     escritorioCambio = Signal()
     tituloCambio = Signal()
     tonoCambio = Signal()
+    avisoRelojCambio = Signal()
     momentoCambio = Signal()
     ritmoCambio = Signal()
     bandejaCambio = Signal()
@@ -372,6 +373,9 @@ class Barra(QObject):
         self._cancion = dict(musica.NADA)
         self._animar = True
         self._titulo, self._tono_activo = "", ""
+        self._aviso_reloj, self._aviso_reloj_py, self._aviso_reloj_n = {}, None, 0
+        self._fin_aviso_reloj = self._queda_aviso_reloj = 0.0
+        self._t_aviso_reloj = QTimer(self, singleShot=True, timeout=self.cerrar_aviso_reloj)
         self._momento = self._que_momento()
         self._historia = {"cpu": [], "ram": [], "gpu": []}
         self._plena = {}
@@ -576,7 +580,7 @@ class Barra(QObject):
                  repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"], a["formatos"].get(self._elegido),
                        self._opacidad(), a["disenos"], a["sistema"], a["iconos"], a["icono"],
                        a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"], a["siempre_dia"],
-                       a["prisma"]]))
+                       a["prisma"], a["reloj_vivo"]]))
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
         t = self._calcular_tema()
@@ -634,7 +638,8 @@ class Barra(QObject):
         acrilico = bool(a["acrilico"] and t["translucida"] and 0 < op < 100 and not self._contraste)
         return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, op / 60) if acrilico else 0.0,
                 "separar": bool(a["separar"] and t["unica"]), "anilloReloj": bool(a["anillo_reloj"]), "pilas": bool(a["pilas"]),
-                "marcaDesliza": bool(a["marca_desliza"]), "prisma": bool(a["prisma"] and not self._contraste)}
+                "marcaDesliza": bool(a["marca_desliza"]), "prisma": bool(a["prisma"] and not self._contraste),
+                "relojVivo": bool(a["reloj_vivo"])}
 
     def _set_retoque(self, k, si):
         self.ajustes[k] = si
@@ -1099,6 +1104,9 @@ class Barra(QObject):
             return
         aviso = {**aviso, "escala": self._escala,
                  "dura": {"normal": isla.DURA, "larga": isla.DURA * 3, "fija": 0}.get(self.ajustes["isla_duracion"], isla.DURA)}
+        if self.ajustes["reloj_vivo"] and self.ajustes["posicion"] not in sitio.VERTICALES:
+            self._aviso_al_reloj(aviso)          # Reloj vivo: en la pastilla de la hora, no en una isla aparte
+            return
         try:
             p = next((x for x in self.paneles if x.primaria), self.paneles[0])
             x, y, an, al = p.zona_real()
@@ -1113,6 +1121,68 @@ class Barra(QObject):
         self._guardar()
         if not si and self._isla:
             self._isla.hide()
+        if not si:
+            self.cerrar_aviso_reloj()
+
+    # ----- Reloj vivo: la hora se estira para contar el aviso (Funciones → En el reloj) -----
+    def _aviso_al_reloj(self, aviso):
+        if self._isla is not None and self._isla.isVisible():
+            self._isla.hide()
+        img = aviso.get("imagen")
+        if img is not None and not img.isNull():
+            self.almacen.poner("aviso_reloj", img)
+        self._aviso_reloj_n += 1
+        self._aviso_reloj_py = aviso
+        self._aviso_reloj = {"n": self._aviso_reloj_n, "titulo": aviso.get("titulo", ""), "detalle": aviso.get("detalle", ""),
+                             "icono": aviso.get("icono", ""), "dura": aviso["dura"],
+                             "imagen": self.almacen.url("aviso_reloj") if img is not None and not img.isNull() else "",
+                             "color": isla.color_de(aviso.get("tipo", "info"), self._get_tema()["colores"]).name(),
+                             "acciones": [t for t, _ in aviso.get("acciones") or []][:2],
+                             "pulsable": bool(aviso.get("hacer"))}
+        self._fin_aviso_reloj = time.monotonic() + aviso["dura"] / 1000
+        if aviso["dura"] > 0:
+            self._t_aviso_reloj.start(aviso["dura"])
+        else:
+            self._t_aviso_reloj.stop()
+        self.avisoRelojCambio.emit()
+
+    avisoReloj = Property("QVariantMap", lambda self: self._aviso_reloj, notify=avisoRelojCambio)
+
+    @Slot()
+    def cerrar_aviso_reloj(self):
+        self._t_aviso_reloj.stop()
+        if self._aviso_reloj:
+            self._aviso_reloj, self._aviso_reloj_py = {}, None
+            self.almacen.imagenes.pop("aviso_reloj", None)
+            self.avisoRelojCambio.emit()
+
+    @Slot(int)
+    def pulsar_aviso_reloj(self, i):
+        """Un clic en el aviso del reloj: -1, lo que hace el aviso (abrir el programa...); si no, esa acción."""
+        a = self._aviso_reloj_py
+        if not a:
+            return
+        acciones = a.get("acciones") or []
+        hacer = a.get("hacer") if i < 0 else acciones[i][1] if i < len(acciones) else None
+        self.cerrar_aviso_reloj()
+        if hacer:
+            try:
+                hacer()
+            except Exception:
+                registrar("aviso del reloj")
+
+    @Slot(bool)
+    def aviso_reloj_encima(self, si):
+        """Con el ratón encima no se va (WCAG 2.2.1); al salir, le queda lo que le quedaba (al menos 1,5 s)."""
+        if not self._aviso_reloj or self._aviso_reloj["dura"] <= 0:
+            return
+        if si:
+            self._queda_aviso_reloj = max(0.0, self._fin_aviso_reloj - time.monotonic())
+            self._t_aviso_reloj.stop()
+        else:
+            queda = max(1.5, self._queda_aviso_reloj)
+            self._fin_aviso_reloj = time.monotonic() + queda
+            self._t_aviso_reloj.start(round(queda * 1000))
 
     def _avisos_red(self, r, b):
         antes, self._red_antes = self._red_antes, (r["tipo"], r["internet"], r["nombre"])
@@ -2338,7 +2408,9 @@ class Barra(QObject):
                                    visible("Pilas de ventanas: el icono se apila si hay varias", "pilas"),
                                    visible("La raya de la ventana activa se desliza de un botón a otro", "marca_desliza")]},
                      {"titulo": "En el reloj", "tipo": "interruptores",
-                      "opciones": [visible("Anillo del temporizador alrededor de la hora", "anillo_reloj")]},
+                      "opciones": [visible("Anillo del temporizador alrededor de la hora", "anillo_reloj"),
+                                   visible("Reloj vivo: los avisos y la música, dentro de la hora (en vez de la isla)", "reloj_vivo",
+                                           self._set_reloj_vivo)]},
                      {"titulo": "Colores", "tipo": "interruptores",
                       "opciones": [visible("Color de acento sacado del fondo de pantalla", "acento_fondo", self._set_acento_fondo)]},
                      {"titulo": "Cuánto duran los avisos de la isla", "tipo": "opciones",
@@ -2409,6 +2481,13 @@ class Barra(QObject):
         self.ajustes["bandeja_windows"] = si
         self._guardar()
         self._poner_bandeja()
+
+    def _set_reloj_vivo(self, si):
+        self.ajustes["reloj_vivo"] = si
+        self._guardar()
+        if not si:
+            self.cerrar_aviso_reloj()
+        self.temaCambio.emit()
 
     def _set_prisma(self, si):
         self.ajustes["prisma"] = si
