@@ -209,7 +209,10 @@ Item {
               bottomMargin: (tarea.tema.compacto ? 0 : 2) + (indicador.visible ? raya.height + 2 : 1) }
     width: Math.max(14, tarea.width - (tarea.tema.compacto ? 8 : 12))
     height: tarea.tema.compacto ? 2 : 3
-    readonly property color color: estado === "error" ? tarea.c.alerta
+    // En las barras translúcidas el contraste lleva la alerta casi a blanco, como el acento: ahí
+    // el error no se distinguiría del progreso normal, así que va en un rojo fijo.
+    readonly property color alerta: Qt.lighter(tarea.c.alerta, 1.0).hsvSaturation < 0.25 ? "#E5484D" : tarea.c.alerta
+    readonly property color color: estado === "error" ? alerta
                                  : estado === "pausa" ? (tarea.c.atencion || "#E8912D") : tarea.c.acento
     Rectangle {      // el carril
       anchors.fill: parent
