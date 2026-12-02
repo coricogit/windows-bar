@@ -386,6 +386,7 @@ class Barra(QObject):
         self._control = self._controles = None          # el panel de control, al abrirlo la primera vez
         self._lista_avisos, self._donde_hora = None, None
         self._inicio = self._inicio_datos = self._donde_inicio = None
+        self._bandeja_arriba = None
         self._t_colocar = QTimer(self, interval=700, timeout=self._colocar_lanzados)
         self._momento = self._que_momento()
         self._historia = {"cpu": [], "ram": [], "gpu": []}
@@ -1931,6 +1932,31 @@ class Barra(QObject):
         self.bandejaCambio.emit()
 
     ocultos = Property(int, lambda self: self._ocultos, notify=bandejaCambio)
+    # Los iconos tras la flecha, para la ventanita que sale hacia arriba (qml/Bandeja.qml).
+    bandejaOculta = Property("QVariantList", lambda self: [
+        {"key": k, "icono": v["icono"], "tip": v["tip"] or programas.nombre(v["exe"])}
+        for k, v, o in self._en_bandeja() if o], notify=bandejaCambio)
+
+    @Slot(float, float)
+    def abrir_bandeja_arriba(self, x, y):
+        """La flecha «˄»: los iconos ocultos en una ventanita hacia arriba, como Windows 11."""
+        self._quitar_previa()
+        try:
+            self._emergente("_bandeja_arriba", "Bandeja.qml", "Iconos ocultos").alternar(self.sitio(x, y))
+        except Exception:
+            registrar("bandeja: iconos ocultos")
+            self.abrir_bandeja(not self._abierta)          # si falla, como antes: dentro de la barra
+
+    @Slot(str, str)
+    def pulsar_bandeja_arriba(self, clave, boton):
+        """Un icono de la ventanita: se cierra y el clic llega al programa (como en Windows); el central lo
+        deja a la vista en la barra."""
+        if self._bandeja_arriba is not None and boton != "central":
+            self._bandeja_arriba.ocultar()
+        if boton == "central":
+            self.ocultar_icono(clave)
+        else:
+            QTimer.singleShot(30, lambda: self.pulsar_bandeja(clave, boton == "derecho"))
     bandejaAbierta = Property(bool, lambda self: self._abierta, notify=bandejaCambio)
 
     @Slot(bool)
@@ -3018,7 +3044,8 @@ class Barra(QObject):
         """Mientras haya algo de la barra abierto, no se esconde."""
         return bool(QApplication.activePopupWidget() or self._arrastre
                     or any(x is not None and x.isVisible() for x in (self.previa, self._ajustes_vista))
-                    or any(e is not None and e.visible() for e in (self._calendario, self._control, self._lista_avisos, self._inicio)))
+                    or any(e is not None and e.visible()
+                           for e in (self._calendario, self._control, self._lista_avisos, self._inicio, self._bandeja_arriba)))
 
     def _vigilar_raton(self):
         pos = QCursor.pos()

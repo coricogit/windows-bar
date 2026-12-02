@@ -591,13 +591,17 @@ Loader {
           color: mod.c.texto
           text: mod.v ? (barra.bandejaAbierta ? "\uE70E" : "\uE70D") : (barra.bandejaAbierta ? "\uE70D" : "\uE70E")
         }
-        Aviso { texto: barra.bandejaAbierta ? "Plegar" : "Iconos ocultos: " + barra.ocultos; fuente: zf }
+        Aviso { texto: barra.bandejaAbierta ? "Plegar" : "Iconos ocultos: " + barra.ocultos + " · Clic: verlos"; fuente: zf }
         MouseArea {
           id: zf
           anchors.fill: parent
           hoverEnabled: true
           acceptedButtons: Qt.LeftButton | Qt.RightButton
-          onClicked: function(e) { if (e.button === Qt.RightButton) barra.menu(); else barra.abrir_bandeja(!barra.bandejaAbierta) }
+          onClicked: function(e) {
+            if (e.button === Qt.RightButton) barra.menu()
+            else if (barra.bandejaAbierta) barra.abrir_bandeja(false)        // abierta con Win+B: se pliega
+            else { var p = flecha.mapToGlobal(flecha.width / 2, flecha.height / 2); barra.abrir_bandeja_arriba(p.x, p.y) }
+          }
         }
       }
       Repeater {
