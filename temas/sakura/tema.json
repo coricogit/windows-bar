@@ -20,7 +20,7 @@
     "tenue": "#85566A",
     "acento": "#C2385F",
     "acento2": "#8A4FA3",
-    "alerta": "#B3261E",
+    "alerta": "#C24A12",
     "encima": "#33C2385F",
     "fondoBandeja": "#B36B3A54"
   },
@@ -62,7 +62,7 @@
       "tenue": "#CFA9BC",
       "acento": "#F48FB1",
       "acento2": "#C79BE8",
-      "alerta": "#FF8A80",
+      "alerta": "#FF9E5E",
       "encima": "#33F48FB1",
       "fondoBandeja": "#00000000"
     }
