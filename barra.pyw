@@ -2949,6 +2949,17 @@ def main():
             os.remove(os.path.join(DATOS, "pid.json"))      # ese número puede acabar siendo de otro
         except OSError:
             pass
+        desmontar(barra.paneles)
+
+
+def desmontar(paneles):
+    """Al salir, las ventanas de QML antes que la barra: si Python suelta antes la barra, sus enlaces
+    la buscan ya borrada y llenan la salida de «Cannot read property 'tema' of null»."""
+    for p in paneles:
+        p.view.close()
+        p.view.setContent(QUrl(), None, None)        # borra también el árbol de QML
+        p.view.deleteLater()
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 if __name__ == "__main__":
