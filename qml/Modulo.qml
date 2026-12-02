@@ -692,12 +692,14 @@ Loader {
         radius: mod.tema.pixelado ? 0 : height / 2
         color: crono.c.hecho ? mod.c.acento : zc.containsMouse ? mod.c.encima : Qt.rgba(mod.c.texto.r, mod.c.texto.g, mod.c.texto.b, 0.08)
         border.width: 1
-        border.color: crono.c.fase === "descanso" ? "#6FCF97" : mod.c.acento
+        // El mismo color que el anillo del reloj: trabajo, el acento; descanso, el segundo acento del tema.
+        readonly property color marca: crono.c.fase === "descanso" ? mod.c.acento2 : (mod.c.acento_grafico || mod.c.acento)
+        border.color: marca
         Rectangle {      // lo que ya ha pasado
           visible: !crono.c.hecho
           x: 1; y: parent.height - 3; height: 2
           width: Math.max(0, (parent.width - 2) * (crono.c.parte || 0))
-          color: crono.c.fase === "descanso" ? "#6FCF97" : mod.c.acento
+          color: parent.marca
         }
         SequentialAnimation on opacity {
           running: !!crono.c.hecho
