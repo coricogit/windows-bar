@@ -27,8 +27,9 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
            # Tema → Preajustes: lo que tenías antes de elegir uno (barra/preajustes.py).
            "mi_preajuste": {},
            # El panel de control (clic en el volumen o la red): "tarjetas", "lista" o "windows" (el de Windows);
-           # el calendario: "tarjeta", "hoy" o "hora"; y el botón Inicio: "windows" o "barra" (el menú propio).
-           "panel": "tarjetas", "calendario": "tarjeta", "inicio": "windows",
+           # el calendario: "tarjeta", "hoy" o "hora"; y el botón Inicio (y la tecla Windows sola): "barra" (el menú
+           # propio) o "windows".
+           "panel": "tarjetas", "calendario": "tarjeta", "inicio": "barra",
            # Bandeja como Windows 11: todo icono va tras la flecha salvo los de «visibles» (si no, al revés: «ocultos»).
            "bandeja_windows": True, "visibles": [],
            "opacidades": {},

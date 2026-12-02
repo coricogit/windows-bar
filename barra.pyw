@@ -2628,7 +2628,8 @@ class Barra(QObject):
                       "opciones": chips({"tarjeta": "Tarjeta", "hoy": "Con «Hoy» al lado", "hora": "Sale de la hora"},
                                         a["calendario"], self._set_calendario)},
                      {"titulo": "Botón Inicio", "tipo": "opciones",
-                      "ayuda": "«El de la barra»: tus programas, espacios, recientes y controles. La tecla Windows sigue abriendo el de Windows.",
+                      "ayuda": "«El de la barra»: tus programas, espacios, recientes y controles; también con la tecla Windows sola "
+                              "(con los atajos encendidos). «Todas» abre el de Windows.",
                       "opciones": chips({"windows": "El de Windows", "barra": "El de la barra"}, a["inicio"], self._set_inicio)},
                      {"titulo": "Junto a la bandeja", "tipo": "interruptores",
                       "ayuda": "Arrastra archivos o un texto a un hueco de la barra: se quedan en el estante hasta que "
