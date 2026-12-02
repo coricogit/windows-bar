@@ -1374,7 +1374,7 @@ class Pantalla(unittest.TestCase):
         self.assertEqual(anchos, [6 * 7 + 2 * isla.ACCION_RELLENO, 5 * 7 + 2 * isla.ACCION_RELLENO])
         self.assertEqual(total, sum(anchos) + isla.ACCION_HUECO)
         self.assertEqual(isla.anchos_acciones([], medir), ([], 0))
-        self.assertEqual(isla.MAS, "")
+        self.assertTrue(0 < isla.APAGADO < 1)
 
     def test_saltos_crc64(self):
         # Los nombres que usa Windows para el Explorador, Zen y Terminal.
