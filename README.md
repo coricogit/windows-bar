@@ -5,6 +5,16 @@ sistema ni inyectar código: solo la oculta mientras está abierta.
 
 ## Novedades
 
+- **1.0.16**: **sin fondo oscuro detrás de los iconos**: fuera el halo y el recuadro de la app activa, que se marca con
+  una raya de color más larga. **Paletas nuevas** en *Forma → Colores*: Claro de bosque y Otoño, Cielo de día y
+  Amanecer (Píxel), Rosa siempre y Matcha (Sakura), Tokyo Day y Tokyo Storm, y **Vidrio claro** para todos los temas;
+  **Siempre de día** (*Forma → De noche*) y **opacidad por tema** también en los temas opacos. **Progreso** de
+  descargas y copias en el botón de cada programa y las **marcas** que ponen sobre su icono (mensajes sin leer...),
+  como en Windows. Bandeja **como Windows 11**: los iconos, tras la flecha «˄» salvo los que fijes. Botones en los
+  avisos de la isla (+5 min, Parar, Saltar descanso, Ahorro de batería...), y en *Funciones*, por zonas y con vista
+  previa: anillo del temporizador alrededor de la hora, pilas de ventanas, una raya que se desliza a la ventana
+  activa y el color de acento sacado del fondo de pantalla. Visualizador más compacto en el dock. Las actualizaciones
+  van firmadas y los errores quedan en `barra.log`.
 - **1.0.15**: **menú de ajustes rehecho**: buscador (escribe sin más), categorías a la izquierda y «Rápido» abajo, sin
   opciones repetidas; vista previa sobre tu fondo de escritorio y sin el fondo negro de antes; *Deshacer* (Ctrl+Z) tras
   cada cambio, confirmación antes de lo que no se puede probar, y la lista ya no vuelve arriba al elegir. *General*
@@ -81,7 +91,7 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 | Programa | Pasar el ratón: vista previa de todas sus ventanas · Clic: activar o minimizar (con varias, elegir) · Rueda: su volumen (si tiene sonido abierto; si no, o con Mayús, pasar de una ventana a otra) · Clic central: abrir otra · Clic derecho: menú con su lista de saltos (tareas y recientes) · Arrastrar: cambiar de sitio · Soltar archivos encima: se abren con él (un momento encima: su ventana pasa delante) |
 | Volumen | Con la red y la batería al lado · Clic: ajustes rápidos · Rueda: volumen · Clic central: silencio |
 | Reloj | Clic: calendario del tema · Clic central: notificaciones · A su lado, el temporizador en marcha (clic: quitarlo) |
-| Bandeja | Micrófono naranja: algún programa lo está usando (pasar el ratón: cuál; clic: privacidad) · Clic central en un icono: guardarlo tras la flecha o sacarlo (también en el menú) · Clic en la flecha: ver los ocultos |
+| Bandeja | Como Windows 11: los iconos van tras la flecha «˄» salvo los que fijes · Clic central en un icono: dejarlo a la vista o guardarlo tras la flecha (también en el menú) · Clic en la flecha: ver los ocultos · Micrófono naranja: algún programa lo está usando (pasar el ratón: cuál; clic: privacidad) |
 | Inicio | Clic: menú Inicio · Clic derecho: menú Win+X · Clic central: buscador · Rueda: pasar de tema |
 
 Ajustes en `%LOCALAPPDATA%\barra-temas\ajustes.json`: tema por hora (`auto`, `tema_dia`, `tema_noche`, `dia`,
@@ -160,19 +170,22 @@ Las compactas agrandan el área de trabajo, y las ventanas maximizadas ganan ese
 
 Cada tema tiene cinco gamas, que salen de sus propios tonos: **Original**; **Pastel** (fondo claro y suave con texto
 oscuro; el dibujo del tema se ve tenue); **Vivos** (fondo y acentos más intensos); **Suaves** (casi gris, sin perder
-el tono) y **Oscuro** (fondo muy oscuro con texto claro). Se elige en *Menú → Forma → Colores de…*, para cada tema, y
+el tono), **Oscuro** (fondo muy oscuro con texto claro) y **Vidrio claro** (esmerilado claro como el modo claro de
+Windows 11, translúcido al 70 % si no eliges otra opacidad). Algunos temas traen además sus propias paletas
+(`paletas` en `tema.json`): Bosque, *Claro de bosque* y *Otoño*; Píxel, *Cielo de día* y *Amanecer*; Sakura, *Rosa
+siempre* y *Matcha*; Tokyo Night, *Tokyo Day* y *Tokyo Storm*. Se elige en *Menú → Forma → Colores de…*, para cada tema, y
 *Usar estos colores en todos los temas* la copia a los demás. El texto siempre queda legible sobre el fondo. Se guarda
-en `"variantes": {"bosque": "pastel"}`.
+en `"variantes": {"bosque": "claro"}`. *Forma → De noche → Siempre de día* deja los colores y el paisaje de día también
+de noche (`"siempre_dia": ["pixel"]`).
 
 ## Mínimo
 
 Monocromo y sin dibujos: sigue el modo claro u oscuro de Windows pero no su color de acento (`"acentoWindows": false`),
-marca la ventana activa solo con un punto (`"fondoActiva": false`) y enseña solo inicio, programas, bandeja, volumen y
-hora. Con los iconos adaptados, la bandeja va sin pastilla detrás (`"pastillaSoloOriginales": true`).
+y enseña solo inicio, programas, bandeja, volumen y hora. Con los iconos adaptados, la bandeja va sin pastilla detrás (`"pastillaSoloOriginales": true`).
 
 ## Original y opacidad
 
-El tema Original imita la barra de Windows 11 y sigue su modo claro u oscuro y su color de acento. En el menú, *Opacidad* va de opaca a transparente. Por debajo del 60 % el
+El tema Original imita la barra de Windows 11 y sigue su modo claro u oscuro y su color de acento. En el menú, *Opacidad de…* va de opaca a transparente, para cada tema; en los temas opacos, por debajo de «Opaca» la barra pasa a vidrio con su dibujo encima (`"opacidades": {"bosque": 50}`). Por debajo del 60 % el
 texto lleva contorno, y si la imagen de fondo es clara tras la barra pasa a oscuro. Cualquier tema puede tener esa fila
 con `"translucida": true` (y `coloresClaros` para el texto oscuro).
 
@@ -197,7 +210,7 @@ Píxel, Bosque y Sakura cambian con la hora (noche, amanecer, día y atardecer, 
 Bosque, también con la estación. CPU, RAM y GPU tienen un dibujo propio en cada tema (`medidor` en `tema.json`:
 `texto`, `onda`, `flor`, `anillo`, `corazones`, `rama`, `linea` o `pildora`). Los colores por momento van en `momentos`. También son de cada
 tema la forma del visualizador (`cava`: `barras`, `neon`, `petalos`, `hojas` o `bloques`) y el dibujo del tiempo (`clima`:
-`emoji`, `neon`, `flor`, `hoja` o `pixel`). En Tokyo Night, las ventanas de la ciudad laten con el sonido. Detrás de cada icono, el paisaje se aclara en un halo del color de la barra, para que se lea siempre (*Forma → Más*). Con un tema translúcido, lo que hay detrás se difumina como el acrílico de Windows, y en el dock y las islas una raya fina separa widgets, programas, música y sistema; las dos cosas se pueden quitar en *Forma → Más*.
+`emoji`, `neon`, `flor`, `hoja` o `pixel`). En Tokyo Night, las ventanas de la ciudad laten con el sonido. Con un tema translúcido, lo que hay detrás se difumina como el acrílico de Windows, y en el dock y las islas una raya fina separa widgets, programas, música y sistema; las dos cosas se pueden quitar en *Forma → Más*.
 
 ## Menú y recursos
 
