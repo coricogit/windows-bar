@@ -718,6 +718,22 @@ def imagen_fondo(wallpaper_engine):
     return ruta if ruta and os.path.exists(ruta) else ""
 
 
+def con_acento_fondo(t, pal):
+    """Solo el acento y el segundo acento sacados del fondo de pantalla (`pal`, de paleta());
+    el fondo, el texto y el dibujo del tema no cambian. El contraste lo pone después
+    con_accesible. Los temas camaleón ya llevan toda la paleta."""
+    if t["dinamico"] or not pal.get("acento"):
+        return t
+    col = {**t["colores"], "acento": pal["acento"], "acento2": pal.get("acento2") or pal["acento"]}
+    claros = dict(t["coloresClaros"])
+    if claros.get("acento"):          # las piezas claras: el mismo color, oscurecido lo justo para leerse
+        fondo = rgb(claros.get("fondo") or "#FFFFFF")
+        claros["acento"] = _legible(pal["acento"], fondo)
+        if claros.get("acento2"):
+            claros["acento2"] = _legible(pal.get("acento2") or pal["acento"], fondo)
+    return {**t, "colores": col, "coloresClaros": claros}
+
+
 def paleta(pixeles):
     """Colores del tema a partir de [(r, g, b)]: fondo muy oscuro y casi opaco
     del tono vivo más presente, para que se lea sobre cualquier imagen."""

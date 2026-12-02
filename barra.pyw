@@ -501,7 +501,8 @@ class Barra(QObject):
 
     def _necesita_fondo(self):
         t = self.temas[self._elegido]
-        return t["dinamico"] or t["vidrio"] or t["adapta"] or t["translucida"] or self.ajustes["icono"] == "fondo"
+        return (t["dinamico"] or t["vidrio"] or t["adapta"] or t["translucida"] or self.ajustes["icono"] == "fondo"
+                or self.ajustes["acento_fondo"])
 
     def _actualizar_camaleon(self, avisar=True):
         if not self._necesita_fondo():
@@ -529,7 +530,7 @@ class Barra(QObject):
                  id(self._pix_fondo), len(self._pix_fondo),
                  repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"], a["formatos"].get(self._elegido),
                        a["opacidad"], a["disenos"], a["sistema"], a["iconos"], a["icono"],
-                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["halo"], a["separar"], a["anillo_reloj"]]))
+                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["halo"], a["separar"], a["anillo_reloj"], a["acento_fondo"]]))
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
         t = self._calcular_tema()
@@ -556,6 +557,9 @@ class Barra(QObject):
         t = temas.con_vista_tareas(t, self.ajustes["vista_tareas"])
         al = self.ajustes["alineacion"]
         t = temas.con_alineacion(t, self._centrado if al == "windows" else al == "centro")
+        # El acento del fondo de pantalla (Funciones), si tiene algún color vivo; el contraste, justo después.
+        if self.ajustes["acento_fondo"] and self._tono_fondo and not self._contraste:
+            t = temas.con_acento_fondo(t, self._camaleon)
         # WCAG 2.1 AA: siempre lo último, sobre los colores finales. Con un tema de contraste
         # de Windows mandan sus colores, tal como los eligió la persona.
         t = temas.con_alto_contraste(t, self._contraste) if self._contraste else temas.con_accesible(t)
@@ -2197,7 +2201,8 @@ class Barra(QObject):
                                    marca("Concentrarse durante el pomodoro", a["concentrar_pomodoro"], self._set_concentrar_pomodoro),
                                    marca("Progreso de descargas y copias en el botón del programa", a["progreso"], self._set_progreso),
                                    marca("Anillo del temporizador alrededor de la hora", a["anillo_reloj"],
-                                         lambda v: self._set_retoque("anillo_reloj", v))]},
+                                         lambda v: self._set_retoque("anillo_reloj", v)),
+                                   marca("Color de acento sacado del fondo de pantalla", a["acento_fondo"], self._set_acento_fondo)]},
                      {"titulo": "Cuánto duran los avisos de la isla", "tipo": "opciones",
                       "opciones": chips({"normal": "Unos segundos", "larga": "Más tiempo", "fija": "Hasta que los cierre"},
                                         a["isla_duracion"], self._set_isla_duracion)},
@@ -2249,6 +2254,13 @@ class Barra(QObject):
         self._guardar()
         self._quitar_previa()
         self.actualizar_ventanas()
+
+    def _set_acento_fondo(self, si):
+        self.ajustes["acento_fondo"] = si
+        self._guardar()
+        self._camaleon_imagen = None          # que lea el fondo de pantalla aunque el tema no lo usara
+        self._actualizar_camaleon(avisar=False)
+        self.temaCambio.emit()
 
     def _set_progreso(self, si):
         self.ajustes["progreso"] = si

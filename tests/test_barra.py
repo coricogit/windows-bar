@@ -1015,9 +1015,30 @@ class Ajustes(unittest.TestCase):
 
     def test_lo_nuevo_que_cambia_el_aspecto_viene_apagado(self):
         # Para no cambiar ningún tema sin pedirlo (tests/comparar_temas.py).
-        self.assertFalse(ajustes.DEFECTO["anillo_reloj"])
-        self.assertFalse(ajustes.normalizar({}, self.T, self.F)["anillo_reloj"])
-        self.assertTrue(ajustes.normalizar({"anillo_reloj": True}, self.T, self.F)["anillo_reloj"])
+        for k in ("anillo_reloj", "acento_fondo"):
+            self.assertFalse(ajustes.DEFECTO[k], k)
+            self.assertFalse(ajustes.normalizar({}, self.T, self.F)[k], k)
+            self.assertTrue(ajustes.normalizar({k: True}, self.T, self.F)[k], k)
+
+    def test_acento_del_fondo_de_pantalla(self):
+        todos = temas.cargar()
+        # un fondo de pantalla naranja y azul
+        pal = temas.paleta([(230, 120, 30)] * 60 + [(40, 90, 220)] * 30)
+        self.assertIsNotNone(pal.pop("tono"))
+        for ident, t in todos.items():
+            x = temas.con_acento_fondo(t, pal)
+            if t["dinamico"]:
+                self.assertIs(x, t, ident)
+                continue
+            # solo cambian los dos acentos
+            self.assertEqual({k for k in t["colores"] if x["colores"][k] != t["colores"][k]} - {"acento", "acento2"}, set(), ident)
+            self.assertEqual(x["colores"]["acento"], pal["acento"], ident)
+            # y tras el paso de contraste se sigue leyendo sobre su fondo
+            c = temas.con_accesible(x)["colores"]
+            fondos = temas.fondos_reales(c, x["forma"])
+            self.assertTrue(all(temas.contraste(temas.rgb(c["acento"])[:3], f) >= temas.TEXTO - 0.05 for f in fondos), ident)
+        t = next(iter(todos.values()))
+        self.assertIs(temas.con_acento_fondo(t, {}), t)              # sin color vivo: el del tema
 
     def test_pasa_el_formato_antiguo(self):
         a = ajustes.normalizar({"tema": "liquid", "formato": "compacta"}, self.T, self.F)
