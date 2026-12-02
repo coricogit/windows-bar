@@ -10,7 +10,7 @@ import subprocess
 
 from PySide6.QtCore import Property, QFileInfo, QObject, Signal, Slot
 
-from . import registro, saltos, win
+from . import buscador, registro, saltos, win
 
 SIN_CONSOLA = 0x08000000
 TIENDA = "shell:AppsFolder\\"
@@ -65,10 +65,12 @@ ENERGIA = {
 class Inicio(QObject):
     cambio = Signal()
 
+    resultadosCambio = Signal()
+
     def __init__(self, barra):
         super().__init__()
         self.barra = barra
-        self._apps, self._recientes = [], []
+        self._apps, self._recientes, self._res, self._res_qml = [], [], [], []
 
     def leer(self):
         b = self.barra
@@ -81,7 +83,9 @@ class Inicio(QObject):
         except Exception:
             registro.fallo("inicio: programas")
         self._recientes = recientes() if saltos.mostrar_recientes() else []
+        self._res, self._res_qml = [], []                # cada vez que se abre, sin búsqueda
         self.cambio.emit()
+        self.resultadosCambio.emit()
 
     apps = Property("QVariantList", lambda self: [{"nombre": a["nombre"], "icono": a.get("icono", "")} for a in self._apps], notify=cambio)
     archivos = Property("QVariantList", lambda self: self._recientes, notify=cambio)
@@ -106,10 +110,50 @@ class Inicio(QObject):
                 registro.fallo("inicio: abrir un reciente")
         self.barra.cerrar_inicio()
 
+    # ----- buscar, dentro del propio menú (lo mismo que el buscador de la barra: barra/buscador.py) -----
+    resultados = Property("QVariantList", lambda self: self._res_qml, notify=resultadosCambio)
     @Slot(str)
     def buscar(self, texto):
+        b = self.barra
+        if not texto.strip():
+            self._res, self._res_qml = [], []
+            self.resultadosCambio.emit()
+            return
+        ventanas = [{"id": str(i["hwnd"]), "nombre": i["nombre"], "titulo": i["titulo"], "icono": i["icono"]}
+                    for i in b._ventanas_info]
+        try:
+            self._res = buscador.resultados(texto, b._apps_lista, b.ajustes["lanzados"], ventanas, b.ajustes["pomodoro"],
+                                            [e["nombre"] for e in b.ajustes["espacios"]])[:8]
+        except Exception:
+            registro.fallo("inicio: buscar")
+            self._res = []
+        out = []
+        for n, r in enumerate(self._res):
+            icono = r.get("icono", "") if r["tipo"] == "ventana" else ""
+            if r["tipo"] == "app":
+                try:
+                    img = b._icono_resultado(r)
+                except Exception:
+                    img = None
+                if img is not None and not img.isNull():
+                    b.almacen.poner(f"inicio-{n}", img)
+                    icono = b.almacen.url(f"inicio-{n}")
+            out.append({"nombre": r["nombre"], "detalle": r.get("detalle", ""), "tipo": r["tipo"], "icono": icono})
+        self._res_qml = out
+        self.resultadosCambio.emit()
+
+    @Slot(int)
+    def usar(self, i):
+        """Intro o clic en un resultado: lo mismo que en el buscador de la barra."""
+        if not 0 <= i < len(self._res):
+            return
+        r = self._res[i]
         self.barra.cerrar_inicio()
-        self.barra.abrir_buscador(texto)
+        try:
+            buscador.abrir(r)
+            self.barra._usado(r)
+        except OSError:
+            registro.fallo("inicio: abrir un resultado")
 
     @Slot()
     def todas(self):

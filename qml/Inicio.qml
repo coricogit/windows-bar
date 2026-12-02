@@ -13,14 +13,19 @@ FocusScope {
   readonly property color fondo: { var k = Qt.lighter(c.fondo, 1.0); return Qt.rgba(k.r, k.g, k.b, Math.max(t.translucida ? 0.88 : 0.97, k.a)) }
   readonly property color acento: c.acento_grafico || c.acento
   property bool energiaAbierta: false
+  property bool abierta: false              // la pone barra/emergente.py
+  onAbiertaChanged: if (abierta) { campo.text = ""; energiaAbierta = false; campo.forceActiveFocus() }
+  property int elegido: 0                   // el resultado elegido con las flechas
+  property alias texto: campo.text
+  readonly property bool buscando: campo.text.trim() !== ""
   width: 440
   height: cuerpo.height + pie.height + 30
   focus: true
   Keys.onEscapePressed: if (energiaAbierta) energiaAbierta = false; else ventana.cerrar()
   Keys.onPressed: function(e) {
-    // Escribir en cualquier sitio: al buscador de la barra, con lo escrito.
-    if (!(e.modifiers & (Qt.ControlModifier | Qt.AltModifier)) && e.text.length === 1 && /\S/.test(e.text)) {
-      inicio.buscar(e.text); e.accepted = true
+    // Escribir en cualquier sitio: al campo de buscar.
+    if (!campo.activeFocus && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier)) && e.text.length === 1 && /\S/.test(e.text)) {
+      campo.forceActiveFocus(); campo.text += e.text; e.accepted = true
     }
   }
   Accessible.role: Accessible.Dialog
@@ -75,21 +80,76 @@ FocusScope {
     width: raiz.width - 32
     spacing: 12
 
-    Rectangle {           // buscar: al escribir, el buscador de la barra
+    Rectangle {           // buscar: los resultados salen aquí mismo, debajo
       width: parent.width; height: 38
       radius: raiz.t.pixelado ? 0 : 19
-      color: zb.containsMouse || activeFocus ? raiz.velo(0.12) : raiz.velo(0.07)
-      border.width: activeFocus ? 2 : 0; border.color: raiz.acento
-      activeFocusOnTab: true
-      Accessible.role: Accessible.EditableText; Accessible.name: "Buscar programas, ajustes, cuentas"
-      Keys.onReturnPressed: inicio.buscar("")
-      Text { x: 14; anchors.verticalCenter: parent.verticalCenter; text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: 13; color: raiz.c.tenue }
-      Texto { x: 38; anchors.verticalCenter: parent.verticalCenter; text: "Buscar programas, ajustes, cuentas…"; color: raiz.c.tenue }
-      MouseArea { id: zb; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.IBeamCursor; onClicked: inicio.buscar("") }
+      color: campo.activeFocus ? raiz.velo(0.12) : raiz.velo(0.07)
+      border.width: campo.activeFocus ? 2 : 0; border.color: raiz.acento
+      Text { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "\uE721"; font.family: "Segoe Fluent Icons"; font.pixelSize: 13; color: raiz.c.tenue }
+      TextInput {
+        id: campo
+        x: 38; width: parent.width - x - 14
+        anchors.verticalCenter: parent.verticalCenter
+        color: raiz.c.texto; selectionColor: raiz.acento
+        font.family: raiz.t.fuente; font.pixelSize: 13
+        clip: true
+        focus: true
+        activeFocusOnTab: true
+        Accessible.role: Accessible.EditableText; Accessible.name: "Buscar programas, ajustes, cuentas"
+        Accessible.description: raiz.buscando ? inicio.resultados.length + " resultados" : ""
+        onTextChanged: { raiz.elegido = 0; inicio.buscar(text) }
+        Keys.onDownPressed: raiz.elegido = Math.min(inicio.resultados.length - 1, raiz.elegido + 1)
+        Keys.onUpPressed: raiz.elegido = Math.max(0, raiz.elegido - 1)
+        Keys.onReturnPressed: if (raiz.buscando) inicio.usar(raiz.elegido)
+        Keys.onEnterPressed: if (raiz.buscando) inicio.usar(raiz.elegido)
+        Keys.onEscapePressed: function(e) { if (text !== "") { text = ""; e.accepted = true } else ventana.cerrar() }
+        Texto { visible: campo.text === ""; text: "Buscar programas, ajustes, cuentas…"; color: raiz.c.tenue }
+      }
+      MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onPressed: function(m) { m.accepted = false; campo.forceActiveFocus() } }
     }
 
-    Seccion { texto: "PROGRAMAS"; extra: "Todas  ›"; onPulsarExtra: inicio.todas() }
+    // Los resultados (como en el buscador de la barra): Intro abre el elegido.
+    Column {
+      visible: raiz.buscando
+      width: parent.width
+      spacing: 2
+      Repeater {
+        model: inicio.resultados
+        Rectangle {
+          width: cuerpo.width; height: 44; radius: raiz.r2
+          color: index === raiz.elegido ? raiz.velo(0.14) : zres.containsMouse ? raiz.velo(0.08) : "transparent"
+          border.width: index === raiz.elegido ? 1 : 0; border.color: raiz.acento
+          Accessible.role: Accessible.ListItem; Accessible.name: modelData.nombre + ", " + modelData.detalle
+          Image {
+            id: iconoRes
+            visible: (modelData.icono || "") !== ""
+            x: 10; anchors.verticalCenter: parent.verticalCenter
+            width: 24; height: 24; sourceSize: Qt.size(48, 48)
+            source: modelData.icono || ""
+          }
+          Text {
+            visible: !iconoRes.visible
+            x: 14; anchors.verticalCenter: parent.verticalCenter
+            text: ({ ajuste: "\uE713", archivos: "\uE8B7", cuenta: "\uE8EF", temporizador: "\uE916", concentracion: "\uE708",
+                     ajustes_barra: "\uE771", espacio: "\uE8A9", guardar_espacio: "\uE74E" })[modelData.tipo] || "\uE721"
+            font.family: "Segoe Fluent Icons"; font.pixelSize: 16; color: raiz.acento
+          }
+          Column {
+            x: 46; anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - x - 10
+            Texto { width: parent.width; text: modelData.nombre; font.bold: index === raiz.elegido }
+            Texto { width: parent.width; text: modelData.detalle; color: raiz.c.tenue; font.pixelSize: 11; visible: text !== "" }
+          }
+          MouseArea { id: zres; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                      onEntered: raiz.elegido = index; onClicked: inicio.usar(index) }
+        }
+      }
+      Texto { visible: inicio.resultados.length === 0; text: "Nada con «" + campo.text.trim() + "»."; color: raiz.c.tenue; font.pixelSize: 12; leftPadding: 10 }
+    }
+
+    Seccion { visible: !raiz.buscando; texto: "PROGRAMAS"; extra: "Todas  ›"; onPulsarExtra: inicio.todas() }
     Grid {
+      visible: !raiz.buscando
       width: parent.width
       columns: 6
       Repeater {
@@ -121,11 +181,11 @@ FocusScope {
         }
       }
     }
-    Texto { visible: inicio.apps.length === 0; text: "Ancla programas a la barra (clic derecho en un botón) y saldrán aquí."; color: raiz.c.tenue; font.pixelSize: 12; width: parent.width; wrapMode: Text.Wrap }
+    Texto { visible: !raiz.buscando && inicio.apps.length === 0; text: "Ancla programas a la barra (clic derecho en un botón) y saldrán aquí."; color: raiz.c.tenue; font.pixelSize: 12; width: parent.width; wrapMode: Text.Wrap }
 
-    Seccion { visible: barra.nombresEspacios.length > 0; texto: "ESPACIOS" }
+    Seccion { visible: !raiz.buscando && barra.nombresEspacios.length > 0; texto: "ESPACIOS" }
     Flow {
-      visible: barra.nombresEspacios.length > 0
+      visible: !raiz.buscando && barra.nombresEspacios.length > 0
       width: parent.width
       spacing: 8
       Repeater {
@@ -144,9 +204,9 @@ FocusScope {
       }
     }
 
-    Seccion { visible: inicio.archivos.length > 0; texto: "RECIENTES" }
+    Seccion { visible: !raiz.buscando && inicio.archivos.length > 0; texto: "RECIENTES" }
     Column {
-      visible: inicio.archivos.length > 0
+      visible: !raiz.buscando && inicio.archivos.length > 0
       width: parent.width
       Repeater {
         model: inicio.archivos

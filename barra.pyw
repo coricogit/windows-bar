@@ -1711,6 +1711,9 @@ class Barra(QObject):
             if claves:
                 i = claves.index(self._seleccion) + m["paso"] if self._seleccion in claves else (0 if m["paso"] > 0 else -1)
                 self._seleccionar(claves[i % len(claves)])
+        elif op == "inicio":                    # la tecla Windows sola (barra/atajos.py)
+            self._seleccionar("")
+            QTimer.singleShot(0, self._inicio_desde_tecla)
         elif op == "espacios":
             self._seleccionar("")
             x, y, an, al = p.zona_real()
@@ -2068,6 +2071,23 @@ class Barra(QObject):
             registrar("menú Inicio")
             self.accion("inicio")
 
+    def _inicio_desde_tecla(self):
+        """El Inicio de la barra junto a su botón (o, si no se ve, en el centro de la barra)."""
+        p = self._principal()
+        if not p:
+            return
+        m = menu_ajustes.buscar_modulo(p.view.rootObject(), "inicio") if p.view.rootObject() is not None else None
+        if m is not None:
+            g = m.mapToGlobal(m.width() / 2, m.height() / 2)
+            x, y = g.x(), g.y()
+        else:
+            x, y, an, al = p.zona_real()
+            x, y = x + an / 2, y + al / 2
+        if self._inicio is not None and self._inicio.visible():
+            self._inicio.ocultar()                 # la tecla otra vez: se cierra, como el de Windows
+            return
+        self.abrir_inicio(x, y)
+
     def cerrar_inicio(self):
         if self._inicio is not None:
             self._inicio.ocultar()
@@ -2087,6 +2107,7 @@ class Barra(QObject):
     def _set_inicio(self, k):
         self.ajustes["inicio"] = k
         self._guardar()
+        self.animarCambio.emit()          # el proceso de los atajos se entera (Reemplazo._atajos)
 
     def _set_calendario(self, k):
         self.ajustes["calendario"] = k
@@ -3286,7 +3307,8 @@ class Reemplazo(QObject):
             if vivo and not quiere:
                 self.teclas.stdin.close()
             elif vivo:
-                self.teclas.stdin.write("si\n" if self.barra._animar else "no\n")
+                self.teclas.stdin.write(("si\n" if self.barra._animar else "no\n")
+                                        + ("inicio si\n" if self.barra.ajustes["inicio"] == "barra" else "inicio no\n"))
                 self.teclas.stdin.flush()
             elif quiere and self._fallos_teclas <= 2:
                 if self.teclas is not None and self.teclas.returncode:

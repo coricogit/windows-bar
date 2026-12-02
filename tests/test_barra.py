@@ -713,6 +713,20 @@ class Atajos(unittest.TestCase):
             self.assertEqual(self.pulsa("T", True, **k), (False, None))
             self.assertEqual(self.pulsa("B", True, **k), (False, None))
 
+    def test_la_tecla_windows_sola_abre_el_inicio_de_la_barra(self):
+        def win_sola(otra=None):
+            self.l.win_solo = True                   # lo pone el proceso al ver Windows recién pulsada
+            if otra:
+                self.pulsa(otra, True)
+            self.t += 0.1
+            return self.l.tecla(0x5B, False, False, False, False, False, self.t)
+        self.assertEqual(win_sola(), (False, None))                     # sin «inicio»: la de Windows
+        self.l.inicio = True
+        self.assertEqual(win_sola(), (False, {"op": "inicio"}))         # se deja pasar el soltar (no se traga)
+        self.assertEqual(win_sola("E"), (False, None))                  # Win+E sigue siendo de Windows
+        self.assertEqual(win_sola(0x10), (False, None))                 # con Mayús tampoco
+        self.assertEqual(win_sola("1"), (False, None))                  # Win+1: el atajo de la barra
+
     def test_espacios_con_win_alt_q(self):
         self.assertEqual(self.pulsa("Q", True, alt=True), (True, {"op": "espacios"}))
         self.assertEqual(self.pulsa("Q", True), (False, None))                    # Win+Q sigue siendo de Windows

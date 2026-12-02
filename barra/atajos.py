@@ -5,8 +5,9 @@ proceso aparte los intercepta: con entrada en bruto se entera de que se pulsa la
 tecla Windows, y solo mientras está pulsada (o se elige con las flechas) pone un
 gancho de teclado. Al escribir o jugar no hay gancho ninguno.
 
-Escribe una línea JSON por atajo. Por su entrada recibe "si" o "no" (modo juego);
-si se cierra, termina.
+Escribe una línea JSON por atajo. Por su entrada recibe "si" o "no" (modo juego) e
+"inicio si" o "inicio no": con «si», la tecla Windows sola abre el Inicio de la barra
+en vez del de Windows (Funciones → Botón Inicio). Si se cierra, termina.
 """
 import ctypes
 import json
@@ -36,6 +37,8 @@ class Logica:
 
     def __init__(self):
         self.modo, self.hasta, self.tragadas = None, 0, set()
+        self.inicio = False         # la tecla Windows sola abre el Inicio de la barra
+        self.win_solo = False       # Windows está pulsada y aún no se ha pulsado nada más
 
     def caducar(self, ahora):
         if self.modo and ahora > self.hasta:
@@ -52,6 +55,15 @@ class Logica:
 
     def tecla(self, vk, abajo, win, mayus, ctrl, alt, ahora):
         """(¿se la queda?, aviso para la barra o None)."""
+        if vk in (WIN_IZQ, WIN_DER):
+            if abajo:
+                return False, None
+            solo, self.win_solo = self.win_solo, False
+            # Se suelta sin haber pulsado nada más: el Inicio de la barra. El gancho mete antes una tecla
+            # sin asignar (NADIE) para que Windows no abra el suyo, y deja pasar el soltar.
+            return False, ({"op": "inicio"} if solo and self.inicio and not self.modo else None)
+        if abajo:
+            self.win_solo = False   # cualquier otra tecla con Windows: es un atajo, no el Inicio
         if not abajo:
             if vk in self.tragadas:
                 self.tragadas.discard(vk)
@@ -152,7 +164,11 @@ class Atajos:
     def _leer(self):
         try:
             for linea in sys.stdin:
-                self.activo = linea.strip() != "no"
+                orden = linea.strip()
+                if orden.startswith("inicio "):
+                    self.logica.inicio = orden == "inicio si"
+                else:
+                    self.activo = orden != "no"
         except (OSError, ValueError):
             pass
         user32.PostMessageW(self.hwnd, WM_CLOSE, 0, 0)
@@ -184,6 +200,9 @@ class Atajos:
                                                   pulsada(ALT), time.monotonic())
                 if aviso:
                     self.cola.put(aviso)
+                    if aviso.get("op") == "inicio":          # que Windows no abra también el suyo
+                        user32.keybd_event(NADIE, 0, 0, 0)
+                        user32.keybd_event(NADIE, 0, 2, 0)
                 if tragar:
                     if win and not k.flags & 0x80:
                         user32.keybd_event(NADIE, 0, 0, 0)
@@ -196,6 +215,8 @@ class Atajos:
             r, tam = RAWKEYBOARD(), w.UINT(ctypes.sizeof(RAWKEYBOARD))
             if user32.GetRawInputData(lp, 0x10000003, ctypes.byref(r), ctypes.byref(tam), 24) not in (0, 0xFFFFFFFF, -1):
                 if r.vk in (WIN_IZQ, WIN_DER) and not r.flags & 1:
+                    if not self.gancho:          # recién pulsada (no la repetición de tenerla pulsada)
+                        self.logica.win_solo = True
                     self.poner()
         elif msg == WM_TIMER:
             self.revisar()

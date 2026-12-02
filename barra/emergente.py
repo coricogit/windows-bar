@@ -72,7 +72,12 @@ class Emergente(QObject):
         v.show()
         v.requestActivate()
         try:
-            win.user32.SetForegroundWindow(int(v.winId()))
+            if not win.user32.SetForegroundWindow(int(v.winId())):
+                # Abierta con el teclado (la tecla Windows): Windows no deja pasar al frente sin una tecla
+                # de por medio; la misma que usa win.activate.
+                win.user32.keybd_event(0x12, 0, 0, 0)
+                win.user32.keybd_event(0x12, 0, 2, 0)
+                win.user32.SetForegroundWindow(int(v.winId()))
             win.sin_marco(int(v.winId()))
         except Exception:
             registro.fallo(self._titulo + ": primer plano")
