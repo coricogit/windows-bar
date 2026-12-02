@@ -1672,6 +1672,7 @@ class WCAG(unittest.TestCase):
                 c, fondos = t["colores"], temas.fondos_reales(t["colores"], t["forma"])
                 isla_ = [tuple(rgb(c["fondo"])[:3])]
                 reglas = [("texto", temas.TEXTO, fondos), ("tenue", temas.TEXTO, fondos), ("acento", temas.TEXTO, fondos),
+                          ("acento_grafico", temas.GRAFICO, fondos),
                           ("alerta", temas.GRAFICO, fondos), ("isla_texto", temas.TEXTO, isla_), ("isla_tenue", temas.TEXTO, isla_),
                           ("isla_ok", temas.GRAFICO, isla_), ("isla_aviso", temas.GRAFICO, isla_), ("isla_acento", temas.GRAFICO, isla_),
                           ("isla_alerta", temas.GRAFICO, isla_)]
@@ -1683,6 +1684,30 @@ class WCAG(unittest.TestCase):
                     if peor < minimo:
                         fallos.append((ident, var, mom, integ, k, c[k], round(peor, 2)))
         self.assertEqual(fallos, [])
+
+    def test_translucida_sobre_lo_que_hay_detras(self):
+        from barra.temas import rgb, contraste
+        import colorsys
+        # Un fondo de pantalla de 40 x 40: arriba claro, la franja de abajo azul oscuro y morado.
+        pix = [(240, 240, 240) if y < 36 else ((20, 30, 90) if x % 2 else (70, 20, 110)) for x in range(40) for y in range(40)]
+        detras = temas.fondo_detras(pix, "abajo")
+        self.assertEqual(len(detras), 2)
+        self.assertTrue(all(max(c) < 0.5 for c in detras))            # solo la franja de la barra, no lo claro de arriba
+        self.assertIsNone(temas.fondo_detras(pix[:10], "abajo"))
+        self.assertIsNone(temas.fondo_detras(pix, "raro"))
+        t = temas.con_opacidad(temas.cargar()["original"], 50, 0.1)          # como la tiene el usuario (#80…)
+        self.assertLess(rgb(t["colores"]["fondo"])[3], 1)
+        peor_caso = temas.con_accesible(t)["colores"]
+        real = temas.con_accesible(t, detras)["colores"]
+        # Sin saber lo de detrás, el acento se queda casi blanco; sabiéndolo, vuelve a tener color...
+        sat = lambda c: colorsys.rgb_to_hsv(*rgb(c)[:3])[1]           # noqa: E731
+        self.assertLess(sat(peor_caso["acento_grafico"]), 0.2)
+        self.assertGreater(sat(real["acento_grafico"]), 0.3)
+        # ...y sigue cumpliendo contra todo lo que se ve de verdad tras la barra.
+        fondos = temas.fondos_reales(real, t["forma"], detras)
+        for k, minimo in (("texto", temas.TEXTO), ("acento", temas.TEXTO), ("acento_grafico", temas.GRAFICO),
+                          ("alerta", temas.GRAFICO)):
+            self.assertGreaterEqual(min(contraste(rgb(real[k])[:3], f) for f in fondos), minimo, k)
 
     def test_ajustar(self):
         negro = [(0.0, 0.0, 0.0)]

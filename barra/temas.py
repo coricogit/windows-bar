@@ -533,13 +533,29 @@ def _hex(r, g, b, a=1.0):
     return ("#%02X%02X%02X" % tuple(v)) if a >= 1 else ("#%02X%02X%02X%02X" % (round(a * 255), *v))
 
 
-def fondos_reales(c, forma):
-    """Los fondos que se pueden ver detrás del texto: el de la barra (o la isla) sobre negro y sobre blanco."""
+def fondos_reales(c, forma, detras=None):
+    """Los fondos que se pueden ver detrás del texto: el de la barra (o la isla) sobre lo que haya
+    detrás. Sin saberlo, sobre negro y sobre blanco; con `detras` ([(r, g, b)] de 0 a 1, de
+    fondo_detras), sobre lo más oscuro y lo más claro que hay de verdad."""
+    debajo = detras or [(0.0, 0.0, 0.0), (1.0, 1.0, 1.0)]
     out = []
     for f in ([c["isla"]] if forma == "islas" else [c["fondo"], c["fondo2"]]):
         r = rgb(f)
-        out += [tuple(x * r[3] + d * (1 - r[3]) for x in r[:3]) for d in (0.0, 1.0)]
+        out += [tuple(x * r[3] + d * (1 - r[3]) for x, d in zip(r[:3], dd)) for dd in debajo]
     return out
+
+
+def fondo_detras(pixeles, lado, n=40):
+    """Lo más oscuro y lo más claro del fondo de pantalla que queda tras la barra, [(r, g, b)] de 0 a 1,
+    o None si no se sabe. `pixeles`: [(r, g, b)] de 0 a 255 de una imagen de n x n, por columnas
+    (la misma que brillo_de_lado). A ese tamaño ya va promediado, como lo deja el acrílico."""
+    if len(pixeles) != n * n or lado not in ("abajo", "arriba", "izquierda", "derecha"):
+        return None
+    b = max(1, n // 10)
+    toca = {"abajo": lambda x, y: y >= n - b, "arriba": lambda x, y: y < b,
+            "izquierda": lambda x, y: x < b, "derecha": lambda x, y: x >= n - b}[lado]
+    franja = [tuple(k / 255 for k in p[:3]) for i, p in enumerate(pixeles) if toca(i // n, i % n)]
+    return [min(franja, key=luz), max(franja, key=luz)] if franja else None
 
 
 def ajustar(color, fondos, minimo):
@@ -571,14 +587,19 @@ def ajustar(color, fondos, minimo):
     return _hex(*mejor[0], r[3]) if mejor else color
 
 
-def con_accesible(t):
+def con_accesible(t, detras=None):
     """Los colores del tema con el contraste que pide WCAG 2.1 AA (ver arriba). El texto
-    con contorno (barra casi transparente) ya se lee por su contorno: ese no se toca."""
+    con contorno (barra casi transparente) ya se lee por su contorno: ese no se toca.
+    `detras` (fondo_detras): lo que hay de verdad tras una barra translúcida. Sin él se mide
+    contra negro y blanco a la vez, y ahí ningún color con tono llega: todo acababa casi blanco."""
     c = dict(t["colores"])
-    fondos = fondos_reales(c, t["forma"])
+    fondos = fondos_reales(c, t["forma"], detras)
     if not t.get("contorno"):
         c["texto"] = ajustar(c["texto"], fondos, TEXTO)
         c["tenue"] = ajustar(c["tenue"], fondos, TEXTO)
+    # Las marcas que no son texto (la raya de la activa, el anillo, el progreso) solo piden 3:1:
+    # con el acento de texto, en una barra translúcida se quedaban casi blancas.
+    c["acento_grafico"] = ajustar(c["acento"], fondos, GRAFICO)
     c["acento"] = ajustar(c["acento"], fondos, TEXTO)            # también va como texto (reloj digital, «+N»)
     for k in ("acento2", "alerta", "medidor1", "medidor2", "medidor3"):
         if c.get(k):
@@ -591,7 +612,10 @@ def con_accesible(t):
         c["isla_" + k] = ajustar(c[k], isla, GRAFICO)
     c["isla_texto"] = ajustar(c["texto"], isla, TEXTO)
     c["isla_tenue"] = ajustar(c["tenue"], isla, TEXTO)
-    return {**t, "colores": c}
+    claros = t["coloresClaros"]
+    if claros.get("acento"):            # las piezas claras (Grupo.qml) ponen su acento encima: el gráfico, igual
+        claros = {**claros, "acento_grafico": claros["acento"]}
+    return {**t, "colores": c, "coloresClaros": claros}
 
 
 def con_alto_contraste(t, hc):
@@ -604,7 +628,7 @@ def con_alto_contraste(t, hc):
     for k in ("fondo", "fondo2", "fondoBandeja"):
         c[k] = fondo
     c.update({"isla": fondo if t["forma"] == "islas" else "transparent", "texto": texto, "tenue": texto, "borde": texto,
-              "acento": acento, "acento2": acento, "alerta": hc["enlace"], "encima": "#40" + acento[1:],
+              "acento": acento, "acento_grafico": acento, "acento2": acento, "alerta": hc["enlace"], "encima": "#40" + acento[1:],
               "medidor1": acento, "medidor2": acento, "medidor3": acento, "cava1": acento, "cava2": acento,
               "isla_texto": texto, "isla_tenue": texto, "isla_ok": acento, "isla_aviso": acento, "isla_acento": acento,
               "isla_alerta": hc["enlace"]})

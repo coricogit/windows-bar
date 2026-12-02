@@ -346,6 +346,7 @@ class Barra(QObject):
         self._abierta, self._ocultos = False, 0      # la flecha de la bandeja
         self._camaleon, self._camaleon_imagen, self._tono_fondo = {}, None, None
         self._pix_fondo = []
+        self._pix_suave = []         # el mismo fondo, promediado por zonas como lo deja el acrílico (_detras)
         self._inactivo, self.motor, self._vueltas = False, None, 0
         self._oculto, self._luz = False, reposo.ENCHUFE      # nadie ve la barra; con qué corriente va
         self._elegido, self.novedades = None, None
@@ -516,6 +517,11 @@ class Barra(QObject):
         img = QImage(ruta).scaled(40, 40) if ruta else QImage()
         pix = [QColor(img.pixel(x, y)).getRgb()[:3] for x in range(img.width()) for y in range(img.height())]
         self._pix_fondo = pix
+        # Reducida con suavizado: cada punto es la media de su zona. La de arriba toma un píxel suelto
+        # y una línea fina del fondo sale entera; tras el acrílico, difuminada, no se ve.
+        suave = QImage(ruta).scaled(40, 40, Qt.AspectRatioMode.IgnoreAspectRatio,
+                                    Qt.TransformationMode.SmoothTransformation) if ruta else QImage()
+        self._pix_suave = [QColor(suave.pixel(x, y)).getRgb()[:3] for x in range(suave.width()) for y in range(suave.height())]
         self._camaleon = temas.paleta(pix)
         self._tono_fondo = self._camaleon.pop("tono", None)
         if avisar:
@@ -530,7 +536,7 @@ class Barra(QObject):
                  id(self._pix_fondo), len(self._pix_fondo),
                  repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"], a["formatos"].get(self._elegido),
                        a["opacidad"], a["disenos"], a["sistema"], a["iconos"], a["icono"],
-                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["halo"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"]]))
+                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["halo"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"]]))
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
         t = self._calcular_tema()
@@ -562,8 +568,18 @@ class Barra(QObject):
             t = temas.con_acento_fondo(t, self._camaleon)
         # WCAG 2.1 AA: siempre lo último, sobre los colores finales. Con un tema de contraste
         # de Windows mandan sus colores, tal como los eligió la persona.
-        t = temas.con_alto_contraste(t, self._contraste) if self._contraste else temas.con_accesible(t)
+        t = temas.con_alto_contraste(t, self._contraste) if self._contraste else temas.con_accesible(t, self._detras(t))
         return self._con_retoques(t)
+
+    def _detras(self, t):
+        """Lo que hay de verdad tras una barra translúcida (temas.fondo_detras), para medir el
+        contraste contra eso y no contra negro y blanco a la vez. None (el peor caso) si no se
+        sabe o si pueden pasar ventanas por detrás: escondida, solo asoma sobre lo que haya.
+        Con acrílico, el fondo promediado (lo difumina); sin él se ve nítido: píxel a píxel."""
+        if not t["translucida"] or self.ajustes["esconder"] or not self._pix_fondo:
+            return None
+        acrilico = bool(self.ajustes["acrilico"] and 0 < self.ajustes["opacidad"] < 100)      # como en _con_retoques
+        return temas.fondo_detras(self._pix_suave if acrilico else self._pix_fondo, self.ajustes["posicion"])
 
     def _con_retoques(self, t):
         """Acrílico tras las barras translúcidas, halo bajo los iconos sobre el paisaje y

@@ -281,7 +281,7 @@ Loader {
         height: mod.tema.compacto ? 2 : 3
         y: a ? a.y + a.height - (mod.tema.compacto ? 0 : 2) - height : 0
         radius: mod.tema.pixelado ? 0 : height / 2
-        color: mod.c.acento
+        color: (mod.c.acento_grafico || mod.c.acento)          // una marca, no texto: basta 3:1
       }
       property real ratonX: -1000          // en el dock: dónde está el ratón, para la lupa
       Item {
@@ -764,7 +764,7 @@ Loader {
         anchors { fill: parent; topMargin: mod.tema.compacto ? 2 : 4; bottomMargin: mod.tema.compacto ? 2 : 4 }
         renderStrategy: Canvas.Cooperative
         readonly property real queda: c.hecho ? 1 : Math.max(0, Math.min(1, 1 - (c.parte || 0)))
-        readonly property color tinta: c.fase === "descanso" ? mod.c.acento2 : mod.c.acento
+        readonly property color tinta: c.fase === "descanso" ? mod.c.acento2 : (mod.c.acento_grafico || mod.c.acento)
         readonly property real radio: Math.min(Math.max(mod.tema.radio, mod.tema.radioBoton), 8)
         onQuedaChanged: requestPaint()
         onTintaChanged: requestPaint()

@@ -175,7 +175,7 @@ Item {
       width: indicador.resaltada ? 16 : 6
       height: tarea.tema.compacto ? 2 : 3
       radius: tarea.tema.pixelado ? 0 : height / 2
-      color: indicador.resaltada ? tarea.c.acento : tarea.c.tenue
+      color: indicador.resaltada ? (tarea.c.acento_grafico || tarea.c.acento) : tarea.c.tenue      // una marca, no texto: basta 3:1 (temas.con_accesible)
       Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
       Behavior on color { ColorAnimation { duration: 140 } }
     }
@@ -213,7 +213,7 @@ Item {
     // el error no se distinguiría del progreso normal, así que va en un rojo fijo.
     readonly property color alerta: Qt.lighter(tarea.c.alerta, 1.0).hsvSaturation < 0.25 ? "#E5484D" : tarea.c.alerta
     readonly property color color: estado === "error" ? alerta
-                                 : estado === "pausa" ? (tarea.c.atencion || "#E8912D") : tarea.c.acento
+                                 : estado === "pausa" ? (tarea.c.atencion || "#E8912D") : (tarea.c.acento_grafico || tarea.c.acento)
     Rectangle {      // el carril
       anchors.fill: parent
       radius: tarea.tema.pixelado ? 0 : height / 2
