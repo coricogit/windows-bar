@@ -21,6 +21,8 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
            # 1.1: Prisma (el color de cada icono en el dock), la hora que cuenta los avisos («Reloj vivo»),
            # el estante para dejar archivos y los espacios (programas que se abren juntos).
            "prisma": False, "reloj_vivo": False, "estante": False, "espacios": [],
+           # Tema → Preajustes: lo que tenías antes de elegir uno (barra/preajustes.py).
+           "mi_preajuste": {},
            # Bandeja como Windows 11: todo icono va tras la flecha salvo los de «visibles» (si no, al revés: «ocultos»).
            "bandeja_windows": True, "visibles": [],
            "opacidades": {},

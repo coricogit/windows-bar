@@ -30,7 +30,7 @@ from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRe
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QFileIconProvider, QInputDialog, QMenu, QMessageBox, QWidget  # noqa: E402
 
-from barra import (reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, calendario, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
+from barra import (preajustes, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, calendario, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
                    vidrio, vista as previa, win)
 
 DATOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas")
@@ -2320,9 +2320,19 @@ class Barra(QObject):
             return (f"{lista} {'tiene' if len(otros) == 1 else 'tienen'} {que} propio. "
                     f"Pasarán a «{nombres.get(actual, actual)}».", f"Cambiar en los {len(self.temas)} temas")
 
-        tema_ = [{"titulo": "Tema", "tipo": "temas",
+        actual = preajustes.actual(a, self.temas)
+        tuyo = a["mi_preajuste"] if actual and a["mi_preajuste"] else preajustes.foto(a)
+        tema_ = [{"titulo": "Preajustes", "tipo": "preajustes",
+                  "ayuda": "Varios ajustes de una vez. Pasa el ratón para verlos arriba; «El tuyo» vuelve a lo que tenías.",
+                  "opciones": [op("El tuyo", not actual, lambda: self._preajuste("tuyo"),
+                                  [[c, v] for c, v in tuyo.items()] if actual else [],
+                                  detalle=preajustes.resumen({**a, **tuyo}, self.temas, temas.FORMATOS))]
+                             + [op(p["nombre"], actual == k, lambda k=k: self._preajuste(k), preajustes.cambios(k, self.temas),
+                                   detalle=p["detalle"]) for k, p in preajustes.PREAJUSTES.items()]},
+                 {"titulo": "Tema", "tipo": "temas", "columnas": 3,
                   "opciones": [op(x["nombre"], k == el, lambda k=k: self.elegir(k), [["tema", k]], proporcion=6,
-                                  provisional=QUrl.fromLocalFile(os.path.join(x["carpeta"], "miniatura.png")).toString())
+                                  provisional=QUrl.fromLocalFile(os.path.join(x["carpeta"], "miniatura.png")).toString(),
+                                  gamas=self._gamas(x))
                                for k, x in self.temas.items()]},
                  {"titulo": "Cuándo", "tipo": "interruptores",
                   "opciones": [marca("Cambiar de tema según la hora", a["auto"], self._set_auto)]}]
@@ -2492,6 +2502,23 @@ class Barra(QObject):
                         {"texto": "Modo juego", "marcado": a["modo_juego"], "hacer": lambda: self._set_juego(not a["modo_juego"])},
                         {"texto": "Isla dinámica", "marcado": a["isla"], "hacer": lambda: self._set_isla(not a["isla"])},
                         {"texto": "Atajos", "marcado": a["atajos"], "hacer": lambda: self._set_atajos(not a["atajos"])}]}
+
+    @staticmethod
+    def _gamas(t):
+        """Los acentos de las gamas de un tema (hasta 6), para las bolitas bajo su miniatura en el menú."""
+        out = []
+        for k in temas.variantes_de(t):
+            c = temas.con_variante(t, k)["colores"]["acento"]
+            c = temas._hex(*temas.rgb(c)[:3])
+            if c not in out:
+                out.append(c)
+        return out[:6]
+
+    def _preajuste(self, k):
+        """Tema → Preajustes: ponerlo (o «tuyo»: volver a lo de antes), con todo lo que haría cada opción."""
+        nuevos = cfg.normalizar(preajustes.aplicar(self.ajustes, k, self.temas), self.temas, temas.FORMATOS)
+        if nuevos != self.ajustes:
+            self._poner_ajustes(nuevos)
 
     def _set_isla_duracion(self, d):
         self.ajustes["isla_duracion"] = d

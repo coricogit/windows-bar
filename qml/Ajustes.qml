@@ -1,8 +1,8 @@
 import QtQuick
 
-// El menú de ajustes (barra/menu.py): a la izquierda, el buscador, las categorías y lo
-// rápido; a la derecha, la barra en pequeño (que prueba cada opción al pasar el ratón o
-// el teclado, sobre tu fondo de escritorio) y las opciones de la categoría con imagen.
+// El menú de ajustes (barra/menu.py): a la izquierda, el buscador y las categorías; a la
+// derecha, la barra en grande (que prueba cada opción al pasar el ratón o el teclado, sobre tu
+// fondo de escritorio) y las opciones de la categoría con imagen; al pie, lo rápido.
 // Teclado: Tab y Mayús+Tab entre piezas, flechas dentro, Intro o Espacio para elegir,
 // Esc para cerrar; Ctrl+Tab cambia de categoría, Ctrl+F (o escribir) busca, Ctrl+Z deshace.
 FocusScope {
@@ -20,8 +20,8 @@ FocusScope {
   property string probando: ""
   property string focoId: ""            // la opción con el foco, para devolvérselo al rehacer el menú
   property bool restaurando: false
-  width: Math.round(880 * esc)
-  height: Math.min(d.maxAlto || 9999, Math.round(640 * esc))
+  width: Math.round(920 * esc)
+  height: Math.min(d.maxAlto || 9999, Math.round(700 * esc))
   focus: true
 
   Accessible.role: Accessible.Dialog
@@ -139,7 +139,7 @@ FocusScope {
     id: columnaIzq
     x: raiz.m; y: raiz.m
     width: Math.round(190 * esc)
-    height: raiz.height - 2 * raiz.m
+    height: filaRapidos.y - raiz.m - y
 
     Rectangle {
       id: cajaBuscar
@@ -204,24 +204,36 @@ FocusScope {
       }
     }
 
-    // ---------- lo rápido, abajo ----------
-    Column {
+  }
+
+  // ---------- lo rápido: una fila al pie, a todo lo ancho ----------
+  Item {
+    id: filaRapidos
+    x: raiz.m
+    width: raiz.width - 2 * raiz.m
+    height: Math.round(64 * esc)
+    y: raiz.height - raiz.m - height
+    Rectangle { width: parent.width; height: 1; color: raiz.c.linea; opacity: 0.6 }
+    Text {
+      y: Math.round(10 * esc)
+      text: "RÁPIDO"; color: raiz.c.tenue
+      font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(11 * esc); font.letterSpacing: 1
+      Accessible.role: Accessible.Heading; Accessible.name: "Rápido"
+    }
+    Row {
       id: rapidos
-      width: parent.width
-      anchors.bottom: parent.bottom
-      spacing: Math.round(6 * esc)
-      Rectangle { width: parent.width; height: 1; color: raiz.c.linea; opacity: 0.6 }
-      Text {
-        text: "Rápido"; color: raiz.c.tenue
-        font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(12 * esc)
-        Accessible.role: Accessible.Heading; Accessible.name: text
-      }
+      x: Math.round(76 * esc)
+      y: Math.round(18 * esc)
+      width: parent.width - x
+      spacing: Math.round(8 * esc)
+      readonly property int n: Math.max(1, (d.rapidos || []).length)
       Repeater {
         model: d.rapidos || []
         AjustesPieza {
           forma: "interruptor"
           o: modelData
-          width: rapidos.width
+          width: Math.floor((rapidos.width - (rapidos.n - 1) * rapidos.spacing) / rapidos.n)
+          height: Math.round(38 * esc)
           quiereFoco: raiz.restaurando && modelData.id === raiz.focoId
           onActiveFocusChanged: if (activeFocus) raiz.focoId = modelData.id
           c: raiz.c; esc: raiz.esc
@@ -239,7 +251,7 @@ FocusScope {
   Rectangle {
     id: previa
     x: raiz.xDer; y: raiz.m
-    width: raiz.anDer; height: Math.round(100 * esc)
+    width: raiz.anDer; height: Math.round(170 * esc)
     radius: Math.round(8 * esc)
     clip: true
     gradient: Gradient { GradientStop { position: 0; color: "#2E4A66" } GradientStop { position: 0.6; color: "#5E4A72" } GradientStop { position: 1; color: "#8E5E6E" } }
@@ -261,6 +273,24 @@ FocusScope {
       Text { id: titulo; anchors.centerIn: parent; text: "Vista previa"; color: "#FFFFFF"
              font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(11 * esc) }
     }
+    Rectangle {          // deshacer, también aquí arriba (y con Ctrl+Z)
+      id: deshacerArriba
+      visible: menu.puedeDeshacer && raiz.probando === ""
+      anchors { right: cerrar.left; top: parent.top; margins: Math.round(7 * esc) }
+      width: textoDeshacerArriba.implicitWidth + Math.round(20 * esc); height: Math.round(24 * esc); radius: height / 2
+      color: zDeshacer.containsMouse || activeFocus ? "#E0000000" : "#A0000000"
+      border.width: activeFocus ? 2 : 0; border.color: "#FFFFFF"
+      activeFocusOnTab: true
+      Accessible.role: Accessible.Button
+      Accessible.name: "Deshacer: " + menu.textoDeshacer
+      Accessible.onPressAction: raiz.hacer(function() { menu.deshacer() })
+      Keys.onReturnPressed: raiz.hacer(function() { menu.deshacer() })
+      Keys.onSpacePressed: raiz.hacer(function() { menu.deshacer() })
+      Text { id: textoDeshacerArriba; anchors.centerIn: parent; text: "↶  Deshacer"; color: "#FFFFFF"
+             font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(11 * esc) }
+      MouseArea { id: zDeshacer; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                  onClicked: raiz.hacer(function() { menu.deshacer() }) }
+    }
     Rectangle {
       visible: raiz.probando !== ""
       anchors { right: cerrar.left; top: parent.top; margins: Math.round(7 * esc) }
@@ -269,15 +299,44 @@ FocusScope {
       Text { id: prueba; anchors.centerIn: parent; text: "Probando: " + raiz.probando; color: "#FFFFFF"
              font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(11 * esc) }
     }
+    // La barra, lo más grande que quepa. Una barra larga (de lado a lado de la pantalla) entera saldría
+    // diminuta: va partida en dos mitades, una encima de otra, cada una al doble de tamaño.
     Image {
-      anchors.horizontalCenter: parent.horizontalCenter
-      anchors.bottom: parent.bottom; anchors.bottomMargin: Math.round(8 * esc)
+      id: fotoPrevia
+      visible: false
       source: menu.previa
-      width: Math.min(parent.width - Math.round(20 * esc), sourceSize.width * (parent.height - 38 * raiz.esc) / Math.max(1, sourceSize.height))
-      height: Math.min(parent.height - 38 * raiz.esc, sourceSize.height * width / Math.max(1, sourceSize.width))
-      fillMode: Image.PreserveAspectFit
-      smooth: true; mipmap: true
       cache: false
+    }
+    Item {
+      id: cajaPrevia
+      readonly property real libreAn: previa.width - Math.round(20 * esc)
+      readonly property real libreAl: previa.height - Math.round(40 * esc)
+      readonly property real sw: Math.max(1, fotoPrevia.sourceSize.width)
+      readonly property real sh: Math.max(1, fotoPrevia.sourceSize.height)
+      readonly property real entera: Math.min(libreAl, sh * libreAn / sw, sh * 1.25)       // alto de la barra entera
+      readonly property real gap: Math.round(8 * esc)
+      readonly property bool partida: entera < Math.round(34 * esc) && 2 * Math.min(sh * 1.25, 2 * sh * libreAn / sw) + gap <= libreAl
+      readonly property real altoFila: partida ? Math.min(sh * 1.25, 2 * sh * libreAn / sw) : entera
+      readonly property real anchoFila: altoFila * sw / sh / (partida ? 2 : 1)
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.bottom: parent.bottom; anchors.bottomMargin: Math.round(10 * esc)
+      width: anchoFila
+      height: partida ? 2 * altoFila + gap : altoFila
+      Repeater {
+        model: cajaPrevia.partida ? 2 : 1
+        Item {
+          y: index * (cajaPrevia.altoFila + cajaPrevia.gap)
+          width: cajaPrevia.anchoFila; height: cajaPrevia.altoFila
+          clip: true
+          Image {
+            x: -index * cajaPrevia.anchoFila
+            width: cajaPrevia.anchoFila * (cajaPrevia.partida ? 2 : 1); height: cajaPrevia.altoFila
+            source: menu.previa
+            smooth: true; mipmap: true
+            cache: false
+          }
+        }
+      }
     }
     // Cerrar
     Rectangle {
@@ -334,7 +393,7 @@ FocusScope {
     x: raiz.xDer
     y: (filaSaltos.visible ? filaSaltos.y + filaSaltos.height : previa.y + previa.height) + Math.round(12 * esc)
     width: raiz.anDer - Math.round(10 * esc)          // a la derecha, la barra de desplazamiento
-    height: raiz.height - y - raiz.m
+    height: filaRapidos.y - y - Math.round(8 * esc)
     contentHeight: columna.height
     onContentHeightChanged: raiz.volver()
     onContentYChanged: if (raiz.quieta && Math.abs(contentY - raiz.yGuardada) > 1) Qt.callLater(raiz.volver)
@@ -381,7 +440,7 @@ FocusScope {
               AjustesPieza {
                 o: modelData
                 forma: ({ imagenes: "baldosa", temas: "baldosa", posicion: "baldosa", colores: "baldosa",
-                          interruptores: "interruptor", botones: "boton" })[sec.s.tipo] || "opcion"
+                          interruptores: "interruptor", botones: "boton", preajustes: "tarjeta" })[sec.s.tipo] || "opcion"
                 seccion: sec.s.titulo
                 c: raiz.c; esc: raiz.esc
                 columnas: sec.s.columnas || 4
@@ -493,7 +552,7 @@ FocusScope {
     id: avisoDeshacer
     visible: menu.puedeDeshacer
     anchors.horizontalCenter: lista.horizontalCenter
-    anchors.bottom: parent.bottom; anchors.bottomMargin: Math.round(18 * esc)
+    anchors.bottom: filaRapidos.top; anchors.bottomMargin: Math.round(14 * esc)
     width: filaDeshacer.width + Math.round(28 * esc); height: Math.round(40 * esc)
     radius: Math.round(8 * esc)
     color: raiz.c.texto

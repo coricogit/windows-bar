@@ -1,8 +1,8 @@
 import QtQuick
 
 // Una opción del menú de ajustes (qml/Ajustes.qml), en cualquiera de sus formas:
-// "baldosa" (con imagen, dibujo o muestras de color), "opcion" (pastilla), "interruptor",
-// "boton" o "categoria". Con teclado (Tab, flechas, Intro, Espacio), con el foco a la vista
+// "baldosa" (con imagen, dibujo o muestras de color), "tarjeta" (nombre y una línea debajo: los
+// preajustes), "opcion" (pastilla), "interruptor", "boton" o "categoria". Con teclado (Tab, flechas, Intro, Espacio), con el foco a la vista
 // y con nombre, papel y estado para el lector de pantalla (WCAG 2.1.1, 2.4.7, 4.1.2).
 FocusScope {
   id: pieza
@@ -13,6 +13,8 @@ FocusScope {
   property real esc: 1
   property string imagen: ""         // la miniatura (puede llegar después)
   property var muestra: o.muestra
+  property var gamas: o.gamas                 // temas: los acentos de sus gamas, en bolitas
+  readonly property bool conGamas: !!gamas && gamas.length > 0
   property int columnas: 4           // baldosas: cuántas por fila en `ancho`
   property real ancho: 0
   property bool destacado: false     // botón principal (el de confirmar)
@@ -30,10 +32,11 @@ FocusScope {
   Component.onCompleted: if (quiereFoco) forceActiveFocus(Qt.OtherFocusReason)
 
   activeFocusOnTab: forma !== "categoria" || elegido
-  implicitWidth: forma === "baldosa" ? anchoBaldosa
+  implicitWidth: forma === "baldosa" || forma === "tarjeta" ? anchoBaldosa
                  : forma === "categoria" ? Math.round(190 * esc)
                  : etiqueta.implicitWidth + Math.round((forma === "interruptor" ? 52 : 30) * esc)
-  implicitHeight: forma === "baldosa" ? cuadro.height + Math.round(28 * esc) : forma === "categoria" ? Math.round(38 * esc) : Math.round(34 * esc)
+  implicitHeight: forma === "baldosa" ? cuadro.height + Math.round(28 * esc) : forma === "categoria" ? Math.round(38 * esc)
+                  : forma === "tarjeta" ? Math.round(56 * esc) : Math.round(34 * esc)
   width: implicitWidth
   height: implicitHeight
 
@@ -64,7 +67,7 @@ FocusScope {
   Rectangle {
     visible: pieza.activeFocus
     anchors { fill: forma === "baldosa" ? cuadro : parent; margins: -3 }
-    radius: (forma === "opcion" || forma === "interruptor" || forma === "categoria" ? height / 2 : Math.round(10 * esc))
+    radius: (forma === "opcion" || forma === "interruptor" || forma === "categoria" ? height / 2 : Math.round(12 * esc))
     color: "transparent"
     border.width: 2
     border.color: pieza.c.foco || "#FFFFFF"
@@ -137,18 +140,41 @@ FocusScope {
     }
   }
 
-  // ---- pastilla (opción, interruptor, botón, categoría) ----
+  // ---- tarjeta (preajustes): el nombre y, debajo, qué lleva ----
+  Column {
+    visible: forma === "tarjeta"
+    x: Math.round(14 * esc); anchors.verticalCenter: parent.verticalCenter
+    width: parent.width - 2 * x
+    spacing: Math.round(2 * esc)
+    z: 2
+    Text {
+      width: parent.width
+      text: o.texto || ""
+      elide: Text.ElideRight
+      color: pieza.c.texto
+      font.family: pieza.c.fuente || "Segoe UI"; font.pixelSize: Math.round(13 * esc); font.bold: true
+    }
+    Text {
+      width: parent.width
+      text: o.detalle || ""
+      elide: Text.ElideRight
+      color: pieza.c.tenue
+      font.family: pieza.c.fuente || "Segoe UI"; font.pixelSize: Math.round(11 * esc)
+    }
+  }
+
+  // ---- pastilla (opción, interruptor, botón, categoría) y tarjeta ----
   Rectangle {
     visible: forma !== "baldosa"
     anchors.fill: parent
-    radius: forma === "boton" ? Math.round(6 * esc) : height / 2
+    radius: forma === "boton" ? Math.round(6 * esc) : forma === "tarjeta" ? Math.round(12 * esc) : height / 2
     color: forma === "categoria" ? (pieza.elegido ? pieza.c.acento : pieza.encima ? pieza.c.tarjetaEncima : "transparent")
            : pieza.destacado ? pieza.c.acento
-           : (forma === "opcion" && pieza.elegido) ? pieza.c.acentoSuave
+           : ((forma === "opcion" || forma === "tarjeta") && pieza.elegido) ? pieza.c.acentoSuave
            : pieza.encima ? pieza.c.tarjetaEncima : pieza.c.tarjeta
-    border.width: forma === "categoria" ? 0 : (forma === "opcion" || forma === "interruptor") && pieza.elegido || pieza.peligro ? 2 : 1
+    border.width: forma === "categoria" ? 0 : (forma === "opcion" || forma === "interruptor" || forma === "tarjeta") && pieza.elegido || pieza.peligro ? 2 : 1
     border.color: pieza.peligro ? pieza.c.alerta || "#FF8A80"
-                  : (forma === "opcion" || forma === "interruptor") && pieza.elegido ? pieza.c.acento : pieza.c.linea
+                  : (forma === "opcion" || forma === "interruptor" || forma === "tarjeta") && pieza.elegido ? pieza.c.acento : pieza.c.linea
   }
   // Interruptor: la casilla, con marca si está puesto.
   Rectangle {
@@ -169,16 +195,28 @@ FocusScope {
     font.pixelSize: Math.round(15 * esc)
     color: pieza.elegido ? pieza.c.sobreAcento : pieza.c.texto
   }
+  // Baldosa de un tema: sus gamas de color, en bolitas a la derecha del nombre.
+  Row {
+    visible: forma === "baldosa" && pieza.conGamas
+    anchors.right: parent.right
+    y: cuadro.height + Math.round(9 * esc)
+    spacing: Math.round(4 * esc)
+    Repeater {
+      model: pieza.conGamas ? pieza.gamas : []
+      Rectangle { width: Math.round(10 * esc); height: width; radius: width / 2; color: modelData; border.width: 1; border.color: "#40FFFFFF" }
+    }
+  }
   Text {
     id: etiqueta
+    visible: forma !== "tarjeta"
     text: (forma === "opcion" && pieza.elegido ? "✓  " : "") + (o.texto || "")
     color: (forma === "categoria" && pieza.elegido) || pieza.destacado ? pieza.c.sobreAcento : pieza.c.texto
     font.family: pieza.c.fuente || "Segoe UI"
     font.pixelSize: Math.round(13 * esc)
     font.bold: (forma === "baldosa" || forma === "categoria") && pieza.elegido || pieza.destacado
     elide: Text.ElideRight
-    width: forma === "baldosa" ? parent.width : forma === "interruptor" ? Math.min(implicitWidth, parent.width - x - Math.round(8 * esc)) : implicitWidth
-    horizontalAlignment: forma === "categoria" ? Text.AlignLeft : Text.AlignHCenter
+    width: forma === "baldosa" ? parent.width - (pieza.conGamas ? pieza.gamas.length * Math.round(14 * esc) + 4 : 0) : forma === "interruptor" ? Math.min(implicitWidth, parent.width - x - Math.round(8 * esc)) : implicitWidth
+    horizontalAlignment: forma === "categoria" || pieza.conGamas ? Text.AlignLeft : Text.AlignHCenter
     x: forma === "interruptor" ? Math.round(40 * esc) : forma === "categoria" ? Math.round(40 * esc) : forma === "baldosa" ? 0 : (parent.width - width) / 2
     y: forma === "baldosa" ? cuadro.height + Math.round(6 * esc) : (parent.height - height) / 2
   }

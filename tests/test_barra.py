@@ -12,6 +12,11 @@ from barra import firma, registro  # noqa: E402
 from barra import paneles, reposo, actualizar, ajustes, apps, arranque, audio, encaje, atajos, atencion, buscador, calendario, cava, iconos, tiempo, bandeja, cielo, instalado, isla, programas, red, saltos, sistema, sitio, temas, vidrio, vigilante, vista, win  # noqa: E402
 
 
+def menu_ajustes_aplicar(a, cambios):
+    from barra import menu
+    return menu.aplicar(a, cambios)
+
+
 def aviso(msg, hwnd=0x1234, uid=7, flags=7, tip="Hola", version=0, estado=0, mascara=0):
     d = bytearray(964)
     struct.pack_into("<8I", d, 0, bandeja.SIGNATURE, msg, 956, hwnd, uid, flags, 0x401, 0x99)
@@ -1070,6 +1075,24 @@ class Ajustes(unittest.TestCase):
             self.assertFalse(ajustes.DEFECTO[k], k)
             self.assertFalse(ajustes.normalizar({}, self.T, self.F)[k], k)
             self.assertTrue(ajustes.normalizar({k: True}, self.T, self.F)[k], k)
+
+    def test_preajustes_y_volver_a_lo_tuyo(self):
+        from barra import preajustes
+        ts = temas.cargar()
+        a = ajustes.normalizar({"tema": "original", "formatos": {"original": "dock"}, "opacidad": 50}, ts, self.F)
+        self.assertEqual(preajustes.actual(a, ts), "")
+        for k in preajustes.PREAJUSTES:
+            b = preajustes.aplicar(a, k, ts)
+            self.assertEqual(preajustes.actual(b, ts), k, k)
+            self.assertEqual(b["mi_preajuste"]["formatos"], {"original": "dock"})      # lo tuyo, guardado
+            c = preajustes.aplicar(preajustes.aplicar(b, "juego" if k != "juego" else "sereno", ts), "tuyo", ts)
+            for clave in preajustes.CLAVES:                  # de un preajuste a otro y vuelta: lo de antes
+                self.assertEqual(c[clave], a[clave], (k, clave))
+            self.assertEqual(c["opacidad"], 50)              # lo que no es del preajuste no se toca
+        self.assertEqual(preajustes.aplicar(a, "tuyo", ts), a)
+        for k in preajustes.PREAJUSTES:                      # lo que prueba la vista previa es lo que se pone
+            self.assertEqual(menu_ajustes_aplicar(a, preajustes.cambios(k, ts)) | {"mi_preajuste": {}},
+                             preajustes.aplicar(a, k, ts) | {"mi_preajuste": {}})
 
     def test_espacios(self):
         bueno = {"nombre": "Jugar", "tema": "", "concentrar": False,
