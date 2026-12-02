@@ -380,7 +380,7 @@ class Barra(QObject):
         self._t_aviso_reloj = QTimer(self, singleShot=True, timeout=self.cerrar_aviso_reloj)
         self._por_colocar = {}           # espacios: clave del programa -> (sitio, ventanas de antes, hasta cuándo)
         # El estante (Funciones): lo que hay, su ventanita y si ahora mismo se arrastran archivos sobre la barra.
-        self._estante = estante.Lista(os.path.join(DATOS, "estante.json"), os.path.join(DATOS, "estante"))
+        self._estante = estante.Lista("" if vista else os.path.join(DATOS, "estante.json"), os.path.join(DATOS, "estante"))
         self._estante_vista, self._arrastra_archivos, self._estante_ejemplo = None, False, False
         self._t_arrastre = QTimer(self, singleShot=True, interval=500, timeout=self._fin_arrastre)
         self._control = self._controles = None          # el panel de control, al abrirlo la primera vez

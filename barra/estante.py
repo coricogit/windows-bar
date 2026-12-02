@@ -85,6 +85,8 @@ class Lista:
         self.limpiar()
 
     def _guardar(self):
+        if not self.ruta:                # la vista de la barra (capturas): no guarda nada
+            return
         try:
             os.makedirs(os.path.dirname(self.ruta), exist_ok=True)
             tmp = self.ruta + ".tmp"

@@ -24,8 +24,9 @@ FocusScope {
   readonly property color tinta: estilo === "hora" && pastilla ? sobre(c.acento) : c.texto
   readonly property color tenue: estilo === "hora" && pastilla ? Qt.rgba(Qt.lighter(tinta, 1.0).r, Qt.lighter(tinta, 1.0).g, Qt.lighter(tinta, 1.0).b, 0.65) : c.tenue
 
+  property bool abierta: false           // la pone barra/emergente.py
   property date ahora: new Date()
-  Timer { interval: 1000; running: raiz.visible; repeat: true; onTriggered: raiz.ahora = new Date() }
+  Timer { interval: 1000; running: raiz.abierta; repeat: true; onTriggered: raiz.ahora = new Date() }
   property int anio: ahora.getFullYear()
   property int mes: ahora.getMonth()                 // 0-11
   property date elegido: ahora
@@ -34,7 +35,7 @@ FocusScope {
   Connections { target: barra.historial; function onCambio() { raiz.pomodoros = barra.historial.dias_con_pomodoro() } }
   function volverAHoy() { var h = new Date(); anio = h.getFullYear(); mes = h.getMonth(); elegido = h }
   Component.onCompleted: volverAHoy()
-  onVisibleChanged: if (visible) { volverAHoy(); mesAbierto = estilo !== "hora" }
+  onAbiertaChanged: if (abierta) { ahora = new Date(); volverAHoy(); mesAbierto = estilo !== "hora" }
   function pasar(n) { var m = mes + n; anio += Math.floor(m / 12); mes = ((m % 12) + 12) % 12 }
   function iso(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2) }
   function mismoDia(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate() }

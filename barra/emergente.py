@@ -68,6 +68,7 @@ class Emergente(QObject):
         self._poner = poner
         self._recolocar()
         v = self.vista
+        self._abierta(True)
         v.show()
         v.requestActivate()
         try:
@@ -92,8 +93,16 @@ class Emergente(QObject):
     def cerrar(self):
         self.ocultar()
 
+    def _abierta(self, si):
+        """Para el QML que lo quiera (`property bool abierta`): volver a empezar al abrirse, y no
+        mover nada mientras está cerrada (la raíz sigue «visible» aunque la ventana no)."""
+        o = self.raiz()
+        if o is not None and o.property("abierta") is not None:
+            o.setProperty("abierta", si)
+
     def ocultar(self):
         if self.vista is not None and self.vista.isVisible():
+            self._abierta(False)
             self.vista.hide()
             self.cerrado = time.monotonic()
         self._soltar.start()

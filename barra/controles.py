@@ -4,6 +4,7 @@ Sonido y Wi-Fi se leen al abrirlo (son rápidos); las radios y el brillo, en un 
 panel se pone al día cuando llegan. Cada acción vuelve a leer lo suyo para enseñar el estado real.
 """
 import threading
+import time
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
@@ -23,7 +24,7 @@ class Controles(QObject):
                         "avion": False, "radios": False, "brillo": -1, "conBrillo": False, "ocupado": ""}
         self._llegan.connect(self._poner)
         self._t_redes = QTimer(self, singleShot=True, interval=2500, timeout=self._leer_redes)
-        self._hilos = 0
+        self._hilos, self._radios_leidas = 0, -1e9
         self._brillo_moviendo, self._brillo_quiero = False, None
 
     estado = Property("QVariantMap", lambda self: self._estado, notify=estadoCambio)
@@ -43,7 +44,10 @@ class Controles(QObject):
                 self._t_redes.start()
             except Exception:
                 registro.fallo("panel: buscar redes")
-        self._en_hilo(lambda: {"radios": control.radios()})
+        # Las radios tardan un segundo en leerse (PowerShell): no más de una vez cada 20 s.
+        if time.monotonic() - self._radios_leidas > 20:
+            self._radios_leidas = time.monotonic()
+            self._en_hilo(lambda: {"radios": control.radios()})
         self._en_hilo(lambda: {"brillo": control.brillo()})
 
     def _leer_sonido(self):
