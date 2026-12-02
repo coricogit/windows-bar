@@ -116,6 +116,8 @@ def poner_muestra(barra, panel, si):
     """En el estudio: con `si`, un pomodoro en marcha y, en el primer botón, varias ventanas, progreso
     y una marca, para que al probar un interruptor de Funciones se vea lo que cambia. Sin él, todo
     como estaba (la vista previa de las demás opciones no lleva nada de esto)."""
+    barra._estante_ejemplo = bool(si and barra.ajustes.get("estante"))      # el botón del estante, con tres cosas
+    barra.estanteCambio.emit()
     if barra.ajustes.get("reloj_vivo") and si:          # Reloj vivo: un aviso de ejemplo dentro de la hora
         barra._aviso_reloj = {"n": 1, "titulo": "Descarga terminada", "detalle": "informe.pdf", "icono": "",
                               "dura": 0, "imagen": "", "acciones": ["Abrir"], "pulsable": True,

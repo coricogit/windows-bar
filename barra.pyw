@@ -30,7 +30,7 @@ from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRe
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QFileIconProvider, QInputDialog, QMenu, QMessageBox, QWidget  # noqa: E402
 
-from barra import (preajustes, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, calendario, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
+from barra import (estante, preajustes, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, calendario, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
                    vidrio, vista as previa, win)
 
 DATOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas")
@@ -330,6 +330,7 @@ class Barra(QObject):
     escritorioCambio = Signal()
     tituloCambio = Signal()
     tonoCambio = Signal()
+    estanteCambio = Signal()
     avisoRelojCambio = Signal()
     momentoCambio = Signal()
     ritmoCambio = Signal()
@@ -377,6 +378,10 @@ class Barra(QObject):
         self._fin_aviso_reloj = self._queda_aviso_reloj = 0.0
         self._t_aviso_reloj = QTimer(self, singleShot=True, timeout=self.cerrar_aviso_reloj)
         self._por_colocar = {}           # espacios: clave del programa -> (sitio, ventanas de antes, hasta cuándo)
+        # El estante (Funciones): lo que hay, su ventanita y si ahora mismo se arrastran archivos sobre la barra.
+        self._estante = estante.Lista(os.path.join(DATOS, "estante.json"), os.path.join(DATOS, "estante"))
+        self._estante_vista, self._arrastra_archivos, self._estante_ejemplo = None, False, False
+        self._t_arrastre = QTimer(self, singleShot=True, interval=500, timeout=self._fin_arrastre)
         self._t_colocar = QTimer(self, interval=700, timeout=self._colocar_lanzados)
         self._momento = self._que_momento()
         self._historia = {"cpu": [], "ram": [], "gpu": []}
@@ -2433,6 +2438,10 @@ class Barra(QObject):
                                    visible("Marcas de los programas sobre su icono (mensajes sin leer…)", "marcas", self._set_marcas),
                                    visible("Pilas de ventanas: el icono se apila si hay varias", "pilas"),
                                    visible("La raya de la ventana activa se desliza de un botón a otro", "marca_desliza")]},
+                     {"titulo": "Junto a la bandeja", "tipo": "interruptores",
+                      "ayuda": "Arrastra archivos o un texto a un hueco de la barra: se quedan en el estante hasta que "
+                               "los arrastres a otro sitio. También enseña tus últimas descargas.",
+                      "opciones": [visible("Estante: deja archivos en la barra para tenerlos a mano", "estante", self._set_estante)]},
                      {"titulo": "En el reloj", "tipo": "interruptores",
                       "opciones": [visible("Anillo del temporizador alrededor de la hora", "anillo_reloj"),
                                    visible("Reloj vivo: los avisos y la música, dentro de la hora (en vez de la isla)", "reloj_vivo",
@@ -2701,6 +2710,59 @@ class Barra(QObject):
         if 0 <= cual < len(self.ajustes["espacios"]):
             self.ajustes["espacios"][cual][k] = v
             self._guardar()
+
+    # ----- el estante (barra/estante.py) -----
+    def _info_estante(self):
+        n = 3 if self._estante_ejemplo else len(self._estante.cosas)
+        return {"activo": bool(self.ajustes["estante"]), "visible": bool(self.ajustes["estante"] and (n or self._arrastra_archivos)), "n": n,
+                "abierto": bool(self._estante_vista and self._estante_vista.isVisible())}
+
+    estanteInfo = Property("QVariantMap", _info_estante, notify=estanteCambio)
+
+    @Slot(bool)
+    def arrastre_archivos(self, si):
+        """Se arrastran archivos (o un texto) sobre la barra: con el estante encendido, su botón aparece.
+        Al salir, se espera un poco: de la barra al botón llega antes el «sale» que el «entra»."""
+        if si:
+            self._t_arrastre.stop()
+            self._fin_arrastre(True)
+        else:
+            self._t_arrastre.start()
+
+    def _fin_arrastre(self, si=False):
+        if si != self._arrastra_archivos:
+            self._arrastra_archivos = si
+            if self.ajustes["estante"]:
+                self.estanteCambio.emit()
+
+    @Slot("QVariantList", str, result=bool)
+    def soltar_en_estante(self, urls, texto):
+        """Soltados en un hueco de la barra o en el botón del estante: se quedan en él."""
+        self._t_arrastre.stop()
+        self._fin_arrastre(False)
+        if not self.ajustes["estante"] or self.vista:
+            return False
+        rutas = [QUrl(u).toLocalFile() for u in urls if QUrl(u).isLocalFile()]
+        n = self._estante.poner(rutas, "" if rutas else texto)
+        self.estanteCambio.emit()
+        if n:
+            self._contar("En el estante", f"{n} cosa{'s' if n != 1 else ''} más · {len(self._estante.cosas)} en total")
+        return bool(n)
+
+    @Slot(float, float)
+    def abrir_estante(self, x, y):
+        self._quitar_previa()
+        if self._estante_vista is None:
+            self._estante_vista = estante.Vista(self._estante, self.estanteCambio.emit)
+        elif self._estante_vista.isVisible() or time.monotonic() - self._estante_vista.cerrado < 0.3:
+            self._estante_vista.hide()
+            return
+        self._estante_vista.mostrar(self.sitio(x, y), self._get_tema())
+
+    def _set_estante(self, si):
+        self.ajustes["estante"] = si
+        self._guardar()
+        self.estanteCambio.emit()
 
     def _menu_espacios(self, donde=None):
         """Clic derecho en Inicio (con algún espacio guardado) y Win+Alt+Q: los espacios y, al final, el

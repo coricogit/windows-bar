@@ -85,6 +85,20 @@ Item {
     y: root.v ? 0 : root.t.lado === "arriba" ? -root.fuera : root.fuera
   }
 
+  // Archivos (o un texto) arrastrados a un hueco de la barra: al estante, si está encendido (Funciones).
+  // Debajo de todo: los botones de programa tienen su propia zona (abrir con ese programa).
+  DropArea {
+    anchors.fill: parent
+    enabled: !!barra.estanteInfo.activo
+    keys: ["text/uri-list", "text/plain"]
+    onEntered: function(d) { d.acceptProposedAction(); barra.arrastre_archivos(true) }
+    onExited: barra.arrastre_archivos(false)
+    onDropped: function(d) {
+      d.acceptProposedAction()
+      barra.soltar_en_estante(d.hasUrls ? d.urls : [], d.hasText ? d.text : "")
+    }
+  }
+
   // ---------- Fondo ----------
   Rectangle {
     id: cuerpo

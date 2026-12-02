@@ -501,7 +501,7 @@ Loader {
       id: rejilla
       readonly property real celda: (mod.tema.compacto ? 24 : 28) + (mod.v ? 0 : mod.tema.aire / 2)
       readonly property int columnas: mod.v ? Math.max(1, Math.floor(mod.alto / celda)) : 99
-      readonly property int antes: (mic.visible ? 1 : 0) + (flecha.visible ? 1 : 0)
+      readonly property int antes: (estanteBoton.visible ? 1 : 0) + (mic.visible ? 1 : 0) + (flecha.visible ? 1 : 0)
       readonly property int total: antes + iconos.count
       readonly property int usadas: Math.max(1, Math.min(columnas, total))
       readonly property int filas: Math.ceil(total / usadas)
@@ -518,11 +518,70 @@ Loader {
       // Se pliega sola al rato de quitar el ratón.
       HoverHandler { id: sobre }
       Timer { interval: 6000; running: barra.bandejaAbierta && !sobre.hovered; onTriggered: barra.abrir_bandeja(false) }
+      Item {           // el estante (Funciones): con algo dentro, o mientras se arrastran archivos sobre la barra
+        id: estanteBoton
+        readonly property var e: barra.estanteInfo
+        visible: !!e.visible && esPrimaria
+        x: rejilla.px(0); y: rejilla.py(0)
+        width: rejilla.celda
+        height: mod.v ? width : mod.alto
+        Accessible.role: Accessible.Button
+        Accessible.name: "Estante, " + (e.n || 0) + " cosas"
+        Accessible.onPressAction: { var p = estanteBoton.mapToGlobal(width / 2, height / 2); barra.abrir_estante(p.x, p.y) }
+        Rectangle {
+          anchors.centerIn: parent
+          width: parent.width; height: width
+          radius: Math.min(Math.max(mod.tema.radio, mod.tema.radioBoton), 6)
+          color: sueltaEstante.containsDrag ? mod.velo(0.22) : ze.containsMouse || estanteBoton.e.abierto ? mod.c.encima : "transparent"
+          border.width: sueltaEstante.containsDrag || (barra.estanteInfo.n === 0) ? 1 : 0
+          border.color: mod.c.acento
+        }
+        Texto {
+          anchors.centerIn: parent
+          font.family: "Segoe Fluent Icons"
+          font.pixelSize: 14
+          font.bold: false
+          color: mod.c.texto
+          text: ""
+        }
+        Rectangle {    // cuántas cosas hay
+          visible: (estanteBoton.e.n || 0) > 0
+          anchors { right: parent.right; top: parent.top; rightMargin: 1; topMargin: mod.v ? 1 : Math.max(2, (parent.height - rejilla.celda) / 2) }
+          width: Math.max(14, cuantas.implicitWidth + 6); height: 14
+          radius: mod.tema.pixelado ? 0 : 7
+          color: mod.c.acento_grafico || mod.c.acento
+          Texto {
+            id: cuantas
+            anchors.centerIn: parent
+            text: estanteBoton.e.n || 0
+            font.pixelSize: 9
+            font.bold: true
+            color: Qt.lighter(parent.color, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
+          }
+        }
+        Aviso { texto: (estanteBoton.e.n ? "Estante: " + estanteBoton.e.n + " cosas" : "Suelta aquí para dejarlo en el estante") + " · Clic: abrir"; fuente: ze }
+        DropArea {
+          id: sueltaEstante
+          anchors.fill: parent
+          keys: ["text/uri-list", "text/plain"]
+          onEntered: function(d) { d.acceptProposedAction(); barra.arrastre_archivos(true) }
+          onDropped: function(d) {
+            d.acceptProposedAction()
+            barra.soltar_en_estante(d.hasUrls ? d.urls : [], d.hasText ? d.text : "")
+          }
+        }
+        MouseArea {
+          id: ze
+          anchors.fill: parent
+          hoverEnabled: true
+          onClicked: { var p = estanteBoton.mapToGlobal(width / 2, height / 2); barra.abrir_estante(p.x, p.y) }
+        }
+      }
       Item {           // micrófono en uso (barra/audio.py): solo mientras algún programa graba
         id: mic
         readonly property var quien: barra.datos.microfono || []
         visible: quien.length > 0
-        x: rejilla.px(0); y: rejilla.py(0)
+        x: rejilla.px(estanteBoton.visible ? 1 : 0); y: rejilla.py(estanteBoton.visible ? 1 : 0)
         width: rejilla.celda
         height: mod.v ? width : mod.alto
         Rectangle {
@@ -550,7 +609,8 @@ Loader {
       Item {           // la flecha de los iconos ocultos
         id: flecha
         visible: barra.ocultos > 0
-        x: rejilla.px(mic.visible ? 1 : 0); y: rejilla.py(mic.visible ? 1 : 0)
+        readonly property int i: (estanteBoton.visible ? 1 : 0) + (mic.visible ? 1 : 0)
+        x: rejilla.px(i); y: rejilla.py(i)
         width: rejilla.celda
         height: mod.v ? width : mod.alto
         Rectangle {

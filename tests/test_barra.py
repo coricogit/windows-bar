@@ -5,6 +5,7 @@ import shutil
 import struct
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -968,6 +969,52 @@ class Reinicio(unittest.TestCase):
         self.assertEqual(vigilante.motivo(1), "código 0x1, la cerró otro programa o falló Python")
         self.assertEqual(vigilante.motivo(0x1234), "código 0x1234")
         self.assertEqual(vigilante.motivo(None), "sin código de salida")
+
+
+class Estante(unittest.TestCase):
+    def setUp(self):
+        from barra import estante
+        self.e = estante
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def archivo(self, nombre, edad=0):
+        ruta = os.path.join(self.dir, nombre)
+        with open(ruta, "w", encoding="utf-8") as f:
+            f.write("x")
+        t = time.time() - edad
+        os.utime(ruta, (t, t))
+        return ruta
+
+    def test_poner_quitar_y_guardar(self):
+        a, b = self.archivo("a.pdf"), self.archivo("b.png")
+        lista = self.e.Lista(os.path.join(self.dir, "e.json"), os.path.join(self.dir, "propios"))
+        self.assertEqual(lista.poner([a, b, a, os.path.join(self.dir, "no-existe.txt")]), 2)
+        self.assertEqual(lista.poner([a.upper()]), 0)                      # el mismo, con otras mayúsculas
+        self.assertEqual(lista.poner([], "Hola, texto copiado"), 1)
+        texto = lista.cosas[0]["ruta"]
+        self.assertTrue(lista.cosas[0]["propio"] and os.path.exists(texto))
+        otra = self.e.Lista(os.path.join(self.dir, "e.json"), os.path.join(self.dir, "propios"))     # se guardó
+        self.assertEqual([c["ruta"] for c in otra.cosas], [c["ruta"] for c in lista.cosas])
+        os.remove(b)
+        otra.limpiar()                                                      # lo que ya no existe, fuera
+        self.assertEqual(len(otra.cosas), 2)
+        otra.vaciar()
+        self.assertFalse(os.path.exists(texto))                            # su .txt se borra; los tuyos no
+        self.assertTrue(os.path.exists(a))
+        self.assertEqual(otra.cosas, [])
+
+    def test_descargas_recientes(self):
+        self.archivo("vieja.zip", edad=30 * 86400)
+        self.archivo("bajando.zip.crdownload")
+        self.archivo("desktop.ini")
+        nueva, antes = self.archivo("nueva.exe", edad=60), self.archivo("antes.docx", edad=7200)
+        self.assertEqual(self.e.descargas_recientes(self.dir), [nueva, antes])
+        self.assertEqual(self.e.descargas_recientes(os.path.join(self.dir, "no")), [])
+
+    def test_hace(self):
+        self.assertEqual([self.e.hace(s) for s in (5, 300, 7200, 90000, 4 * 86400)],
+                         ["ahora", "hace 5 min", "hace 2 h", "ayer", "hace 4 días"])
 
 
 class Recursos(unittest.TestCase):
