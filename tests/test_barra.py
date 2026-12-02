@@ -1170,6 +1170,23 @@ class Previa(unittest.TestCase):
                         self.assertTrue(r[i].isEmpty() or x.contains(r[i]))
                         self.assertFalse(any(x.intersects(y) for y in t[:i]))
 
+    def test_fila_de_acciones(self):
+        t, _, an, al = vista.disponer([(1920, 1080)] * 2, 1896, vista.ACCIONES)
+        sin, _, _, al_sin = vista.disponer([(1920, 1080)] * 2, 1896)
+        self.assertEqual(al, al_sin + vista.ACCIONES)
+        for x in t:
+            altavoz, barra, fijar = vista.fila_acciones(x)
+            for r in (altavoz, barra, fijar):
+                self.assertTrue(x.contains(r), r)
+            self.assertLess(barra.right() + 40, fijar.left())          # cabe el «100 %»
+            self.assertFalse(barra.intersects(fijar) or altavoz.intersects(barra))
+        _, barra, _ = vista.fila_acciones(t[0])
+        self.assertEqual(vista.nivel_en(barra, barra.left() - 50), 0)
+        self.assertEqual(vista.nivel_en(barra, barra.right()), 100)
+        self.assertEqual(vista.nivel_en(barra, barra.right() + 50), 100)
+        lista, _, _, _ = vista.disponer([(1920, 1080)] * 40, 600, vista.ACCIONES)
+        self.assertEqual(lista[0].height(), vista.CABEZA)             # en la lista no hay fila
+
     def test_estructura_de_dwm(self):
         self.assertEqual(vista.ctypes.sizeof(vista.PROPS), 45)
 

@@ -205,6 +205,18 @@ def activate(hwnd):
         user32.SetForegroundWindow(hwnd)
 
 
+def encima(hwnd):
+    """¿La ventana está «siempre encima» (WS_EX_TOPMOST)?"""
+    return bool(user32.GetWindowLongW(hwnd, -20) & 0x8)
+
+
+def poner_encima(hwnd, si):
+    """Fija la ventana de otro programa por encima de las demás, o la suelta. Es lo mismo que
+    hacen PowerToys y los propios programas: SetWindowPos, sin tocar nada dentro de ella."""
+    user32.SetWindowPos(hwnd, -1 if si else -2, 0, 0, 0, 0, 0x13)     # TOPMOST / NOTOPMOST; NOSIZE|NOMOVE|NOACTIVATE
+    return encima(hwnd)
+
+
 def minimize(hwnd):
     # Como su propio botón: así Windows activa la siguiente ventana. Con
     # ShowWindowAsync la minimizada seguía siendo la activa.

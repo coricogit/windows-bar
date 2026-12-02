@@ -1495,11 +1495,12 @@ class Barra(QObject):
                 self.previa.ocultar()
             return
         if not self.previa:
-            self.previa = previa.Vista(win.activate, win.close)
+            self.previa = previa.Vista(win.activate, win.close, {"estado": audio.estado, "volumen": audio.poner_volumen,
+                                                                 "encima": win.encima, "fijar": win.poner_encima})
         self._previa_desde = time.monotonic()
         pantalla = QGuiApplication.screenAt(QPoint(round(x), round(y))) or self.app.primaryScreen()
         ancho = pantalla.geometry().width() - 24 - (self.alto() if self._get_tema()["vertical"] else 0)
-        self.previa.mostrar(clave, ventanas, self.sitio(x, y), ancho, self._get_tema())
+        self.previa.mostrar(clave, ventanas, self.sitio(x, y), ancho, self._get_tema(), f.get("exe") or "")
 
     def _quitar_previa(self):
         self._apuntado = None

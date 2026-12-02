@@ -176,3 +176,29 @@ def cambiar_volumen(exe, paso):
                 nuevo = max(0, min(100, antes + paso))
             n.poner(nuevo)
     return nuevo
+
+
+def estado(exe):
+    """(volumen 0-100 o None si no tiene sonido abierto, si está sonando ahora) de ese programa."""
+    nivel, suena = None, False
+    for ctl, pid, activa in _sesiones(SALIDA):
+        if not pid or not _mismo(_nombre_exe(pid), exe):
+            continue
+        suena = suena or activa
+        if nivel is None:
+            with _Nivel(ctl) as n:
+                if n:
+                    nivel = n.leer()
+    return nivel, suena
+
+
+def poner_volumen(exe, nivel):
+    """Todas las sesiones de ese programa a ese volumen (0-100). Devuelve el puesto, o None."""
+    nivel, puesto = max(0, min(100, round(nivel))), None
+    for ctl, pid, _ in _sesiones(SALIDA):
+        if pid and _mismo(_nombre_exe(pid), exe):
+            with _Nivel(ctl) as n:
+                if n:
+                    n.poner(nivel)
+                    puesto = nivel
+    return puesto
