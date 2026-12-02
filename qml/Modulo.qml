@@ -263,9 +263,16 @@ Loader {
         // sea: sin esta espera, la raya se escondería y reaparecería ya en su sitio, sin deslizarse.
         property Item a: null
         readonly property Item activa: activaItem
-        onActivaChanged: { if (activa) { soltar.stop(); a = activa } else soltar.restart() }
+        onActivaChanged: { if (activa) { soltar.stop(); ir(activa) } else soltar.restart() }
         Component.onCompleted: a = activa
-        Timer { id: soltar; interval: 80; onTriggered: marca.a = marca.activa }
+        Timer { id: soltar; interval: 80; onTriggered: marca.ir(marca.activa) }
+        // Hacia dónde va, antes de moverse: el borde de delante es el rápido y el de atrás le sigue,
+        // así la raya se alarga hacia su destino y se recoge al llegar, como una gota.
+        property bool aLaDerecha: true
+        function ir(nuevo) {
+          if (nuevo && a && nuevo !== a) aLaDerecha = nuevo.x > a.x
+          a = nuevo
+        }
         visible: !!mod.tema.marcaDesliza && !mod.v && !!a && !!a.abierta
                  && (mod.tema.indicador === "linea" || mod.tema.indicador === "punto")
         property bool vio: false
@@ -274,8 +281,10 @@ Loader {
         readonly property real centro: a ? a.x + a.width / 2 - (a.cuenta > 1 ? 2 : 0) : 0
         property real izq: centro - 8
         property real der: centro + 8
-        Behavior on izq { enabled: marca.vio && barra.mover; SpringAnimation { spring: 3.6; damping: 0.36; epsilon: 0.3 } }
-        Behavior on der { enabled: marca.vio && barra.mover; SpringAnimation { spring: 2.2; damping: 0.30; epsilon: 0.3 } }
+        Behavior on izq { enabled: marca.vio && barra.mover
+          SpringAnimation { spring: marca.aLaDerecha ? 1.6 : 4.5; damping: marca.aLaDerecha ? 0.32 : 0.42; epsilon: 0.3 } }
+        Behavior on der { enabled: marca.vio && barra.mover
+          SpringAnimation { spring: marca.aLaDerecha ? 4.5 : 1.6; damping: marca.aLaDerecha ? 0.42 : 0.32; epsilon: 0.3 } }
         x: Math.min(izq, der)
         width: Math.max(6, Math.abs(der - izq))
         height: mod.tema.compacto ? 2 : 3
