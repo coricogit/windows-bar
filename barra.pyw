@@ -30,7 +30,7 @@ from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRe
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QFileIconProvider, QInputDialog, QMenu, QMessageBox, QWidget  # noqa: E402
 
-from barra import (controles, emergente, estante, preajustes, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, calendario, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
+from barra import (avisos, controles, emergente, estante, preajustes, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
                    vidrio, vista as previa, win)
 
 DATOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas")
@@ -373,6 +373,7 @@ class Barra(QObject):
         self._animar = True
         self._titulo, self._tono_activo = "", ""
         self._aviso_reloj, self._aviso_reloj_py, self._aviso_reloj_n = {}, None, 0
+        self.avisos = avisos.Historial(os.path.join(DATOS, "avisos.json"), guardar=not vista)
         self._fin_aviso_reloj = self._queda_aviso_reloj = 0.0
         self._t_aviso_reloj = QTimer(self, singleShot=True, timeout=self.cerrar_aviso_reloj)
         self._por_colocar = {}           # espacios: clave del programa -> (sitio, ventanas de antes, hasta cuándo)
@@ -381,6 +382,7 @@ class Barra(QObject):
         self._estante_vista, self._arrastra_archivos, self._estante_ejemplo = None, False, False
         self._t_arrastre = QTimer(self, singleShot=True, interval=500, timeout=self._fin_arrastre)
         self._control = self._controles = None          # el panel de control, al abrirlo la primera vez
+        self._lista_avisos, self._donde_hora = None, None
         self._t_colocar = QTimer(self, interval=700, timeout=self._colocar_lanzados)
         self._momento = self._que_momento()
         self._historia = {"cpu": [], "ram": [], "gpu": []}
@@ -1101,14 +1103,37 @@ class Barra(QObject):
                                [e["nombre"] for e in self.ajustes["espacios"]])
 
     # ----- isla dinámica -----
+    def _apuntar_aviso(self, aviso, visto):
+        """Al historial (barra/avisos.py). Solo cuenta como «sin ver» lo que pide algo (un botón, abrir
+        el programa) o es importante: «Conectado» o «Concentración» no hace falta recuperarlos."""
+        if self.vista:
+            return 0
+        pide = bool(aviso.get("hacer") or aviso.get("acciones") or aviso.get("importante"))
+        imagen = ""
+        img = aviso.get("imagen")
+        if img is not None and not img.isNull():
+            nombre = f"aviso-{self.avisos._n + 1}"
+            self.almacen.poner(nombre, img)
+            imagen = self.almacen.url(nombre)
+            for viejo in [n for n in self.almacen.imagenes if n.startswith("aviso-")][:-30]:
+                self.almacen.imagenes.pop(viejo, None)
+        try:
+            return self.avisos.poner(aviso, visto=visto or not pide, imagen=imagen)
+        except Exception:
+            registrar("avisos: apuntar")
+            return 0
+
     def _avisar(self, aviso):
-        if not self.ajustes["isla"] or self.vista or self._plena or not self._animar or not self.paneles:
+        bloqueado = (not self.ajustes["isla"] or self._plena or not self._animar or not self.paneles
+                     or (self._concentrado and not aviso.get("importante")))
+        al_reloj = self.ajustes["reloj_vivo"] and self.ajustes["posicion"] not in sitio.VERTICALES
+        # Lo que no se ve (modo juego, concentración...) o va al reloj queda «sin ver» hasta que lo mires.
+        ident = self._apuntar_aviso(aviso, visto=not bloqueado and not al_reloj)
+        if bloqueado or self.vista:
             return
-        if self._concentrado and not aviso.get("importante"):
-            return
-        aviso = {**aviso, "escala": self._escala,
+        aviso = {**aviso, "escala": self._escala, "id_historial": ident,
                  "dura": {"normal": isla.DURA, "larga": isla.DURA * 3, "fija": 0}.get(self.ajustes["isla_duracion"], isla.DURA)}
-        if self.ajustes["reloj_vivo"] and self.ajustes["posicion"] not in sitio.VERTICALES:
+        if al_reloj:
             self._aviso_al_reloj(aviso)          # Reloj vivo: en la pastilla de la hora, no en una isla aparte
             return
         try:
@@ -1168,6 +1193,8 @@ class Barra(QObject):
             return
         acciones = a.get("acciones") or []
         hacer = a.get("hacer") if i < 0 else acciones[i][1] if i < len(acciones) else None
+        if a.get("id_historial"):
+            self.avisos.marcar(a["id_historial"])
         self.cerrar_aviso_reloj()
         if hacer:
             try:
@@ -1181,6 +1208,8 @@ class Barra(QObject):
         if not self._aviso_reloj or self._aviso_reloj["dura"] <= 0:
             return
         if si:
+            if self._aviso_reloj_py and self._aviso_reloj_py.get("id_historial"):
+                self.avisos.marcar(self._aviso_reloj_py["id_historial"])
             self._queda_aviso_reloj = max(0.0, self._fin_aviso_reloj - time.monotonic())
             self._t_aviso_reloj.stop()
         else:
@@ -1246,6 +1275,8 @@ class Barra(QObject):
     titulo = Property(str, lambda self: self._titulo, notify=tituloCambio)
     # Prisma: el color propio del icono del programa activo ("" si no tiene o está apagado).
     tonoActivo = Property(str, lambda self: self._tono_activo, notify=tonoCambio)
+    # Los avisos que ya pasaron (barra/avisos.py): el número de «sin ver» junto a la hora, y el calendario.
+    historial = Property(QObject, lambda self: self.avisos, constant=True)
 
     # ----- ventanas -----
     def pronto(self):
@@ -1909,15 +1940,57 @@ class Barra(QObject):
         elif self.musica:
             self.musica.orden(que)
 
+    # ----- calendario y avisos (qml/Calendario.qml, qml/Avisos.qml) -----
+    estiloCalendario = Property(str, lambda self: self.ajustes["calendario"], notify=temaCambio)
+    minutosPomodoro = Property(int, lambda self: int(self.ajustes["pomodoro"][0]), notify=temaCambio)
+
+    def _emergente(self, atributo, archivo, titulo):
+        e = getattr(self, atributo)
+        if e is None:
+            e = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", archivo), {"barra": self}, titulo)
+            setattr(self, atributo, e)
+        return e
+
     @Slot(float, float)
     def calendario(self, x, y):
         self._quitar_previa()
-        if self._calendario is None:
-            self._calendario = calendario.Calendario(lambda: self.accion("avisos"))
-        elif self._calendario.isVisible() or time.monotonic() - self._calendario.cerrado < 0.3:
-            self._calendario.hide()          # el clic que lo cerró era sobre el reloj
-            return
-        self._calendario.mostrar(self.sitio(x, y), self._get_tema(), self._escala)
+        self._donde_hora = (x, y)
+        try:
+            self._emergente("_calendario", "Calendario.qml", "Calendario").alternar(self.sitio(x, y))
+        except Exception:
+            registrar("calendario")
+
+    @Slot()
+    def abrir_avisos(self):
+        """La lista de avisos que ya pasaron, junto a la hora; al abrirla, todos cuentan como vistos."""
+        self._quitar_previa()
+        x, y = self._donde_hora or (QCursor.pos().x(), QCursor.pos().y())
+        try:
+            if self._calendario is not None:
+                self._calendario.ocultar()
+            if self._emergente("_lista_avisos", "Avisos.qml", "Avisos").alternar(self.sitio(x, y)):
+                self.avisos.ver_todos()
+        except Exception:
+            registrar("avisos")
+
+    @Slot(float, float)
+    def avisos_en(self, x, y):
+        """Clic en el número de avisos sin ver, junto a la hora."""
+        self._donde_hora = (x, y)
+        self.abrir_avisos()
+
+    @Slot(int, bool)
+    def temporizador(self, minutos, pomodoro):
+        """Desde el calendario: 5 o 15 minutos, o un pomodoro con tus minutos (Funciones → Pomodoro)."""
+        if pomodoro:
+            self._otro_pomodoro()
+        else:
+            self._empezar_cuenta(int(minutos) * 60)
+
+    def _set_calendario(self, k):
+        self.ajustes["calendario"] = k
+        self._guardar()
+        self.temaCambio.emit()
 
     @Slot()
     def menu(self):
@@ -2814,7 +2887,8 @@ class Barra(QObject):
     def _algo_abierto(self):
         """Mientras haya algo de la barra abierto, no se esconde."""
         return bool(QApplication.activePopupWidget() or self._arrastre
-                    or any(x is not None and x.isVisible() for x in (self.previa, self._ajustes_vista, self._calendario)))
+                    or any(x is not None and x.isVisible() for x in (self.previa, self._ajustes_vista))
+                    or any(e is not None and e.visible() for e in (self._calendario, self._control, self._lista_avisos)))
 
     def _vigilar_raton(self):
         pos = QCursor.pos()

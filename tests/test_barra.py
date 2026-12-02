@@ -10,7 +10,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from barra import firma, registro  # noqa: E402
-from barra import paneles, reposo, actualizar, ajustes, apps, arranque, audio, encaje, atajos, atencion, buscador, calendario, iconos, tiempo, bandeja, cielo, instalado, isla, programas, red, saltos, sistema, sitio, temas, vidrio, vigilante, vista, win  # noqa: E402
+from barra import paneles, reposo, actualizar, ajustes, apps, arranque, audio, encaje, atajos, atencion, buscador, iconos, tiempo, bandeja, cielo, instalado, isla, programas, red, saltos, sistema, sitio, temas, vidrio, vigilante, vista, win  # noqa: E402
 
 
 def menu_ajustes_aplicar(a, cambios):
@@ -1474,17 +1474,35 @@ class Pantalla(unittest.TestCase):
         finally:
             shutil.rmtree(d)
 
-    def test_calendario(self):
-        import datetime
-        d = calendario.cuadricula(2026, 11, 0)               # empieza en lunes
-        self.assertEqual(len(d), 42)
-        self.assertEqual(d[0], datetime.date(2026, 10, 26))
-        self.assertEqual(d[6], datetime.date(2026, 11, 1))
-        self.assertEqual(calendario.cuadricula(2026, 11, 6)[0], datetime.date(2026, 11, 1))   # en domingo
-        self.assertEqual(calendario.cuadricula(2026, 2, 6)[0], datetime.date(2026, 2, 1))
-        self.assertEqual(calendario.mover(2026, 12, 1), (2027, 1))
-        self.assertEqual(calendario.mover(2026, 1, -1), (2025, 12))
-        self.assertEqual(calendario.mover(2026, 5, 0), (2026, 5))
+    def test_historial_de_avisos(self):
+        from barra import avisos
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        ruta = os.path.join(d, "avisos.json")
+        h = avisos.Historial(ruta)
+        hecho = []
+        self.assertEqual(h.poner({"tipo": "musica", "titulo": "Canción"}), 0)        # la música no se guarda
+        a = h.poner({"tipo": "aviso", "titulo": "Discord", "detalle": "Hola", "hacer": lambda: hecho.append("abrir"),
+                     "acciones": [("Abrir", lambda: hecho.append("boton"))]})
+        b = h.poner({"tipo": "ok", "titulo": "Pomodoro hecho", "detalle": "5 min de descanso"}, visto=True)
+        self.assertEqual(h.sinVer, 1)
+        self.assertEqual([x["id"] for x in h.todos], [b, a])                          # lo nuevo, arriba
+        h.pulsar(a, 0)
+        self.assertEqual((hecho, h.sinVer), (["boton"], 0))
+        otro = avisos.Historial(ruta)                                                 # se guardó...
+        self.assertEqual([x["titulo"] for x in otro.todos], ["Pomodoro hecho", "Discord"])
+        self.assertEqual(otro.todos[1]["acciones"], [])                               # ...sin sus botones
+        otro.pulsar(a, 0)                                                             # y pulsarlo no falla
+        self.assertEqual(otro.dias_con_pomodoro(), [avisos.dia(time.time())])
+        viejo = avisos.Historial(os.path.join(d, "otro.json"))
+        viejo.poner({"titulo": "Hace mucho"}, ahora=time.time() - 30 * 86400)
+        viejo.poner({"titulo": "Ahora"})
+        self.assertEqual([x["titulo"] for x in viejo.todos], ["Ahora"])               # una semana como mucho
+        for _ in range(avisos.MAX + 10):
+            viejo.poner({"titulo": "x"})
+        self.assertEqual(len(viejo.todos), avisos.MAX)
+        viejo.vaciar("")
+        self.assertEqual(viejo.todos, [])
 
     def test_red_glifos(self):
         g = red.glifo_red

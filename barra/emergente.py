@@ -7,7 +7,7 @@ nuevo en un momento.
 """
 import time
 
-from PySide6.QtCore import QObject, Qt, QTimer, QUrl
+from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Slot
 from PySide6.QtGui import QColor
 from PySide6.QtQml import QQmlComponent, QQmlContext
 from PySide6.QtQuick import QQuickView
@@ -34,7 +34,7 @@ class Emergente(QObject):
         v.setColor(QColor(0, 0, 0, 0))
         v.setTitle(self._titulo)
         ctx = QQmlContext(self._motor.rootContext())
-        for k, o in self._props.items():
+        for k, o in {**self._props, "ventana": self}.items():       # `ventana.cerrar()` la cierra desde QML
             ctx.setContextProperty(k, o)
         comp = QQmlComponent(self._motor, QUrl.fromLocalFile(self._archivo))
         obj = comp.create(ctx)
@@ -87,6 +87,10 @@ class Emergente(QObject):
     def _activa(self):
         if self.vista is not None and not self.vista.isActive() and self.vista.isVisible():
             self.ocultar()
+
+    @Slot()
+    def cerrar(self):
+        self.ocultar()
 
     def ocultar(self):
         if self.vista is not None and self.vista.isVisible():
