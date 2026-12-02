@@ -5,6 +5,7 @@ Engine), nunca de las ventanas, y guarda solo la franja que hay tras la barra.
 `Vidrio` la pinta difuminada, con los bordes curvados como una lente.
 """
 import ctypes
+import os
 import threading
 import time
 from ctypes import wintypes as w
@@ -80,7 +81,7 @@ def luminosidad(img):
 
 
 class _Lienzo:
-    """Un mapa de bits del tamaño del fondo; solo existe mientras hay vidrio."""
+    """Un mapa de bits del tamaño del fondo; solo existe mientras se lee."""
 
     def __init__(self, ancho, alto):
         self.ancho, self.alto = ancho, alto
@@ -148,7 +149,6 @@ class Fondo(QObject):
         self.zonas = []
         self.nivel = "normal"
         self.activo = False      # solo con un tema de vidrio a la vista
-        self._lienzo = None
         self._huella = {}
         self._cerrojo = threading.Lock()
         self._despierta = threading.Event()
@@ -180,9 +180,6 @@ class Fondo(QObject):
                 # Fondo quieto: cada vez se mira menos, hasta cada 6 s.
                 self._despierta.wait(min(6, CADA * (1 + quieto / 2)))
             else:
-                if self._lienzo:
-                    self._lienzo.cerrar()
-                    self._lienzo = None
                 self._despierta.wait()
             self._despierta.clear()
 
@@ -193,17 +190,22 @@ class Fondo(QObject):
         if h:
             win.user32.GetWindowRect(h, ctypes.byref(r))
         ancho, alto = r.right - r.left, r.bottom - r.top
-        listo = False
+        # El escritorio entero (8 MB a 1920×1080) solo mientras se recortan las franjas: guardarlo
+        # entre lectura y lectura ocupaba esa memoria todo el rato para usar unas pocas filas.
+        recortes, zonas = {}, list(self.zonas)       # las mismas en las dos vueltas
         if ancho > 0 and alto > 0:
-            if not self._lienzo or (self._lienzo.ancho, self._lienzo.alto) != (ancho, alto):
-                if self._lienzo:
-                    self._lienzo.cerrar()
-                self._lienzo = _Lienzo(ancho, alto)
-            listo = bool(user32.PrintWindow(h, self._lienzo.dc, 2))      # RENDERFULLCONTENT
+            lienzo = _Lienzo(ancho, alto)
+            try:
+                if user32.PrintWindow(h, lienzo.dc, 2):      # RENDERFULLCONTENT
+                    for z in zonas:
+                        x, y, an, al = z
+                        recortes[z] = lienzo.recorte(x - r.left, y - EXTRA - r.top, an, al + EXTRA)
+            finally:
+                lienzo.cerrar()
         cambio = False
-        for z in list(self.zonas):
+        for z in zonas:
             x, y, an, al = z
-            img = self._lienzo.recorte(x - r.left, y - EXTRA - r.top, an, al + EXTRA) if listo else QImage()
+            img = recortes.get(z, QImage())
             if img.isNull() or luminosidad(img) < 0.004:
                 img = self._de_archivo(an, al + EXTRA)
             if img.isNull():
@@ -231,14 +233,24 @@ class Fondo(QObject):
             cambio = True
         return cambio
 
-    @staticmethod
-    def _de_archivo(an, al):
+    _archivo = (None, QImage())          # (ruta, fecha, ancho, alto) y su franja: sin abrir la imagen en cada vuelta
+
+    @classmethod
+    def _de_archivo(cls, an, al):
         """Si Windows no da la capa: la parte de abajo de la imagen de fondo."""
-        img = QImage(temas.imagen_fondo(True) or "")
-        if img.isNull():
-            return img
-        img = img.scaledToWidth(an, Qt.TransformationMode.SmoothTransformation)
-        return img.copy(0, max(0, img.height() - al), an, al).convertToFormat(QImage.Format.Format_RGB32)
+        ruta = temas.imagen_fondo(True) or ""
+        try:
+            clave = (ruta, os.path.getmtime(ruta), an, al) if ruta else None
+        except OSError:
+            clave = None
+        if clave is not None and cls._archivo[0] == clave:
+            return cls._archivo[1]
+        img = QImage(ruta)
+        if not img.isNull():
+            img = img.scaledToWidth(an, Qt.TransformationMode.SmoothTransformation)
+            img = img.copy(0, max(0, img.height() - al), an, al).convertToFormat(QImage.Format.Format_RGB32)
+        cls._archivo = (clave, img)
+        return img
 
     def franja(self, x, y):
         with self._cerrojo:

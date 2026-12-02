@@ -959,6 +959,22 @@ class Recursos(unittest.TestCase):
     def test_inactividad(self):
         self.assertGreaterEqual(win.segundos_inactivo(), 0)
 
+    def test_solo_avisan_las_ventanas_principales(self):
+        raiz = {10: 10, 11: 10}.get          # 11 es un botón dentro de la ventana 10
+        self.assertTrue(win.es_cambio_de_ventana(0x800C, 10, 0, 0, raiz))
+        self.assertFalse(win.es_cambio_de_ventana(0x800C, 11, 0, 0, raiz))
+        self.assertFalse(win.es_cambio_de_ventana(0x8002, 10, -4, 0, raiz))      # OBJID_CLIENT: una parte
+        self.assertFalse(win.es_cambio_de_ventana(0x8002, 10, 0, 3, raiz))       # un elemento de dentro
+        self.assertFalse(win.es_cambio_de_ventana(0x8003, 0, 0, 0, raiz))
+
+    def test_el_fondo_no_guarda_el_escritorio_entero(self):
+        f = vidrio.Fondo()
+        f.zonas = [(0, 1000, 400, 60)]
+        f.leer()
+        self.assertFalse(hasattr(f, "_lienzo"))
+        for franja in f.franjas.values():
+            self.assertLessEqual(franja["nitida"].width(), 400)
+
 
 class Cielo(unittest.TestCase):
     def test_momentos(self):
@@ -1815,8 +1831,10 @@ class Widgets(unittest.TestCase):
 
     def test_diseños_existen_en_qml(self):
         raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        qml = {k: open(os.path.join(raiz, "qml", f), encoding="utf-8").read()
-               for k, f in (("clima", "Clima.qml"), ("medidor", "Medidor.qml"), ("cava", "Cava.qml"))}
+        def leer(f):
+            with open(os.path.join(raiz, "qml", f), encoding="utf-8") as h:
+                return h.read()
+        qml = {k: leer(f) for k, f in (("clima", "Clima.qml"), ("medidor", "Medidor.qml"), ("cava", "Cava.qml"))}
         for cual, d in ((k, temas.DISENOS[k]) for k in qml):
             for k in d:
                 if k not in ("tema", "texto", "barras", "emoji"):       # los de por defecto no se nombran

@@ -61,6 +61,7 @@ _sig(user32, "GetSysColor", w.DWORD, ctypes.c_int)
 _sig(user32, "GetAsyncKeyState", ctypes.c_short, ctypes.c_int)
 _sig(user32, "SystemParametersInfoW", w.BOOL, w.UINT, w.UINT, ctypes.c_void_p, w.UINT)
 _sig(user32, "IsZoomed", w.BOOL, w.HWND)
+_sig(user32, "GetAncestor", w.HWND, w.HWND, w.UINT)
 _sig(user32, "SetWindowPos", w.BOOL, w.HWND, w.HWND, *[ctypes.c_int] * 4, w.UINT)
 _sig(user32, "GetCursorPos", w.BOOL, _P(w.POINT))
 _sig(user32, "keybd_event", None, w.BYTE, w.BYTE, w.DWORD, ctypes.c_size_t)
@@ -216,13 +217,31 @@ def close(hwnd):
     user32.PostMessageW(hwnd, 0x112, 0xF060, 0)   # WM_SYSCOMMAND, SC_CLOSE
 
 
+# Lo que cambia la lista de botones: ventana activa, minimizar y restaurar, ocultar en otro escritorio
+# (cloak), y que una ventana principal aparezca, desaparezca o cambie de título.
+CAMBIOS_SIEMPRE = ((0x3, 0x3), (0x16, 0x17), (0x8017, 0x8018))
+CAMBIOS_DE_VENTANA = ((0x8002, 0x8003), (0x800C, 0x800C))     # SHOW, HIDE; NAMECHANGE
+
+
+def es_cambio_de_ventana(evento, hwnd, objeto, hijo, raiz):
+    """¿Un SHOW, HIDE o NAMECHANGE de una ventana principal? Llegan también los de cada botón,
+    texto o ventanita de todos los programas; solo cuentan los de la ventana entera (OBJID_WINDOW,
+    CHILDID_SELF) que no está dentro de otra. `raiz(hwnd)` es GetAncestor(hwnd, GA_ROOT)."""
+    return objeto == 0 and hijo == 0 and bool(hwnd) and raiz(hwnd) == hwnd
+
+
 def watch(callback):
-    """Llama a `callback()` al cambiar la ventana activa, minimizar u ocultar.
-    Devuelve lo que hay que conservar vivo."""
+    """Llama a `callback()` cuando cambia algo de la lista de ventanas. Devuelve lo que hay que
+    conservar vivo."""
     proc = EVENTPROC(lambda *a: callback())
-    for lo, hi in ((0x3, 0x3), (0x16, 0x17), (0x8017, 0x8018)):
-        user32.SetWinEventHook(lo, hi, None, proc, 0, 0, 2)   # OUTOFCONTEXT | SKIPOWNPROCESS
-    return proc
+
+    def filtrar(gancho, evento, hwnd, objeto, hijo, hilo, hora):
+        if es_cambio_de_ventana(evento, hwnd, objeto, hijo, lambda h: user32.GetAncestor(h, 2)):
+            callback()
+    proc_ventana = EVENTPROC(filtrar)
+    for (lo, hi), p in [(x, proc) for x in CAMBIOS_SIEMPRE] + [(x, proc_ventana) for x in CAMBIOS_DE_VENTANA]:
+        user32.SetWinEventHook(lo, hi, None, p, 0, 0, 2)   # OUTOFCONTEXT | SKIPOWNPROCESS
+    return proc, proc_ventana
 
 
 # ----- la barra de Windows --------------------------------------------------

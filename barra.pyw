@@ -24,7 +24,7 @@ sys.path.insert(0, AQUI)
 
 from PySide6.QtCore import (Property, QAbstractListModel, QByteArray, QEvent, QFileInfo, QLockFile, QModelIndex,  # noqa: E402
                             QObject, QPoint, QRect, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal, Slot)
-from PySide6.QtGui import QAction, QColor, QCursor, QGuiApplication, QIcon, QImage, QPainter  # noqa: E402
+from PySide6.QtGui import QAction, QColor, QCursor, QGuiApplication, QImage, QPainter  # noqa: E402
 from PySide6.QtQml import QQmlComponent, QQmlContext, QQmlEngine  # noqa: E402
 from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRendererInterface  # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
@@ -37,6 +37,8 @@ DATOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas")
 ALTO = temas.NORMAL
 SIN_CONSOLA = 0x08000000
 INACTIVO = 90      # segundos sin teclado ni ratón
+REVISION_MS = 3000       # la lista de ventanas, por si un gancho no avisa (antes, cada 1,2 s)
+SUELTA_MENU_MS = 120_000     # el menú de ajustes, tanto rato cerrado, se suelta (Barra._soltar_menu)
 TIENDA = "shell:AppsFolder\\"
 ANCLADOS = os.path.join(os.environ["APPDATA"], "Microsoft", "Internet Explorer", "Quick Launch",
                         "User Pinned", "TaskBar")
@@ -370,7 +372,8 @@ class Barra(QObject):
         self._isla = self._ult_cancion = self._red_antes = self._bat_antes = None
         self._portada_cruda, self._aviso_cancion = b"", None
         self._concentrado, self._concentrado_por_pomodoro = False, False
-        self._ajustes_vista = self._menu = self._estudio_menu = None
+        self._ajustes_vista = self._menu = self._estudio_menu = self._fabrica_menu = None
+        self._ajustes_comp = self._ajustes_ctx = None
         self._tema_cache = None
         self._menu_cerrado = 0.0         # para no reabrir el menú con el mismo clic que lo cerró
         self._es_estudio = False         # la barra de mentira del menú de ajustes (barra/menu.py)
@@ -409,7 +412,8 @@ class Barra(QObject):
         self.musica = musica.Musica(self._musica.emit)
         self._t_sis = QTimer(self, interval=2000, timeout=self._sistema)
         self._t_tema = QTimer(self, interval=10000, timeout=self._revisar_tema)
-        self._t_ven = QTimer(self, interval=1200, timeout=self.actualizar_ventanas)
+        # Los cambios llegan por los ganchos (win.watch); esto es solo por si se escapa alguno.
+        self._t_ven = QTimer(self, interval=REVISION_MS, timeout=self.actualizar_ventanas)
         self._t_pronto = QTimer(self, interval=60, singleShot=True, timeout=self.actualizar_ventanas)
         for t in (self._t_sis, self._t_tema, self._t_ven):
             t.start()
@@ -420,7 +424,7 @@ class Barra(QObject):
         self._t_tiempo = QTimer(self, interval=20 * 60 * 1000, timeout=self._pedir_tiempo)
         self._t_tiempo.start()
         QTimer.singleShot(3000, self._pedir_tiempo)
-        self._gancho = win.watch(self._t_pronto.start)
+        self._gancho = win.watch(self.pronto)
         if not self.vista:
             try:
                 self.encaje = encaje.EncajeAbajo(lambda: self._get_tema()["colores"]["acento"])
@@ -429,7 +433,7 @@ class Barra(QObject):
                 self.paneles_windows = paneles.Paneles(self._donde_panel)
                 if not self.paneles_windows.ok:
                     registrar("sin paneles de Windows junto a la barra (SetWinEventHook)")
-                self.atencion = atencion.Atencion(self._pide_atencion, self._t_pronto.start)
+                self.atencion = atencion.Atencion(self._pide_atencion, self.pronto)
                 if not self.atencion.ok:
                     registrar("sin aviso de ventanas que piden atención (RegisterShellHookWindow)")
             except Exception:
@@ -1154,6 +1158,12 @@ class Barra(QObject):
     titulo = Property(str, lambda self: self._titulo, notify=tituloCambio)
 
     # ----- ventanas -----
+    def pronto(self):
+        """Algo cambió en las ventanas: la lista, en un momento. Si ya se espera, no se retrasa: con
+        avisos seguidos (un título que cambia sin parar) se pondría al día solo con la revisión."""
+        if not self._t_pronto.isActive():
+            self._t_pronto.start()
+
     def actualizar_ventanas(self):
         try:
             self._actualizar_ventanas()
@@ -1215,7 +1225,7 @@ class Barra(QObject):
             if not win.is_fullscreen(h) or win.monitor_of(h) != mon:
                 del self._plena[mon]
         for p in self.paneles:
-            p.mostrar(p.pantalla_real() not in self._plena, self._vueltas % 4 == 0)
+            p.mostrar(p.pantalla_real() not in self._plena, self._vueltas % 2 == 0)
         if self._plena:
             self._quitar_previa()
         animar = not self._plena
@@ -1708,7 +1718,7 @@ class Barra(QObject):
             else:
                 self._progreso.pop(h, None)
             if self.ajustes["progreso"]:
-                self._t_pronto.start()
+                self.pronto()
             return
         if m["op"] == "marca":           # la que el programa pone sobre su icono (barra/bandeja.py)
             h, nombre = m["hwnd"], f"marca-{m['hwnd']}"
@@ -1718,7 +1728,7 @@ class Barra(QObject):
             else:
                 self._marcas.pop(h, None)
             if self.ajustes["marcas"]:
-                self._t_pronto.start()
+                self.pronto()
             return
         if m["op"] == "quitar":
             self._tray.pop(m["key"], None)
@@ -1880,7 +1890,7 @@ class Barra(QObject):
         self._fabrica_menu = menu_ajustes.Estudio(estudio, base, carpeta)       # las miniaturas (solo si faltan)
         self._menu = menu_ajustes.Menu(self._datos_menu, self._estudio_menu, carpeta, self.almacen, self._fabrica_menu,
                                         estado=(self._estado_ajustes, self._poner_ajustes))
-        self._menu.cerrarPedido.connect(lambda: self._ajustes_vista.hide())
+        self._menu.cerrarPedido.connect(lambda: self._ajustes_vista is not None and self._ajustes_vista.hide())
         self._menu.pulsado.connect(self._menu_pulsado)
         v = QQuickView(self.motor, None)
         v.setFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
@@ -1925,10 +1935,12 @@ class Barra(QObject):
     def _menu_pulsado(self, o):
         """Tras pulsar una opción: cerrar (botones que llevan a otro sitio) o poner el menú al día."""
         if o.get("cierra"):
-            self._ajustes_vista.hide()
+            if self._ajustes_vista is not None:
+                self._ajustes_vista.hide()
             return
-        QTimer.singleShot(0, lambda: self._menu.refrescar(self._contexto_menu()) if self._ajustes_vista.isVisible() else None)
-        QTimer.singleShot(0, self._menu.dejar)
+        QTimer.singleShot(0, lambda: self._menu.refrescar(self._contexto_menu())
+                          if self._ajustes_vista is not None and self._ajustes_vista.isVisible() else None)
+        QTimer.singleShot(0, lambda: self._menu.dejar() if self._menu is not None else None)
 
     def _menu_activo(self):
         v = self._ajustes_vista
@@ -1943,6 +1955,31 @@ class Barra(QObject):
                 e.soltar_luego()
             self._menu._pendientes.clear()
             self._menu.limpiar()
+            QTimer.singleShot(SUELTA_MENU_MS, self._soltar_menu)
+
+    def _soltar_menu(self):
+        """Lleva un rato cerrado: fuera su ventana, su QML y sus imágenes (unos 15 MB). Volver
+        a abrirlo lo crea otra vez en un momento; mientras, la barra no carga con él."""
+        v = self._ajustes_vista
+        if v is None or v.isVisible() or time.monotonic() - self._menu_cerrado < SUELTA_MENU_MS / 1000 - 1:
+            return
+        self._ajustes_vista = None
+        try:
+            for e in (self._estudio_menu, self._fabrica_menu):
+                e.vaciar()
+                e.cerrar()
+            v.setContent(QUrl(), None, None)
+            v.deleteLater()
+            for o in (self._menu, self._estudio_menu, self._fabrica_menu, self._ajustes_comp, self._ajustes_ctx):
+                o.deleteLater()
+        except Exception:
+            registro.fallo("menú: soltarlo")
+        self._menu = self._estudio_menu = self._fabrica_menu = self._ajustes_comp = self._ajustes_ctx = None
+        for n in ("menu_fondo", "menu_previa"):
+            self.almacen.imagenes.pop(n, None)
+        self.motor.trimComponentCache()
+        import gc
+        gc.collect()
 
     def _colocar_menu(self):
         v = self._ajustes_vista
@@ -2445,8 +2482,12 @@ class Barra(QObject):
             self._plena.clear()
             for p in self.paneles:
                 p.mostrar(True)
-            self._animar = True
-            self.animarCambio.emit()
+            if not self._animar:              # se apagó con algo a pantalla completa: todo vuelve a moverse
+                self._animar = True
+                if self.musica:
+                    self.musica.pausada = False
+                self.animarCambio.emit()
+                self.ritmoCambio.emit()
 
 
 class Novedades(QObject):
@@ -2653,7 +2694,7 @@ class Reemplazo(QObject):
         self.activo = True
         self.vigilante = self.tray = self.teclas = self.cava = None
         self._fps = self._fallos_cava = 0
-        self._fallos = self._fallos_teclas = 0
+        self._fallos = self._fallos_teclas = self._fallos_bandeja = 0
         self._timer = QTimer(self, interval=1000, timeout=self.latido)
 
     def empezar(self):
@@ -2757,8 +2798,10 @@ class Reemplazo(QObject):
             self.vigilante.stdin.flush()
         except OSError:
             return
-        if self.tray.poll() is not None and self._fallos <= 2:
-            self._fallos += 1
+        # Cada proceso con su cuenta: con una sola, dos caídas de la bandeja en días hacían que
+        # el primer tropiezo del vigilante cerrara la barra.
+        if self.tray.poll() is not None and self._fallos_bandeja <= 2:
+            self._fallos_bandeja += 1
             self._bandeja()
         win.hide_taskbars()
         self.ajustar()
