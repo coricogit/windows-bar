@@ -5,6 +5,16 @@ sistema ni inyectar código: solo la oculta mientras está abierta.
 
 ## Novedades
 
+- **1.1**: **panel de control propio** al pulsar el volumen: salida y micrófono de sonido, volumen, redes Wi-Fi, Bluetooth,
+  modo avión, brillo de las pantallas, música, concentración, modo juego y espacios, en tarjetas o en lista. **Calendario
+  nuevo** con la forma y los colores del tema, en tres estilos (tarjeta con temporizadores, con los avisos de «Hoy» al lado,
+  o saliendo de la hora). **Menú Inicio de la barra** (opcional) con tus programas, espacios y controles. **Reloj vivo**: los
+  avisos y la música dentro de la hora, la canción entera al pasar el ratón, un número con los avisos que te perdiste y el
+  progreso de las descargas junto a la hora. **Prisma**: la ventana activa brilla con el color de su icono. **Espacios**:
+  guarda los programas abiertos y ábrelos de una vez, cada ventana en su sitio (Win+Alt+Q). **Estante** para dejar archivos
+  en la barra. Vista previa con el volumen del programa y «Fijar arriba». **Menú de ajustes** rehecho, con preajustes.
+  Todo lo de *Funciones* viene encendido. Fuera el visualizador de música (ya no se captura el sonido) y el pincel. Menos
+  memoria (unos 38 MB menos) y la lista de ventanas, al día por avisos de Windows.
 - **1.0.16**: **sin fondo oscuro detrás de los iconos**: fuera el halo y el recuadro de la app activa, que se marca con
   una raya de color más larga. **Paletas nuevas** en *Forma → Colores*: Claro de bosque y Otoño, Cielo de día y
   Amanecer (Píxel), Rosa siempre y Matcha (Sakura), Tokyo Day y Tokyo Storm, y **Vidrio claro** para todos los temas;
@@ -89,7 +99,7 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 |---|---|
 | Reloj, volumen o un hueco | Clic derecho: menú de temas y ajustes |
 | Programa | Pasar el ratón: vista previa de todas sus ventanas · Clic: activar o minimizar (con varias, elegir) · Rueda: su volumen (si tiene sonido abierto; si no, o con Mayús, pasar de una ventana a otra) · Clic central: abrir otra · Clic derecho: menú con su lista de saltos (tareas y recientes) · Arrastrar: cambiar de sitio · Soltar archivos encima: se abren con él (un momento encima: su ventana pasa delante) |
-| Volumen | Con la red y la batería al lado · Clic: ajustes rápidos · Rueda: volumen · Clic central: silencio |
+| Volumen | Con la red y la batería al lado · Clic: panel de control (o el de Windows, en *Funciones*) · Rueda: volumen · Clic central: silencio |
 | Reloj | Clic: calendario del tema · Clic central: notificaciones · A su lado, el temporizador en marcha (clic: quitarlo) |
 | Bandeja | Como Windows 11: los iconos van tras la flecha «˄» salvo los que fijes · Clic central en un icono: dejarlo a la vista o guardarlo tras la flecha (también en el menú) · Clic en la flecha: ver los ocultos · Micrófono naranja: algún programa lo está usando (pasar el ratón: cuál; clic: privacidad) |
 | Inicio | Clic: menú Inicio · Clic derecho: menú Win+X · Clic central: buscador · Rueda: pasar de tema |
@@ -149,11 +159,11 @@ Windows ya no deja saber quién la usa sin permisos especiales.
 El botón abre los widgets de Windows (Win+W). Windows no enseña el tiempo con su barra oculta: si eliges una ciudad en el
 menú, se pide a [Open-Meteo](https://open-meteo.com) (CC BY 4.0) cada 20 minutos. Sin ciudad no se consulta nada.
 
-## Música y visualizador
+## Música
 
-Mientras hay algo reproduciéndose salen barras de frecuencias al estilo de [cava](https://github.com/karlstav/cava), hechas aquí: capturan lo
-que sale por los altavoces (nunca el micrófono, y sin guardar nada) solo mientras suena algo. Clic: pausar o seguir; rueda: anterior o siguiente. Se quitan con *Visualizador*;
-*Animaciones* regula su ritmo.
+Lo que suena (Spotify, el navegador...) sale en el Reloj vivo, junto a la hora: la carátula y unas barritas; al pasar el
+ratón, el título, lo que lleva y anterior, pausa y siguiente; la rueda cambia el volumen del reproductor. La barra no
+captura el sonido: lo lee de la sesión multimedia de Windows.
 
 ## Formatos
 
@@ -209,8 +219,8 @@ para los programas y la bandeja; no cambia ningún archivo.
 Píxel, Bosque y Sakura cambian con la hora (noche, amanecer, día y atardecer, con horas aproximadas del hemisferio norte) y
 Bosque, también con la estación. CPU, RAM y GPU tienen un dibujo propio en cada tema (`medidor` en `tema.json`:
 `texto`, `onda`, `flor`, `anillo`, `corazones`, `rama`, `linea` o `pildora`). Los colores por momento van en `momentos`. También son de cada
-tema la forma del visualizador (`cava`: `barras`, `neon`, `petalos`, `hojas` o `bloques`) y el dibujo del tiempo (`clima`:
-`emoji`, `neon`, `flor`, `hoja` o `pixel`). En Tokyo Night, las ventanas de la ciudad laten con el sonido. Con un tema translúcido, lo que hay detrás se difumina como el acrílico de Windows, y en el dock y las islas una raya fina separa widgets, programas, música y sistema; las dos cosas se pueden quitar en *Forma → Más*.
+tema el dibujo del tiempo (`clima`:
+`emoji`, `neon`, `flor`, `hoja` o `pixel`). Con un tema translúcido, lo que hay detrás se difumina como el acrílico de Windows, y en el dock y las islas una raya fina separa widgets, programas, música y sistema; las dos cosas se pueden quitar en *Forma → Más*.
 
 ## Menú y recursos
 
@@ -243,7 +253,8 @@ El icono de Windows sale de `logo` en `tema.json`: colores, redondez de cada esq
 
 ## Piezas
 
-- `barra/cava.py`: proceso aparte con el visualizador.
+- `barra/control.py`, `barra/controles.py`, `qml/Control.qml`: el panel de control. `barra/inicio.py`, `qml/Inicio.qml`: el
+  menú Inicio de la barra. `barra/avisos.py`: los avisos que ya pasaron. `barra/emergente.py`: sus ventanitas.
 - `barra/atajos.py`: proceso aparte con los atajos de teclado. `barra/tiempo.py`: el tiempo.
 - `barra/actualizar.py`, `barra/instalado.py`, `installer/`: instalador y actualización (`py installer\build.py`).
 - `barra/firma.py`, `installer/firmar.py`: firma ed25519 de cada release. Antes de publicar un borrador,
@@ -259,7 +270,7 @@ El icono de Windows sale de `logo` en `tema.json`: colores, redondez de cada esq
   están en `temas-retirados`).
 - `barra/iconos.py`: iconos adaptados al tema.
 - `barra/saltos.py`: listas de saltos (IApplicationResolver, IApplicationDocumentLists y CustomDestinations).
-- `barra/red.py`: Wi-Fi, conexión y batería. `barra/calendario.py`: el calendario. `barra/isla.py`: la isla dinámica.
+- `barra/red.py`: Wi-Fi, conexión y batería. `qml/Calendario.qml`: el calendario. `barra/isla.py`: la isla dinámica.
 - `barra/programas.py`: nombre real de los programas y agrupación.
 - `barra/buscador.py`, `barra/apps.py`: el buscador (y el temporizador) y la lista de aplicaciones de `shell:AppsFolder`.
 - `barra/audio.py`: las sesiones de sonido de cada programa: quién usa el micrófono y el volumen por programa.

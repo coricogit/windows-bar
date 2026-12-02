@@ -90,9 +90,7 @@ Item {
         width: 2; height: 2
         color: f.tonos[index % 5]
         property bool encendida: barra.azar() > 0.3
-        // Una de cada tres late con su banda del sonido.
-        readonly property bool baila: index % 3 === 0 && barra.conCava && barra.cancion.sonando
-        opacity: baila ? 0.12 + 0.88 * barra.cava[(index / 3) % 16] / 100 : encendida ? 0.9 : 0.08
+        opacity: encendida ? 0.9 : 0.08
       }
     }
     Timer {
