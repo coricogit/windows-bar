@@ -167,12 +167,15 @@ Item {
       color: tarea.c.tenue
       opacity: 0.45
     }
+    // Con la marca que se desliza (Funciones), la raya de acento es una sola, de la lista
+    // (Modulo.qml): aquí queda la corta y tenue también en la activa.
+    readonly property bool resaltada: tarea.activa && !(tarea.tema.marcaDesliza && !tarea.v)
     Rectangle {
       id: raya
-      width: tarea.activa ? 16 : 6
+      width: indicador.resaltada ? 16 : 6
       height: tarea.tema.compacto ? 2 : 3
       radius: tarea.tema.pixelado ? 0 : height / 2
-      color: tarea.activa ? tarea.c.acento : tarea.c.tenue
+      color: indicador.resaltada ? tarea.c.acento : tarea.c.tenue
       Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
       Behavior on color { ColorAnimation { duration: 140 } }
     }

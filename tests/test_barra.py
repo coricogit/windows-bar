@@ -1015,7 +1015,7 @@ class Ajustes(unittest.TestCase):
 
     def test_lo_nuevo_que_cambia_el_aspecto_viene_apagado(self):
         # Para no cambiar ningún tema sin pedirlo (tests/comparar_temas.py).
-        for k in ("anillo_reloj", "acento_fondo", "pilas"):
+        for k in ("anillo_reloj", "acento_fondo", "pilas", "marca_desliza"):
             self.assertFalse(ajustes.DEFECTO[k], k)
             self.assertFalse(ajustes.normalizar({}, self.T, self.F)[k], k)
             self.assertTrue(ajustes.normalizar({k: True}, self.T, self.F)[k], k)

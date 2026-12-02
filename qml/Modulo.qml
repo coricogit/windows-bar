@@ -252,6 +252,37 @@ Loader {
       property bool alFinal: false
       // La gota: sus dos bordes van a distinta velocidad, así se estira al moverse.
       property Item activaItem: null
+      // La marca que se desliza (Funciones): una sola raya de acento que viaja hasta la ventana
+      // activa, con los dos bordes a distinta velocidad como la gota. Se pone encima de la raya
+      // corta de su botón (Tarea.qml: indicador); al aparecer, sin venir de lejos.
+      Rectangle {
+        id: marca
+        parent: contentItem
+        z: 2
+        // Al cambiar de ventana, la anterior deja de ser la activa un instante antes que la nueva lo
+        // sea: sin esta espera, la raya se escondería y reaparecería ya en su sitio, sin deslizarse.
+        property Item a: null
+        readonly property Item activa: activaItem
+        onActivaChanged: { if (activa) { soltar.stop(); a = activa } else soltar.restart() }
+        Component.onCompleted: a = activa
+        Timer { id: soltar; interval: 80; onTriggered: marca.a = marca.activa }
+        visible: !!mod.tema.marcaDesliza && !mod.v && !!a && !!a.abierta
+                 && (mod.tema.indicador === "linea" || mod.tema.indicador === "punto")
+        property bool vio: false
+        onVisibleChanged: if (visible) Qt.callLater(function() { marca.vio = marca.visible }); else vio = false
+        // El centro de la raya del botón: con varias ventanas, el indicador corre 2 px a la izquierda.
+        readonly property real centro: a ? a.x + a.width / 2 - (a.cuenta > 1 ? 2 : 0) : 0
+        property real izq: centro - 8
+        property real der: centro + 8
+        Behavior on izq { enabled: marca.vio && barra.mover; SpringAnimation { spring: 3.6; damping: 0.36; epsilon: 0.3 } }
+        Behavior on der { enabled: marca.vio && barra.mover; SpringAnimation { spring: 2.2; damping: 0.30; epsilon: 0.3 } }
+        x: Math.min(izq, der)
+        width: Math.max(6, Math.abs(der - izq))
+        height: mod.tema.compacto ? 2 : 3
+        y: a ? a.y + a.height - (mod.tema.compacto ? 0 : 2) - height : 0
+        radius: mod.tema.pixelado ? 0 : height / 2
+        color: mod.c.acento
+      }
       property real ratonX: -1000          // en el dock: dónde está el ratón, para la lupa
       Item {
         id: gota

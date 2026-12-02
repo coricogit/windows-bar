@@ -530,7 +530,7 @@ class Barra(QObject):
                  id(self._pix_fondo), len(self._pix_fondo),
                  repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"], a["formatos"].get(self._elegido),
                        a["opacidad"], a["disenos"], a["sistema"], a["iconos"], a["icono"],
-                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["halo"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"]]))
+                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["halo"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"]]))
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
         t = self._calcular_tema()
@@ -576,7 +576,8 @@ class Barra(QObject):
         if a["halo"] and t.get("fondoUrl") and not t["vertical"] and not self._contraste:
             halo = self._halo(t["colores"]["isla" if t["dentro"] else "fondo"])
         return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, op / 60) if acrilico else 0.0, "halo": halo,
-                "separar": bool(a["separar"] and t["unica"]), "anilloReloj": bool(a["anillo_reloj"]), "pilas": bool(a["pilas"])}
+                "separar": bool(a["separar"] and t["unica"]), "anilloReloj": bool(a["anillo_reloj"]), "pilas": bool(a["pilas"]),
+                "marcaDesliza": bool(a["marca_desliza"])}
 
     def _halo(self, color):
         """El halo del color de la barra (vidrio.halo), guardado una vez por color. Solo en
@@ -2204,7 +2205,9 @@ class Barra(QObject):
                                          lambda v: self._set_retoque("anillo_reloj", v)),
                                    marca("Color de acento sacado del fondo de pantalla", a["acento_fondo"], self._set_acento_fondo),
                                    marca("Pilas de ventanas: el icono se apila si hay varias", a["pilas"],
-                                         lambda v: self._set_retoque("pilas", v))]},
+                                         lambda v: self._set_retoque("pilas", v)),
+                                   marca("La raya de la ventana activa se desliza de un botón a otro", a["marca_desliza"],
+                                         lambda v: self._set_retoque("marca_desliza", v))]},
                      {"titulo": "Cuánto duran los avisos de la isla", "tipo": "opciones",
                       "opciones": chips({"normal": "Unos segundos", "larga": "Más tiempo", "fija": "Hasta que los cierre"},
                                         a["isla_duracion"], self._set_isla_duracion)},

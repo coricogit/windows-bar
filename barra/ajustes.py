@@ -16,7 +16,8 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
            "pantallas": "suya", "vista_tareas": True, "integrado": False,
            "sistema": True, "medidores": ["cpu", "ram", "gpu"], "medidores_mini": False, "concentrar_pomodoro": True, "isla_duracion": "normal", "disenos": {},
            "menus": "barra", "acrilico": True, "halo": True, "separar": True,
-           "progreso": True, "anillo_reloj": False, "acento_fondo": False, "pilas": False}
+           "progreso": True, "anillo_reloj": False, "acento_fondo": False, "pilas": False,
+           "marca_desliza": False}
 
 
 RETIRADOS = ("claudito",)
