@@ -105,7 +105,28 @@ Item {
     barra.apuntar(clave, p.x, p.y)
   }
 
+  // Varias ventanas del programa (Funciones → «Pilas de ventanas»): detrás del icono asoman
+  // una copia (2 ventanas) o dos (3 o más), más tenues y corridas hacia arriba a la derecha.
+  readonly property int pila: tarea.tema.pilas && tarea.abierta && tarea.icono !== "" ? Math.min(2, Math.max(0, tarea.cuenta - 1)) : 0
+  Repeater {
+    model: tarea.pila
+    Image {
+      readonly property int capa: tarea.pila - index      // la más lejana, primero: queda debajo
+      readonly property real corre: Math.max(2, Math.round(tarea.tema.icono / 8)) * capa
+      x: dibujo.x + corre * dibujo.scale
+      y: dibujo.y - corre * 0.7 * dibujo.scale
+      width: dibujo.width; height: dibujo.height
+      transformOrigin: dibujo.transformOrigin
+      scale: dibujo.scale * (1 - 0.07 * capa)
+      opacity: capa === 1 ? 0.45 : 0.22
+      sourceSize: dibujo.sourceSize
+      source: dibujo.source
+      smooth: dibujo.smooth
+      mipmap: dibujo.mipmap
+    }
+  }
   Image {
+    id: dibujo
     anchors.centerIn: parent
     anchors.verticalCenterOffset: tarea.v ? 0 : tarea.tema.lado === "arriba" ? -tarea.hacia : tarea.hacia
     anchors.horizontalCenterOffset: !tarea.v ? 0 : tarea.tema.lado === "izquierda" ? -tarea.hacia : tarea.hacia
