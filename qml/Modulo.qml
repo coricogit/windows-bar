@@ -723,6 +723,73 @@ Loader {
         color: hora.encima ? Qt.lighter(mod.c.acento, 1.12) : mod.c.acento
         Behavior on color { ColorAnimation { duration: 120 } }
       }
+      // Con el temporizador o el pomodoro en marcha (Funciones → «Anillo del temporizador»): un
+      // contorno con la forma del botón que se gasta en el sentido de las agujas desde arriba.
+      // Trabajo, color de acento; descanso, el segundo acento del tema. Se repinta una vez por segundo.
+      Canvas {
+        id: anillo
+        readonly property var c: barra.cuenta
+        visible: !!mod.tema.anilloReloj && !!c.texto
+        anchors { fill: parent; topMargin: mod.tema.compacto ? 2 : 4; bottomMargin: mod.tema.compacto ? 2 : 4 }
+        renderStrategy: Canvas.Cooperative
+        readonly property real queda: c.hecho ? 1 : Math.max(0, Math.min(1, 1 - (c.parte || 0)))
+        readonly property color tinta: c.fase === "descanso" ? mod.c.acento2 : mod.c.acento
+        readonly property real radio: Math.min(Math.max(mod.tema.radio, mod.tema.radioBoton), 8)
+        onQuedaChanged: requestPaint()
+        onTintaChanged: requestPaint()
+        onVisibleChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        // Los tramos del contorno, desde arriba en el centro y en el sentido de las agujas:
+        // rectas [x0, y0, x1, y1] y esquinas [cx, cy, r, ángulo inicial, ángulo final].
+        function tramos(w, h, g, r) {
+          var P = Math.PI
+          return [["l", w / 2, g, w - g - r, g], ["a", w - g - r, g + r, r, -P / 2, 0],
+                  ["l", w - g, g + r, w - g, h - g - r], ["a", w - g - r, h - g - r, r, 0, P / 2],
+                  ["l", w - g - r, h - g, g + r, h - g], ["a", g + r, h - g - r, r, P / 2, P],
+                  ["l", g, h - g - r, g, g + r], ["a", g + r, g + r, r, P, 3 * P / 2],
+                  ["l", g + r, g, w / 2, g]]
+        }
+        function largo(t) { return t[0] === "l" ? Math.abs(t[3] - t[1]) + Math.abs(t[4] - t[2]) : t[3] * Math.abs(t[5] - t[4]) }
+        // Pinta el contorno entre las distancias `desde` y `hasta` (en píxeles, desde arriba).
+        function trazo(x, ts, desde, hasta) {
+          var pos = 0
+          x.beginPath()
+          for (var i = 0; i < ts.length; i++) {
+            var t = ts[i], n = largo(t)
+            var a = Math.max(desde, pos), b = Math.min(hasta, pos + n)
+            if (n > 0 && b > a) {
+              var p0 = (a - pos) / n, p1 = (b - pos) / n
+              if (t[0] === "l") {
+                x.moveTo(t[1] + (t[3] - t[1]) * p0, t[2] + (t[4] - t[2]) * p0)
+                x.lineTo(t[1] + (t[3] - t[1]) * p1, t[2] + (t[4] - t[2]) * p1)
+              } else {
+                var a0 = t[4] + (t[5] - t[4]) * p0
+                x.moveTo(t[1] + Math.cos(a0) * t[3], t[2] + Math.sin(a0) * t[3])
+                x.arc(t[1], t[2], t[3], a0, t[4] + (t[5] - t[4]) * p1, false)
+              }
+            }
+            pos += n
+          }
+          x.stroke()
+        }
+        onPaint: {
+          var x = getContext("2d")
+          x.reset()
+          if (!visible || width < 8 || height < 8) return
+          var grosor = mod.tema.compacto ? 1.5 : 2, g = grosor / 2
+          var r = mod.tema.pixelado ? 0 : Math.min(radio, (height - grosor) / 2, (width - grosor) / 2)
+          var ts = tramos(width, height, g, r), total = 0
+          for (var i = 0; i < ts.length; i++) total += largo(ts[i])
+          x.lineWidth = grosor
+          x.lineCap = mod.tema.pixelado ? "butt" : "round"
+          x.strokeStyle = tinta
+          x.globalAlpha = 0.22               // el carril: todo el contorno, tenue
+          trazo(x, ts, 0, total)
+          x.globalAlpha = 1                  // lo que queda: del punto de ahora hasta arriba
+          if (queda > 0) trazo(x, ts, total * (1 - queda), total)
+        }
+      }
       Row {              // la esfera (si es de agujas) y la hora con la fecha, centradas
         id: cara
         visible: !mod.v

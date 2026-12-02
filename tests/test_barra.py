@@ -1013,6 +1013,12 @@ class Ajustes(unittest.TestCase):
     T = {"tokyo": 1, "bosque": 1, "liquid": 1}
     F = temas.FORMATOS
 
+    def test_lo_nuevo_que_cambia_el_aspecto_viene_apagado(self):
+        # Para no cambiar ningún tema sin pedirlo (tests/comparar_temas.py).
+        self.assertFalse(ajustes.DEFECTO["anillo_reloj"])
+        self.assertFalse(ajustes.normalizar({}, self.T, self.F)["anillo_reloj"])
+        self.assertTrue(ajustes.normalizar({"anillo_reloj": True}, self.T, self.F)["anillo_reloj"])
+
     def test_pasa_el_formato_antiguo(self):
         a = ajustes.normalizar({"tema": "liquid", "formato": "compacta"}, self.T, self.F)
         self.assertEqual(a["formatos"], {"liquid": "compacta"})
