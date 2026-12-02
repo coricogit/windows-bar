@@ -74,16 +74,68 @@ def buscar_modulo(raiz, nombre):
     return None
 
 
+MUESTRA = "_muestra"             # en los cambios de una opción: pintarla con un ejemplo de lo que hace
+_MUESTRA = {"filas": None}       # en el estudio: los botones tal como estaban antes de la muestra
+
+
+def _imagen_marca(barra):
+    """Una marca de ejemplo («3» en rojo), como la que pone un programa sobre su icono."""
+    nombre = "muestra_marca"
+    if barra.almacen.get(nombre) is None:
+        img = QImage(32, 32, QImage.Format.Format_ARGB32_Premultiplied)
+        img.fill(0)
+        p = QPainter(img)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QColor(0, 0, 0, 0))
+        p.setBrush(QColor("#E5484D"))
+        p.drawEllipse(1, 1, 30, 30)
+        p.setPen(QColor("#FFFFFF"))
+        f = p.font()
+        f.setPixelSize(20)
+        f.setBold(True)
+        p.setFont(f)
+        p.drawText(img.rect(), 0x84, "3")          # centrado
+        p.end()
+        barra.almacen.poner(nombre, img)
+    return barra.almacen.url(nombre)
+
+
+def poner_muestra(barra, panel, si):
+    """En el estudio: con `si`, un pomodoro en marcha y, en el primer botón, varias ventanas, progreso
+    y una marca, para que al probar un interruptor de Funciones se vea lo que cambia. Sin él, todo
+    como estaba (la vista previa de las demás opciones no lleva nada de esto)."""
+    if si:
+        barra._cuenta = {"fin": time.monotonic() + 0.65 * 1500, "total": 1500, "pomodoro": True, "fase": "trabajo",
+                         "hecho": False, "descanso": 300}
+        if _MUESTRA["filas"] is None:
+            _MUESTRA["filas"] = [dict(f) for f in panel.tareas.filas]
+        filas = [dict(f) for f in _MUESTRA["filas"]]
+        abiertas = [f for f in filas if f.get("abierta")]
+        if abiertas:                     # el progreso y la marca, solo si están encendidos en esta vista previa
+            abiertas[0].update(cuenta=max(3, abiertas[0].get("cuenta") or 0),
+                               progreso={"estado": "normal", "valor": 60} if barra.ajustes.get("progreso") else None,
+                               marca=_imagen_marca(barra) if barra.ajustes.get("marcas") else "")
+        panel.tareas.poner(filas)
+    else:
+        barra._cuenta = None
+        if _MUESTRA["filas"] is not None:
+            panel.tareas.poner(_MUESTRA["filas"])
+            _MUESTRA["filas"] = None
+    barra.cuentaCambio.emit()
+
+
 def pintar(barra, panel, pedido, listo):
     """En el proceso del estudio: pone en `barra` los ajustes de `pedido` y, cuando ha
     dibujado, llama a `listo(QImage)` recortada a su módulo («~inicio»: una franja)."""
     barra.ajustes = pedido["ajustes"]
+    muestra = bool(barra.ajustes.pop(MUESTRA, False))
     barra.ajustes["posicion"] = "abajo"           # la vista previa, siempre en horizontal
     barra.ajustes["esconder"] = False
     barra.ajustes["animaciones"] = "ninguna"      # que la foto no pille nada a medio animar
     for k, v in pedido.get("extra", {}).items():
         setattr(barra, k, v)
     poner_reales(barra, panel, pedido.get("reales"))
+    poner_muestra(barra, panel, muestra)
     panel.view.setGeometry(-6000, -6000, 1920, barra.alto())
     barra._aplicar_tema(barra.ajustes["tema"])
     recorte = pedido.get("recorte", "")
@@ -116,6 +168,7 @@ def poner_reales(barra, panel, reales):
     if not reales or _REALES.get("ultimo") == reales:
         return
     _REALES["ultimo"] = reales
+    _MUESTRA["filas"] = None             # filas nuevas: lo de la muestra anterior ya no vale
 
     def url(ruta):
         if not ruta:

@@ -2223,21 +2223,30 @@ class Barra(QObject):
                    *([{"titulo": "Orden", "tipo": "botones",
                        "opciones": [{"texto": "Restablecer el orden de los botones", "hacer": self._olvidar_orden}]}] if a["orden"] else [])]
         # Lo de la columna «Rápido» (Concentración, Modo juego, Isla dinámica, Atajos) no se repite aquí.
+        def visible(texto, k, poner=None):
+            """Un interruptor de algo que se ve en la barra: al pasar el ratón, la vista previa lo
+            prueba con un ejemplo (un pomodoro, progreso y una marca: barra/menu.py, poner_muestra)."""
+            return {**marca(texto, a[k], poner or (lambda v: self._set_retoque(k, v))),
+                    "cambios": [[k, not a[k]], [menu_ajustes.MUESTRA, True]]}
+
+        # Por la parte de la barra que cambian; lo de la columna «Rápido» (Concentración, Modo juego,
+        # Isla dinámica, Atajos) no se repite aquí.
         funciones = [{"titulo": "Funciones", "tipo": "interruptores",
                       "ayuda": "Concentración, modo juego, isla dinámica y atajos (Win+1…, Win+T, Win+B) están en «Rápido», "
                                "abajo a la izquierda.",
                       "opciones": [marca("Buscador (Alt+Espacio)", a["buscador"], self._set_buscador),
                                    marca("Pincel en la barra", a["pincel"], self._set_pincel),
-                                   marca("Concentrarse durante el pomodoro", a["concentrar_pomodoro"], self._set_concentrar_pomodoro),
-                                   marca("Progreso de descargas y copias en el botón del programa", a["progreso"], self._set_progreso),
-                                   marca("Marcas de los programas sobre su icono (mensajes sin leer…)", a["marcas"], self._set_marcas),
-                                   marca("Anillo del temporizador alrededor de la hora", a["anillo_reloj"],
-                                         lambda v: self._set_retoque("anillo_reloj", v)),
-                                   marca("Color de acento sacado del fondo de pantalla", a["acento_fondo"], self._set_acento_fondo),
-                                   marca("Pilas de ventanas: el icono se apila si hay varias", a["pilas"],
-                                         lambda v: self._set_retoque("pilas", v)),
-                                   marca("La raya de la ventana activa se desliza de un botón a otro", a["marca_desliza"],
-                                         lambda v: self._set_retoque("marca_desliza", v))]},
+                                   marca("Concentrarse durante el pomodoro", a["concentrar_pomodoro"], self._set_concentrar_pomodoro)]},
+                     {"titulo": "En los botones", "tipo": "interruptores",
+                      "ayuda": "Pasa el ratón por cada una para verla en la barra de arriba, con un ejemplo.",
+                      "opciones": [visible("Progreso de descargas y copias", "progreso", self._set_progreso),
+                                   visible("Marcas de los programas sobre su icono (mensajes sin leer…)", "marcas", self._set_marcas),
+                                   visible("Pilas de ventanas: el icono se apila si hay varias", "pilas"),
+                                   visible("La raya de la ventana activa se desliza de un botón a otro", "marca_desliza")]},
+                     {"titulo": "En el reloj", "tipo": "interruptores",
+                      "opciones": [visible("Anillo del temporizador alrededor de la hora", "anillo_reloj")]},
+                     {"titulo": "Colores", "tipo": "interruptores",
+                      "opciones": [visible("Color de acento sacado del fondo de pantalla", "acento_fondo", self._set_acento_fondo)]},
                      {"titulo": "Cuánto duran los avisos de la isla", "tipo": "opciones",
                       "opciones": chips({"normal": "Unos segundos", "larga": "Más tiempo", "fija": "Hasta que los cierre"},
                                         a["isla_duracion"], self._set_isla_duracion)},
