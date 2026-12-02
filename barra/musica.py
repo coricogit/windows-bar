@@ -18,7 +18,7 @@ IID_GESTOR = "2050c4ee-11a0-57de-aed7-c97c70338245"        # ...SessionManagerSt
 IID_ASYNC = "00000036-0000-0000-c000-000000000046"         # IAsyncInfo
 SONANDO = 4
 ORDENES = {"pausa": 20, "siguiente": 16, "anterior": 17}   # su sitio en la interfaz de la sesión
-NADA = {"titulo": "", "artista": "", "sonando": False}
+NADA = {"titulo": "", "artista": "", "sonando": False, "app": "", "posicion": 0.0, "duracion": 0.0, "leido": 0.0}
 IID_ISTREAM = "0000000c-0000-0000-c000-000000000046"
 MAX_PORTADA = 4 * 1024 * 1024      # una carátula no pesa más; si sí, algo va mal
 
@@ -59,6 +59,12 @@ class Objeto:
         out = ctypes.c_int()
         _bien(method(self.p, indice, ctypes.c_void_p)(ctypes.byref(out)))
         return out.value
+
+    def largo(self, indice):
+        """Un TimeSpan (intervalos de 100 ns), en segundos."""
+        out = ctypes.c_int64()
+        _bien(method(self.p, indice, ctypes.c_void_p)(ctypes.byref(out)))
+        return out.value / 1e7
 
     def texto(self, indice):
         h = ctypes.c_void_p()
@@ -104,7 +110,29 @@ def leer(gestor):
     p = s.pedir(7).resultado()                     # TryGetMediaPropertiesAsync
     if not p:
         return dict(NADA)
-    return {"titulo": p.texto(6), "artista": p.texto(9), "sonando": s.pedir(9).entero(7) == SONANDO}
+    datos = {"titulo": p.texto(6), "artista": p.texto(9), "sonando": s.pedir(9).entero(7) == SONANDO,
+             "app": "", "posicion": 0.0, "duracion": 0.0, "leido": time.time()}
+    try:
+        datos["app"] = s.texto(6)                       # SourceAppUserModelId: «Spotify.exe» o el de la Tienda
+        t = s.pedir(8)                                  # GetTimelineProperties
+        inicio, fin, pos = t.largo(6), t.largo(7), t.largo(10)
+        if fin > inicio:
+            datos["duracion"], datos["posicion"] = fin - inicio, max(0.0, min(fin, pos) - inicio)
+    except OSError:                                     # hay reproductores que no la dan
+        pass
+    return datos
+
+
+def mismo(a, b):
+    """¿Lo mismo para la barra? La posición cuenta solo si salta (alguien movió la canción): si no,
+    la barra la calcula sola y no hace falta avisar cada vuelta."""
+    if a is None or b is None:
+        return a is b
+    quitar = ("posicion", "leido")
+    if {k: v for k, v in a.items() if k not in quitar} != {k: v for k, v in b.items() if k not in quitar}:
+        return False
+    esperada = a.get("posicion", 0) + ((b.get("leido", 0) - a.get("leido", 0)) if a.get("sonando") else 0)
+    return abs(b.get("posicion", 0) - esperada) < 3
 
 
 def portada(gestor):
@@ -173,7 +201,7 @@ class Musica:
                 gestor, datos, fallos = None, dict(NADA), fallos + 1
                 if fallos > 5:
                     time.sleep(min(60, fallos))
-            if datos != self._ultimo:
+            if not mismo(self._ultimo, datos):
                 self._ultimo = datos
                 self.avisar(datos)
 

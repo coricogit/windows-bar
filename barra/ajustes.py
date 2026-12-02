@@ -26,6 +26,9 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
            "funciones_1_1": True,
            # Tema → Preajustes: lo que tenías antes de elegir uno (barra/preajustes.py).
            "mi_preajuste": {},
+           # El panel de control (clic en el volumen o la red): "tarjetas", "lista" o "windows" (el de Windows);
+           # el calendario: "tarjeta", "hoy" o "hora"; y el botón Inicio: "windows" o "barra" (el menú propio).
+           "panel": "tarjetas", "calendario": "tarjeta", "inicio": "windows",
            # Bandeja como Windows 11: todo icono va tras la flecha salvo los de «visibles» (si no, al revés: «ocultos»).
            "bandeja_windows": True, "visibles": [],
            "opacidades": {},
@@ -80,6 +83,10 @@ def normalizar(d, temas, formatos):
     a["orden"] = list(dict.fromkeys(sin_version(c) for c in a["orden"] if isinstance(c, str)))
     a["medidores"] = [m for m in ("cpu", "ram", "gpu") if m in a["medidores"]]
     a["espacios"] = [e for e in a["espacios"] if espacio_valido(e)][:MAX_ESPACIOS]
+    for k, validos in (("panel", ("tarjetas", "lista", "windows")), ("calendario", ("tarjeta", "hoy", "hora")),
+                       ("inicio", ("windows", "barra"))):
+        if a[k] not in validos:
+            a[k] = DEFECTO[k]
     if isinstance(d, dict) and d and not d.get("funciones_1_1"):
         for k in FUNCIONES_1_1:
             a[k] = True

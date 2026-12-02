@@ -658,10 +658,11 @@ Loader {
 " : "")
              + (barra.datos.bateriaPct >= 0 ? "Batería " + barra.datos.bateriaPct + " %" + (barra.datos.cargando ? " (cargando)" : "") + "
 " : "")
-             + (mod.tema.glifos ? "Volumen " + barra.datos.volumen + " % · " : "") + "Clic: ajustes rápidos · Rueda: volumen · Clic central: silencio"
+             + (mod.tema.glifos ? "Volumen " + barra.datos.volumen + " % · " : "") + "Clic: panel de control · Rueda: volumen · Clic central: silencio"
       onPulsado: function(b) {
         if (b === Qt.RightButton) barra.menu()
-        else barra.accion(b === Qt.MiddleButton ? "silencio" : "rapidos")
+        else if (b === Qt.MiddleButton) barra.accion("silencio")
+        else { var p = mapToGlobal(width / 2, height / 2); barra.abrir_control(p.x, p.y) }
       }
       onRueda: function(p) { barra.accion(p > 0 ? "mas" : "menos") }
     }

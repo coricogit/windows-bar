@@ -30,7 +30,7 @@ from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRe
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QFileIconProvider, QInputDialog, QMenu, QMessageBox, QWidget  # noqa: E402
 
-from barra import (estante, preajustes, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, calendario, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
+from barra import (controles, emergente, estante, preajustes, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, calendario, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
                    vidrio, vista as previa, win)
 
 DATOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas")
@@ -380,6 +380,7 @@ class Barra(QObject):
         self._estante = estante.Lista(os.path.join(DATOS, "estante.json"), os.path.join(DATOS, "estante"))
         self._estante_vista, self._arrastra_archivos, self._estante_ejemplo = None, False, False
         self._t_arrastre = QTimer(self, singleShot=True, interval=500, timeout=self._fin_arrastre)
+        self._control = self._controles = None          # el panel de control, al abrirlo la primera vez
         self._t_colocar = QTimer(self, interval=700, timeout=self._colocar_lanzados)
         self._momento = self._que_momento()
         self._historia = {"cpu": [], "ram": [], "gpu": []}
@@ -2601,6 +2602,7 @@ class Barra(QObject):
         else:
             lista.append(nuevo)
         self._guardar()
+        self.temaCambio.emit()                  # los espacios del panel de control
         self._contar(f"Espacio «{nombre}» guardado", ", ".join(p["nombre"] for p in programas_[:4])
                      + (f" y {len(programas_) - 4} más" if len(programas_) > 4 else ""))
 
@@ -2667,6 +2669,7 @@ class Barra(QObject):
         if 0 <= cual < len(self.ajustes["espacios"]):
             del self.ajustes["espacios"][cual]
             self._guardar()
+            self.temaCambio.emit()
 
     def _poner_espacio(self, cual, k, v):
         if 0 <= cual < len(self.ajustes["espacios"]):
@@ -2725,6 +2728,51 @@ class Barra(QObject):
         self.ajustes["estante"] = si
         self._guardar()
         self.estanteCambio.emit()
+
+    # ----- panel de control (barra/controles.py, qml/Control.qml) -----
+    estiloPanel = Property(str, lambda self: self.ajustes["panel"], notify=temaCambio)
+    modoJuego = Property(bool, lambda self: self.ajustes["modo_juego"], notify=animarCambio)
+    nombresEspacios = Property("QVariantList", lambda self: [e["nombre"] for e in self.ajustes["espacios"]][:6], notify=temaCambio)
+
+    @Slot()
+    def alternar_juego(self):
+        self._set_juego(not self.ajustes["modo_juego"])
+        self.animarCambio.emit()
+
+    @Slot()
+    def sistema_pronto(self):
+        """El volumen cambió desde el panel: la barra lo enseña ya, sin esperar a su vuelta."""
+        QTimer.singleShot(60, self._sistema)
+
+    @Slot(float, float)
+    def abrir_control(self, x, y):
+        if self.ajustes["panel"] == "windows" or self.vista:
+            self.accion("rapidos")
+            return
+        self._quitar_previa()
+        try:
+            if self._control is None:
+                self._controles = controles.Controles(self)
+                self._control = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "Control.qml"),
+                                                    {"control": self._controles, "barra": self}, "Panel de control")
+            if self._control.visible() or time.monotonic() - self._control.cerrado < 0.3:
+                self._control.ocultar()
+                return
+            self._controles.pagina("")
+            self._controles.leer()
+            self._control.mostrar(self.sitio(x, y))
+        except Exception:
+            registrar("panel de control")
+            self.accion("rapidos")
+
+    def cerrar_control(self):
+        if self._control is not None:
+            self._control.ocultar()
+
+    def _set_panel(self, k):
+        self.ajustes["panel"] = k
+        self._guardar()
+        self.temaCambio.emit()
 
     def _menu_espacios(self, donde=None):
         """Clic derecho en Inicio (con algún espacio guardado) y Win+Alt+Q: los espacios y, al final, el
