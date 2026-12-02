@@ -198,8 +198,8 @@ Item {
     readonly property bool resaltada: tarea.activa && !(tarea.tema.marcaDesliza && !tarea.v)
     Rectangle {
       id: raya
-      width: indicador.resaltada ? 16 : 6
-      height: tarea.tema.compacto ? 2 : 3
+      width: indicador.resaltada ? 24 : 6
+      height: (tarea.tema.compacto ? 2 : 3) + (indicador.resaltada ? 1 : 0)
       radius: tarea.tema.pixelado ? 0 : height / 2
       color: indicador.resaltada ? (tarea.c.acento_grafico || tarea.c.acento) : tarea.c.tenue      // una marca, no texto: basta 3:1 (temas.con_accesible)
       Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }

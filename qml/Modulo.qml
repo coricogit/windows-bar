@@ -271,15 +271,15 @@ Loader {
         onVisibleChanged: if (visible) Qt.callLater(function() { marca.vio = marca.visible }); else vio = false
         // El centro de la raya del botón: con varias ventanas, el indicador corre 2 px a la izquierda.
         readonly property real centro: a ? a.x + a.width / 2 - (a.cuenta > 1 ? 2 : 0) : 0
-        property real izq: centro - 8
-        property real der: centro + 8
+        property real izq: centro - 12          // la raya de la activa mide 24 (Tarea.qml)
+        property real der: centro + 12
         Behavior on izq { enabled: marca.vio && barra.mover
           SpringAnimation { spring: marca.aLaDerecha ? 1.6 : 4.5; damping: marca.aLaDerecha ? 0.32 : 0.42; epsilon: 0.3 } }
         Behavior on der { enabled: marca.vio && barra.mover
           SpringAnimation { spring: marca.aLaDerecha ? 4.5 : 1.6; damping: marca.aLaDerecha ? 0.42 : 0.32; epsilon: 0.3 } }
         x: Math.min(izq, der)
         width: Math.max(6, Math.abs(der - izq))
-        height: mod.tema.compacto ? 2 : 3
+        height: mod.tema.compacto ? 3 : 4
         y: a ? a.y + a.height - (mod.tema.compacto ? 0 : 2) - height : 0
         radius: mod.tema.pixelado ? 0 : height / 2
         color: (mod.c.acento_grafico || mod.c.acento)          // una marca, no texto: basta 3:1
@@ -364,16 +364,16 @@ Loader {
       onSonandoChanged: if (sonando) reciente = true; else recoger.restart()
       Timer { id: recoger; interval: 8000; onTriggered: if (!parent.sonando) parent.reciente = false }
       readonly property bool hay: barra.cancion.titulo !== "" && barra.conCava && (sonando || reciente)
-      width: mod.v ? mod.alto : hay ? 122 : 0
+      width: mod.v ? mod.alto : hay ? (mod.tema.dock ? 70 : 122) : 0       // en el dock, compacto (Cava: 60)
       height: mod.v ? (hay ? 40 : 0) : mod.alto
       clip: true
       Behavior on width { enabled: barra.mover; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
       Cava {
         anchors.centerIn: parent
         tema: mod.tema
-        cuantas: mod.v ? 8 : 16
+        cuantas: mod.v ? 8 : mod.tema.dock ? 10 : 16
         visible: parent.hay
-        width: mod.v ? mod.alto - 14 : 112
+        width: mod.v ? mod.alto - 14 : mod.tema.dock ? 60 : 112
         height: mod.v ? 30 : Math.min(32, mod.alto - 8)
       }
       Aviso { texto: "Clic: pausar o seguir · Rueda: anterior o siguiente"; fuente: zc }
@@ -564,7 +564,7 @@ Loader {
           font.pixelSize: 11
           font.bold: false
           color: mod.c.texto
-          text: mod.v ? (barra.bandejaAbierta ? "\uE70E" : "\uE70D") : (barra.bandejaAbierta ? "\uE76C" : "\uE76B")
+          text: mod.v ? (barra.bandejaAbierta ? "\uE70E" : "\uE70D") : (barra.bandejaAbierta ? "\uE70D" : "\uE70E")
         }
         Aviso { texto: barra.bandejaAbierta ? "Plegar" : "Iconos ocultos: " + barra.ocultos; fuente: zf }
         MouseArea {
