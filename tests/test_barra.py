@@ -1040,6 +1040,11 @@ class Ajustes(unittest.TestCase):
             self.assertFalse(ajustes.normalizar({}, self.T, self.F)[k], k)
             self.assertTrue(ajustes.normalizar({k: True}, self.T, self.F)[k], k)
 
+    def test_opacidad_por_tema(self):
+        a = ajustes.normalizar({"opacidades": {"bosque": 50, "tokyo": 140, "raro": 30, "liquid": True}}, self.T, self.F)
+        self.assertEqual(a["opacidades"], {"bosque": 50, "tokyo": 100})          # solo temas que existen, de 0 a 100
+        self.assertEqual(ajustes.normalizar({}, self.T, self.F)["opacidades"], {})
+
     def test_bandeja_como_windows(self):
         a = ajustes.normalizar({}, self.T, self.F)
         self.assertTrue(a["bandeja_windows"])

@@ -504,7 +504,16 @@ class Barra(QObject):
     def _necesita_fondo(self):
         t = self.temas[self._elegido]
         return (t["dinamico"] or t["vidrio"] or t["adapta"] or t["translucida"] or self.ajustes["icono"] == "fondo"
-                or self.ajustes["acento_fondo"])
+                or self.ajustes["acento_fondo"] or self._opacidad() < 100)
+
+    def _opacidad(self, ident=None):
+        """La opacidad del tema: la elegida para él (Forma → Opacidad) o, si no, la de siempre: la general
+        en los temas translúcidos y opaca en los demás. Por debajo de 100, un tema opaco pasa a vidrio."""
+        ident = ident or self._elegido
+        propia = self.ajustes["opacidades"].get(ident)
+        if propia is not None:
+            return propia
+        return self.ajustes["opacidad"] if self.temas[ident]["translucida"] else 100
 
     def _actualizar_camaleon(self, avisar=True):
         if not self._necesita_fondo():
@@ -536,7 +545,7 @@ class Barra(QObject):
                  self.vista, self._es_estudio, repr(self._contraste), repr(self._apariencia), repr(self._camaleon),
                  id(self._pix_fondo), len(self._pix_fondo),
                  repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"], a["formatos"].get(self._elegido),
-                       a["opacidad"], a["disenos"], a["sistema"], a["iconos"], a["icono"],
+                       self._opacidad(), a["disenos"], a["sistema"], a["iconos"], a["icono"],
                        a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["halo"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"]]))
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
@@ -551,9 +560,12 @@ class Barra(QObject):
         t = temas.con_momento(t, self._momento)
         t = temas.con_variante(t, self.ajustes["variantes"].get(self._elegido, "tema"))
         t = temas.con_integrado(t, self.ajustes["integrado"])
+        op = self._opacidad()
+        if op < 100 and not t["translucida"]:      # un tema opaco con su opacidad bajada: vidrio, con su dibujo encima
+            t = {**t, "translucida": True}
         detras = temas.brillo_de_lado(self._pix_fondo, self.ajustes["posicion"]) if t["translucida"] else 0
         t = temas.con_windows_y_opacidad(t, self._apariencia, self.ajustes["formatos"].get(self._elegido, "tema"),
-                                         self.ajustes["opacidad"], detras)
+                                         op, detras)
         t = temas.con_posicion(t, self.ajustes["posicion"])
         # Lo elegido en Widgets manda sobre el formato y la posición.
         t = temas.con_widgets(t, self.ajustes["disenos"], self.ajustes["sistema"])
@@ -579,7 +591,7 @@ class Barra(QObject):
         Con acrílico, el fondo promediado (lo difumina); sin él se ve nítido: píxel a píxel."""
         if not t["translucida"] or self.ajustes["esconder"] or not self._pix_fondo:
             return None
-        acrilico = bool(self.ajustes["acrilico"] and 0 < self.ajustes["opacidad"] < 100)      # como en _con_retoques
+        acrilico = bool(self.ajustes["acrilico"] and 0 < self._opacidad() < 100)      # como en _con_retoques
         return temas.fondo_detras(self._pix_suave if acrilico else self._pix_fondo, self.ajustes["posicion"])
 
     def _con_retoques(self, t):
@@ -587,7 +599,7 @@ class Barra(QObject):
         rayas entre zonas del dock (pestaña Forma)."""
         a = self.ajustes
         # Translúcida: el acrílico crece con la opacidad; en «Transparente» no hay (se ve todo lo de detrás).
-        op = a["opacidad"] if t["translucida"] else 100
+        op = self._opacidad() if t["translucida"] else 100
         acrilico = bool(a["acrilico"] and t["translucida"] and 0 < op < 100 and not self._contraste)
         halo = ""
         if a["halo"] and t.get("fondoUrl") and not t["vertical"] and not self._contraste:
@@ -631,10 +643,11 @@ class Barra(QObject):
         self._zonas_vidrio()
 
     def _set_opacidad(self, n):
-        self.ajustes["opacidad"] = n
+        self.ajustes["opacidades"][self._elegido] = n
         self._guardar()
         self._actualizar_camaleon(avisar=False)
         self.temaCambio.emit()
+        self._zonas_vidrio()             # de opaca a vidrio (o al revés): el difuminado de detrás, sí o no
 
     def _set_iconos(self, cual):
         self.ajustes["iconos"] = cual
@@ -2172,8 +2185,10 @@ class Barra(QObject):
                  {"titulo": "Colores de " + t["nombre"], "tipo": "colores",
                   "opciones": [op(n, k == variante, lambda k=k: self._set_variante(k), [["variantes." + el, k]], muestra=muestras(k))
                                for k, n in temas.VARIANTES.items()]},
-                 *([{"titulo": "Opacidad", "tipo": "opciones",
-                     "opciones": chips(temas.OPACIDADES, a["opacidad"], self._set_opacidad, "opacidad")}] if t["translucida"] else []),
+                 {"titulo": "Opacidad de " + t["nombre"], "tipo": "opciones",
+                  "ayuda": "" if self.temas[el]["translucida"] else "Por debajo de «Opaca», la barra pasa a vidrio: "
+                                                                     "tu escritorio difuminado detrás y el dibujo del tema encima.",
+                  "opciones": chips(temas.OPACIDADES, self._opacidad(), self._set_opacidad, "opacidades." + el)},
                  *([{"titulo": "Vidrio", "tipo": "opciones",
                      "opciones": chips(vidrio.NOMBRES, a["vidrio"], self._set_vidrio)}] if t["vidrio"] else []),
                  {"titulo": "Animaciones", "tipo": "opciones",

@@ -19,7 +19,8 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
            "progreso": True, "anillo_reloj": False, "acento_fondo": False, "pilas": False,
            "marca_desliza": False, "marcas": True,
            # Bandeja como Windows 11: todo icono va tras la flecha salvo los de «visibles» (si no, al revés: «ocultos»).
-           "bandeja_windows": True, "visibles": []}
+           "bandeja_windows": True, "visibles": [],
+           "opacidades": {}}         # por tema; sin ella, la general («opacidad») en los translúcidos y opaca en los demás
 
 
 RETIRADOS = ("claudito",)
@@ -44,6 +45,8 @@ def normalizar(d, temas, formatos):
     if not tiempo.ciudad_valida(a["ciudad"]):
         a["ciudad"] = {}
     a["opacidad"] = max(0, min(100, int(a["opacidad"])))
+    a["opacidades"] = {t: max(0, min(100, int(n))) for t, n in a["opacidades"].items()
+                       if t in temas and isinstance(n, (int, float)) and not isinstance(n, bool)}
     a["quitados"] = list(dict.fromkeys(sin_version(q) for q in a["quitados"] if isinstance(q, str)))
     a["ocultos"] = list(dict.fromkeys(c for c in a["ocultos"] if isinstance(c, str)))[:MAX_ORDEN]
     a["visibles"] = list(dict.fromkeys(c for c in a["visibles"] if isinstance(c, str)))[:MAX_ORDEN]
