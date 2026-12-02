@@ -1504,6 +1504,17 @@ class Pantalla(unittest.TestCase):
         viejo.vaciar("")
         self.assertEqual(viejo.todos, [])
 
+    def test_inicio_elige_programas(self):
+        from barra import inicio
+        fijos = [{"clave": "a", "exe": "C:\a.exe", "nombre": "Alfa", "ruta": ""}, {"clave": "a", "exe": "C:\a.exe", "nombre": "Alfa", "ruta": ""}]
+        apps_ = [{"id": "x!X", "nombre": "Equis"}, {"id": "y!Y", "nombre": "Ye"}, {"id": "z!Z", "nombre": "alfa"}]
+        r = inicio.elegir_apps(fijos, apps_, {"y!Y": 9, "x!X": 2, "z!Z": 5, "no!existe": 50})
+        self.assertEqual([x["nombre"] for x in r], ["Alfa", "Ye", "Equis"])      # anclados; luego lo más usado, sin repetir
+        self.assertEqual(len(inicio.elegir_apps([], [{"id": str(i), "nombre": str(i)} for i in range(40)],
+                                                {str(i): i for i in range(40)})), inicio.MAX_APPS)
+        self.assertEqual(inicio.recientes(os.path.join(tempfile.gettempdir(), "no-existe-xyz")), [])
+        self.assertEqual(set(inicio.ENERGIA), {"bloquear", "suspender", "reiniciar", "apagar", "salir"})
+
     def test_red_glifos(self):
         g = red.glifo_red
         self.assertEqual(g({"tipo": "wifi", "internet": True, "senal": 90}), "")

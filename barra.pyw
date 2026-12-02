@@ -30,7 +30,7 @@ from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRe
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QFileIconProvider, QInputDialog, QMenu, QMessageBox, QWidget  # noqa: E402
 
-from barra import (avisos, control, controles, emergente, estante, preajustes, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
+from barra import (avisos, control, controles, emergente, inicio as menu_inicio, estante, preajustes, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
                    vidrio, vista as previa, win)
 
 DATOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas")
@@ -374,7 +374,8 @@ class Barra(QObject):
         self._animar = True
         self._titulo, self._tono_activo, self._progreso_reloj = "", "", {}
         self._aviso_reloj, self._aviso_reloj_py, self._aviso_reloj_n = {}, None, 0
-        self.avisos = avisos.Historial(os.path.join(DATOS, "avisos.json"), guardar=not vista)
+        # La vista (capturas, el estudio del menú) no lee ni guarda los tuyos.
+        self.avisos = avisos.Historial("" if vista else os.path.join(DATOS, "avisos.json"), guardar=not vista)
         self._fin_aviso_reloj = self._queda_aviso_reloj = 0.0
         self._t_aviso_reloj = QTimer(self, singleShot=True, timeout=self.cerrar_aviso_reloj)
         self._por_colocar = {}           # espacios: clave del programa -> (sitio, ventanas de antes, hasta cuándo)
@@ -384,6 +385,7 @@ class Barra(QObject):
         self._t_arrastre = QTimer(self, singleShot=True, interval=500, timeout=self._fin_arrastre)
         self._control = self._controles = None          # el panel de control, al abrirlo la primera vez
         self._lista_avisos, self._donde_hora = None, None
+        self._inicio = self._inicio_datos = self._donde_inicio = None
         self._t_colocar = QTimer(self, interval=700, timeout=self._colocar_lanzados)
         self._momento = self._que_momento()
         self._historia = {"cpu": [], "ram": [], "gpu": []}
@@ -1984,7 +1986,7 @@ class Barra(QObject):
         if que == "menu_inicio" and self.ajustes["espacios"]:      # con espacios, primero ellos (y Win+X al final)
             QTimer.singleShot(0, self._menu_espacios)
             return
-        teclas = {"inicio": (0x5B,), "buscar": (0x5B, 0x53), "rapidos": (0x5B, 0x41), "avisos": (0x5B, 0x4E), "widgets": (0x5B, 0x57),
+        teclas = {"inicio": (0x5B,), "configuracion": (0x5B, 0x49), "buscar": (0x5B, 0x53), "rapidos": (0x5B, 0x41), "avisos": (0x5B, 0x4E), "widgets": (0x5B, 0x57),
                   "menu_inicio": (0x5B, 0x58), "vista": (0x5B, 0x09),
                   "escritorio_nuevo": (0x5B, 0x11, 0x44), "escritorio_sig": (0x5B, 0x11, 0x27), "escritorio_ant": (0x5B, 0x11, 0x25), "silencio": (0xAD,), "menos": (0xAE,), "mas": (0xAF,)}
         if que in teclas:
@@ -2040,6 +2042,51 @@ class Barra(QObject):
             self._otro_pomodoro()
         else:
             self._empezar_cuenta(int(minutos) * 60)
+
+    # ----- el menú Inicio de la barra (barra/inicio.py, qml/Inicio.qml) -----
+    @Slot(float, float)
+    def abrir_inicio(self, x, y):
+        """Clic en Inicio: el menú de la barra (Funciones → Botón Inicio) o el de Windows."""
+        self._donde_inicio = (x, y)
+        if self.ajustes["inicio"] != "barra" or self.vista:
+            self.accion("inicio")
+            return
+        self._quitar_previa()
+        try:
+            if self._inicio is None:
+                self._inicio_datos = menu_inicio.Inicio(self)
+                self._inicio = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "Inicio.qml"),
+                                                   {"barra": self, "inicio": self._inicio_datos}, "Inicio")
+            if self._inicio.visible() or time.monotonic() - self._inicio.cerrado < 0.3:
+                self._inicio.ocultar()
+                return
+            if not self._apps_lista or time.monotonic() - self._apps_hora > 30:
+                self._leer_apps()
+            self._inicio_datos.leer()
+            self._inicio.mostrar(self.sitio(x, y))
+        except Exception:
+            registrar("menú Inicio")
+            self.accion("inicio")
+
+    def cerrar_inicio(self):
+        if self._inicio is not None:
+            self._inicio.ocultar()
+
+    @Slot(str)
+    def control_desde_inicio(self, pagina):
+        """Los controles de abajo del Inicio: el panel de control, en su página, junto al botón Inicio."""
+        self.cerrar_inicio()
+        x, y = self._donde_inicio or (QCursor.pos().x(), QCursor.pos().y())
+        if self.ajustes["panel"] == "windows":
+            self.accion("rapidos")
+            return
+        self.abrir_control(x, y)
+        if self._controles is not None and pagina:
+            self._controles.pagina(pagina)
+
+    def _set_inicio(self, k):
+        self.ajustes["inicio"] = k
+        self._guardar()
 
     def _set_calendario(self, k):
         self.ajustes["calendario"] = k
@@ -2528,6 +2575,14 @@ class Barra(QObject):
                                    visible("Marcas de los programas sobre su icono (mensajes sin leer…)", "marcas", self._set_marcas),
                                    visible("Pilas de ventanas: el icono se apila si hay varias", "pilas"),
                                    visible("La raya de la ventana activa se desliza de un botón a otro", "marca_desliza")]},
+                     {"titulo": "Panel de control (clic en el volumen o la red)", "tipo": "opciones",
+                      "opciones": chips({"tarjetas": "Tarjetas", "lista": "Lista", "windows": "El de Windows"}, a["panel"], self._set_panel)},
+                     {"titulo": "Calendario (clic en la hora)", "tipo": "opciones",
+                      "opciones": chips({"tarjeta": "Tarjeta", "hoy": "Con «Hoy» al lado", "hora": "Sale de la hora"},
+                                        a["calendario"], self._set_calendario)},
+                     {"titulo": "Botón Inicio", "tipo": "opciones",
+                      "ayuda": "«El de la barra»: tus programas, espacios, recientes y controles. La tecla Windows sigue abriendo el de Windows.",
+                      "opciones": chips({"windows": "El de Windows", "barra": "El de la barra"}, a["inicio"], self._set_inicio)},
                      {"titulo": "Junto a la bandeja", "tipo": "interruptores",
                       "ayuda": "Arrastra archivos o un texto a un hueco de la barra: se quedan en el estante hasta que "
                                "los arrastres a otro sitio. También enseña tus últimas descargas.",
@@ -2942,7 +2997,7 @@ class Barra(QObject):
         """Mientras haya algo de la barra abierto, no se esconde."""
         return bool(QApplication.activePopupWidget() or self._arrastre
                     or any(x is not None and x.isVisible() for x in (self.previa, self._ajustes_vista))
-                    or any(e is not None and e.visible() for e in (self._calendario, self._control, self._lista_avisos)))
+                    or any(e is not None and e.visible() for e in (self._calendario, self._control, self._lista_avisos, self._inicio)))
 
     def _vigilar_raton(self):
         pos = QCursor.pos()

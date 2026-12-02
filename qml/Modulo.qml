@@ -24,7 +24,10 @@ Loader {
       colores: mod.c
       ancho: mod.tema.burbujas ? mod.alto : mod.tema.compacto ? 30 : 38
       ayuda: "Inicio · Clic central: buscar · Rueda: cambiar de tema (" + mod.tema.nombre + ")"
-      onPulsado: function(b) { barra.accion(b === Qt.RightButton ? "menu_inicio" : b === Qt.MiddleButton ? "buscador" : "inicio") }
+      onPulsado: function(b) {
+        if (b === Qt.LeftButton) { var p = botonInicio.mapToGlobal(width / 2, height / 2); barra.abrir_inicio(p.x, p.y) }
+        else barra.accion(b === Qt.RightButton ? "menu_inicio" : "buscador")
+      }
       onRueda: function(p) { barra.girar_tema(-p) }
       Rectangle {        // Burbujas: también en su círculo, como los programas
         visible: mod.tema.burbujas
