@@ -36,6 +36,7 @@ FocusScope {
       Qt.callLater(function() { raiz.restaurando = false })
     }
     function onConfirmarPedido(ident, texto, boton) { confirma.abrir(ident, texto, boton) }
+    function onIrPedido(ci) { raiz.elegirCategoria(ci) }
   }
   Keys.onEscapePressed: if (confirma.visible) confirma.cerrar(); else menu.cerrar()
   Keys.onPressed: function(e) {

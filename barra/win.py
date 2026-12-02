@@ -62,6 +62,8 @@ _sig(user32, "GetAsyncKeyState", ctypes.c_short, ctypes.c_int)
 _sig(user32, "SystemParametersInfoW", w.BOOL, w.UINT, w.UINT, ctypes.c_void_p, w.UINT)
 _sig(user32, "IsZoomed", w.BOOL, w.HWND)
 _sig(user32, "GetAncestor", w.HWND, w.HWND, w.UINT)
+_sig(user32, "GetWindowPlacement", w.BOOL, w.HWND, ctypes.c_void_p)
+_sig(user32, "SetWindowPlacement", w.BOOL, w.HWND, ctypes.c_void_p)
 _sig(user32, "SetWindowPos", w.BOOL, w.HWND, w.HWND, *[ctypes.c_int] * 4, w.UINT)
 _sig(user32, "GetCursorPos", w.BOOL, _P(w.POINT))
 _sig(user32, "keybd_event", None, w.BYTE, w.BYTE, w.DWORD, ctypes.c_size_t)
@@ -203,6 +205,35 @@ def activate(hwnd):
         user32.keybd_event(0x12, 0, 0, 0)
         user32.keybd_event(0x12, 0, 2, 0)
         user32.SetForegroundWindow(hwnd)
+
+
+class WINDOWPLACEMENT(ctypes.Structure):
+    _fields_ = [("length", w.UINT), ("flags", w.UINT), ("showCmd", w.UINT), ("ptMinPosition", w.POINT),
+                ("ptMaxPosition", w.POINT), ("rcNormalPosition", w.RECT)]
+
+
+def colocacion(hwnd):
+    """Dónde está la ventana para volver a ponerla ahí: [izquierda, arriba, derecha, abajo, estado], con el
+    rectángulo de cuando no está maximizada ni minimizada y el estado de ShowWindow (3: maximizada);
+    [] si no se puede leer."""
+    p = WINDOWPLACEMENT(length=ctypes.sizeof(WINDOWPLACEMENT))
+    if not user32.GetWindowPlacement(hwnd, ctypes.byref(p)):
+        return []
+    r = p.rcNormalPosition
+    estado = 3 if p.showCmd == 3 else 1          # minimizada: al abrir el espacio, a la vista
+    return [r.left, r.top, r.right, r.bottom, estado]
+
+
+def poner_colocacion(hwnd, sitio):
+    """Lo contrario de colocacion(); no hace nada con un sitio vacío o raro."""
+    if not (isinstance(sitio, list) and len(sitio) == 5 and all(isinstance(v, int) for v in sitio)):
+        return False
+    l, t, r, b, estado = sitio
+    if r - l < 50 or b - t < 50:
+        return False
+    p = WINDOWPLACEMENT(length=ctypes.sizeof(WINDOWPLACEMENT), showCmd=3 if estado == 3 else 1)
+    p.rcNormalPosition = w.RECT(l, t, r, b)
+    return bool(user32.SetWindowPlacement(hwnd, ctypes.byref(p)))
 
 
 def encima(hwnd):

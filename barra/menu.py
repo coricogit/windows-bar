@@ -429,6 +429,7 @@ class Menu(QObject):
     pulsado = Signal(object)                    # la opción pulsada (con sus funciones)
     confirmarPedido = Signal(str, str, str)     # id, qué va a pasar, el texto del botón
     deshacerCambio = Signal()
+    irPedido = Signal(int)                      # abrir el menú en esa categoría (ir_a)
 
     def __init__(self, datos, estudio, carpeta, almacen, fabrica=None, estado=None):
         """`datos()` da el menú con funciones de Python (barra.pyw, _datos_menu). `estudio`
@@ -604,6 +605,13 @@ class Menu(QObject):
         if self._deshacer is not None:
             self._deshacer, self._texto_deshacer = None, ""
             self.deshacerCambio.emit()
+
+    def ir_a(self, titulo):
+        """Que el menú pase a la categoría con ese título (los espacios desde el clic derecho en Inicio)."""
+        for ci, cat in enumerate(self._datos.get("categorias", [])):
+            if cat.get("titulo") == titulo:
+                self.irPedido.emit(ci)
+                return
 
     @Slot(int)
     def categoria(self, ci):

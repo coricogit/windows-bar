@@ -710,6 +710,11 @@ class Atajos(unittest.TestCase):
             self.assertEqual(self.pulsa("T", True, **k), (False, None))
             self.assertEqual(self.pulsa("B", True, **k), (False, None))
 
+    def test_espacios_con_win_alt_q(self):
+        self.assertEqual(self.pulsa("Q", True, alt=True), (True, {"op": "espacios"}))
+        self.assertEqual(self.pulsa("Q", True), (False, None))                    # Win+Q sigue siendo de Windows
+        self.assertEqual(self.pulsa("Q", True, alt=True, ctrl=True), (False, None))
+
     def test_elegir_con_flechas(self):
         self.assertEqual(self.pulsa("T", True), (True, {"op": "mover", "lista": "tareas", "paso": 1}))
         self.assertEqual(self.pulsa("T", True, mayus=True)[1]["paso"], -1)
@@ -1309,6 +1314,15 @@ class Pantalla(unittest.TestCase):
         self.assertEqual(temas.con_busqueda(solo, True)["modulos"]["izquierda"], [["inicio", "buscar"], ["tareas"]])
         centrado = temas.con_alineacion({**con, "modulos": {**con["modulos"], "centro": []}, "unica": False}, True)
         self.assertEqual(centrado["modulos"]["centro"], [["inicio", "buscar", "tareas"]])
+
+    def test_buscador_espacios(self):
+        r = buscador.resultados("jug", [], espacios=["Jugar", "Programar"])
+        self.assertEqual([x["id"] for x in r if x["tipo"] == "espacio"], ["Jugar"])
+        todos = buscador.resultados("espacio", [], espacios=["Jugar", "Programar"])
+        self.assertEqual({x["id"] for x in todos if x["tipo"] == "espacio"}, {"Jugar", "Programar"})
+        self.assertIn("guardar_espacio", [x["tipo"] for x in todos])
+        self.assertNotIn("guardar_espacio", [x["tipo"] for x in buscador.resultados("jug", [], espacios=["Jugar"])])
+        self.assertTrue(buscador.abrir({"tipo": "espacio", "id": "Jugar", "nombre": "x"}))      # lo abre la barra
 
     def test_buscador_resultados(self):
         lista = [{"nombre": "Steam", "id": "s"}, {"nombre": "Spotify", "id": "sp"}, {"nombre": "Terminal", "id": "t"}]

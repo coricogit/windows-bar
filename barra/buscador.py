@@ -181,9 +181,10 @@ def calcular(texto):
     return f"{r:,}".replace(",", " ") if isinstance(r, int) else f"{r:.10g}"
 
 
-def resultados(texto, apps, usos=None, ventanas=(), pomodoro=(25, 5)):
+def resultados(texto, apps, usos=None, ventanas=(), pomodoro=(25, 5), espacios=()):
     """Lo que se enseña para `texto`: [{"tipo", "nombre", "detalle", ...}], lo mejor primero.
-    `ventanas`: las abiertas, [{"id" (hwnd), "nombre" (el programa), "titulo", "icono"}]."""
+    `ventanas`: las abiertas, [{"id" (hwnd), "nombre" (el programa), "titulo", "icono"}];
+    `espacios`: los nombres de los espacios guardados."""
     usos = usos or {}
     consulta = normalizar(texto.strip())
     out = []
@@ -199,6 +200,12 @@ def resultados(texto, apps, usos=None, ventanas=(), pomodoro=(25, 5)):
         out.append({"tipo": "ajustes_barra", "nombre": "Ajustes de la barra", "detalle": "Intro: abrir"})
     if consulta and any(p.startswith(consulta) or consulta.startswith(p) for p in _PALABRAS_CONCENTRAR) and len(consulta) >= 3:
         out.append({"tipo": "concentracion", "nombre": "Modo concentración", "detalle": "Intro: activar o quitar"})
+    for nombre in espacios:                  # «jugar» abre el espacio Jugar; «espacio» los da todos
+        p = puntuar(consulta, nombre, "espacio")
+        if p >= 50 or (len(consulta) >= 3 and "espacio".startswith(consulta)):
+            out.append({"tipo": "espacio", "id": nombre, "nombre": "Espacio: " + nombre, "detalle": "Intro: abrir sus programas"})
+    if len(consulta) >= 3 and ("espacio".startswith(consulta) or consulta.startswith("guardar esp")):
+        out.append({"tipo": "guardar_espacio", "nombre": "Guardar lo abierto como espacio", "detalle": "Intro: ponerle nombre"})
     cuenta = calcular(texto)
     if cuenta is not None:
         out.append({"tipo": "cuenta", "nombre": "= " + cuenta, "detalle": "Intro: copiar", "valor": cuenta.replace(" ", "")})
@@ -305,7 +312,7 @@ class Buscador(QWidget):
         """`icono(r)` da la QImage de un resultado (o None); `al_usar(r)` apunta lo que se abre."""
         super().__init__(None, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         self._icono, self._al_usar = icono, al_usar
-        self.apps, self.usos, self.ventanas, self.pomodoro = [], {}, [], (25, 5)
+        self.apps, self.usos, self.ventanas, self.pomodoro, self.espacios = [], {}, [], (25, 5), []
         self._res, self._sel, self._encima = [], 0, -1
         self._col, self._fuente = {}, "Segoe UI"
         self.cerrado = 0.0
@@ -318,10 +325,11 @@ class Buscador(QWidget):
         self.setMouseTracking(True)
 
     # ----- abrir y cerrar -----
-    def mostrar(self, poner, tema, apps, usos, ventanas=(), pomodoro=(25, 5), texto="", escala=1.0):
+    def mostrar(self, poner, tema, apps, usos, ventanas=(), pomodoro=(25, 5), texto="", escala=1.0, espacios=()):
         """`texto`: con qué empieza escrito (el menú abre «pomodoro » para cambiar sus minutos).
         `escala`: el «Tamaño del texto» de Windows; crece todo junto (WCAG 1.4.4)."""
         self.apps, self.usos, self.ventanas, self.pomodoro = apps, usos, list(ventanas), tuple(pomodoro)
+        self.espacios = list(espacios)
         self._col, self._fuente = tema["colores"], tema["fuente"]
         self._esc = max(1.0, min(2.0, escala))
         c = self._col
@@ -355,7 +363,7 @@ class Buscador(QWidget):
         return CABEZA + (len(self._res) * FILA + MARGEN if self._res else 0)
 
     def _buscar(self, texto):
-        self._res = resultados(texto, self.apps, self.usos, self.ventanas, self.pomodoro) if (texto.strip() or self.usos) else []
+        self._res = resultados(texto, self.apps, self.usos, self.ventanas, self.pomodoro, self.espacios) if (texto.strip() or self.usos) else []
         if not texto.strip() and not self.apps:
             self._res = [{"tipo": "nada", "nombre": "Leyendo las aplicaciones…", "detalle": ""}]
         self._sel, self._encima = 0, -1
@@ -476,7 +484,7 @@ class Buscador(QWidget):
                 p.setFont(g)
                 p.setPen(c["acento"])
                 p.drawText(icono, Qt.AlignmentFlag.AlignCenter,
-                           {"temporizador": "", "cuenta": "", "ajuste": "", "archivos": "", "ventana": ""}.get(r["tipo"], {"concentracion": "", "ajustes_barra": ""}.get(r["tipo"], "")))
+                           {"temporizador": "", "cuenta": "", "ajuste": "", "archivos": "", "ventana": ""}.get(r["tipo"], {"concentracion": "", "ajustes_barra": "", "espacio": "", "guardar_espacio": ""}.get(r["tipo"], "")))
             texto = QRectF(COL_TEXTO, caja.top(), caja.right() - 140 - COL_TEXTO, caja.height())
             p.setFont(f)
             p.setPen(c["texto"])

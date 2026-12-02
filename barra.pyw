@@ -376,6 +376,8 @@ class Barra(QObject):
         self._aviso_reloj, self._aviso_reloj_py, self._aviso_reloj_n = {}, None, 0
         self._fin_aviso_reloj = self._queda_aviso_reloj = 0.0
         self._t_aviso_reloj = QTimer(self, singleShot=True, timeout=self.cerrar_aviso_reloj)
+        self._por_colocar = {}           # espacios: clave del programa -> (sitio, ventanas de antes, hasta cuándo)
+        self._t_colocar = QTimer(self, interval=700, timeout=self._colocar_lanzados)
         self._momento = self._que_momento()
         self._historia = {"cpu": [], "ram": [], "gpu": []}
         self._plena = {}
@@ -1063,6 +1065,12 @@ class Barra(QObject):
         if r["tipo"] == "ajustes_barra":
             QTimer.singleShot(150, self.menu)       # cuando el buscador ya se ha ido
             return
+        if r["tipo"] == "espacio":
+            QTimer.singleShot(150, lambda: self.abrir_espacio(r["id"]))
+            return
+        if r["tipo"] == "guardar_espacio":
+            QTimer.singleShot(150, self._pedir_espacio)
+            return
         if r["tipo"] == "temporizador":
             if r["pomodoro"]:                    # sus minutos se quedan para la próxima vez
                 self.ajustes["pomodoro"] = [r["segundos"] // 60, r["descanso"] // 60]
@@ -1094,7 +1102,8 @@ class Barra(QObject):
         ventanas = [{"id": str(i["hwnd"]), "nombre": i["nombre"], "titulo": i["titulo"], "icono": i["icono"]}
                     for i in self._ventanas_info]
         self._buscador.mostrar(self.sitio(x + an / 2, y + al / 2), self._get_tema(), self._apps_lista,
-                               self.ajustes["lanzados"], ventanas, self.ajustes["pomodoro"], texto, self._escala)
+                               self.ajustes["lanzados"], ventanas, self.ajustes["pomodoro"], texto, self._escala,
+                               [e["nombre"] for e in self.ajustes["espacios"]])
 
     # ----- isla dinámica -----
     def _avisar(self, aviso):
@@ -1627,6 +1636,10 @@ class Barra(QObject):
             if claves:
                 i = claves.index(self._seleccion) + m["paso"] if self._seleccion in claves else (0 if m["paso"] > 0 else -1)
                 self._seleccionar(claves[i % len(claves)])
+        elif op == "espacios":
+            self._seleccionar("")
+            x, y, an, al = p.zona_real()
+            QTimer.singleShot(0, lambda: self._menu_espacios((x + an / 2, y + al / 2)))
         elif op in ("pulsar", "menu") and self._seleccion:
             clave, derecho = self._seleccion[2:], op == "menu"
             if self._seleccion.startswith("b:"):
@@ -1911,6 +1924,9 @@ class Barra(QObject):
             return
         if que == "microfono":
             os.startfile("ms-settings:privacy-microphone")
+            return
+        if que == "menu_inicio" and self.ajustes["espacios"]:      # con espacios, primero ellos (y Win+X al final)
+            QTimer.singleShot(0, self._menu_espacios)
             return
         teclas = {"inicio": (0x5B,), "buscar": (0x5B, 0x53), "rapidos": (0x5B, 0x41), "avisos": (0x5B, 0x4E), "widgets": (0x5B, 0x57),
                   "menu_inicio": (0x5B, 0x58), "vista": (0x5B, 0x09),
@@ -2419,6 +2435,27 @@ class Barra(QObject):
                      {"titulo": "Pomodoro", "tipo": "botones",
                       "opciones": [{"texto": "Pomodoro: {} + {} min".format(*a["pomodoro"]), "cierra": True,
                                     "hacer": lambda: QTimer.singleShot(0, lambda: self.abrir_buscador("pomodoro "))}]}]
+        espacios = [{"titulo": "Espacios", "tipo": "botones",
+                     "ayuda": "Un espacio guarda los programas que tienes abiertos y dónde está cada ventana. Al abrirlo, "
+                              "se abren los que falten y todo vuelve a su sitio. También con clic derecho en Inicio, "
+                              "Win+Alt+Q o escribiendo su nombre en el buscador.",
+                     "opciones": [{"texto": "Guardar lo abierto como espacio…", "cierra": True,
+                                   "hacer": lambda: QTimer.singleShot(0, self._pedir_espacio)}]}]
+        for i, e in enumerate(a["espacios"]):
+            n = len(e["programas"])
+            espacios += [{"titulo": f"{e['nombre']} · {n} programa{'s' if n != 1 else ''}", "tipo": "botones",
+                          "ayuda": ", ".join(p_["nombre"] for p_ in e["programas"]),
+                          "opciones": [{"texto": "Abrir", "cierra": True, "hacer": lambda n_=e["nombre"]: self.abrir_espacio(n_)},
+                                       {"texto": "Guardar lo abierto aquí…", "cierra": True,
+                                        "hacer": lambda i=i: QTimer.singleShot(0, lambda: self._pedir_espacio(i))},
+                                       {"texto": "Borrar", "peligro": True, "hacer": lambda i=i: self._borrar_espacio(i),
+                                        "confirmar": (f"Se borra el espacio «{e['nombre']}». Tus programas no se tocan.", "Borrar")}]},
+                         {"titulo": f"Al abrir «{e['nombre']}»", "tipo": "opciones",
+                          "opciones": [op(n_, (e.get("tema") or "") == k, lambda i=i, k=k: self._poner_espacio(i, "tema", k))
+                                       for k, n_ in {"": "Sin cambiar de tema", **{k: "Tema " + x["nombre"] for k, x in self.temas.items()}}.items()]},
+                         {"titulo": "Concentración", "tipo": "interruptores",
+                          "opciones": [marca(f"Al abrir «{e['nombre']}», modo concentración", e.get("concentrar"),
+                                             lambda v, i=i: self._poner_espacio(i, "concentrar", v))]}]
         version, estado = self._version_y_estado()
         general = [{"titulo": "Windows Bar " + version, "tipo": "botones", "ayuda": estado,
                     "opciones": ([{**b, "cierra": True} for b in (self.novedades.boton() if self.novedades else [])]
@@ -2449,6 +2486,7 @@ class Barra(QObject):
                            {"titulo": "Búsqueda", "glifo": "", "secciones": busqueda},
                            {"titulo": "Iconos", "glifo": "", "secciones": iconos_},
                            {"titulo": "Funciones", "glifo": "", "secciones": funciones},
+                           {"titulo": "Espacios", "glifo": "", "secciones": espacios},
                            {"titulo": "General", "glifo": "", "secciones": general}],
             "rapidos": [{"texto": "Concentración", "marcado": self._concentrado, "hacer": lambda: self.concentrarse(not self._concentrado)},
                         {"texto": "Modo juego", "marcado": a["modo_juego"], "hacer": lambda: self._set_juego(not a["modo_juego"])},
@@ -2529,6 +2567,137 @@ class Barra(QObject):
         self.ajustes["auto"] = si
         self._guardar()
         self._aplicar_tema(self._tema_que_toca())
+
+    # ----- espacios: programas que se abren juntos, cada ventana en su sitio -----
+    def _programas_abiertos(self):
+        """Lo abierto ahora, un programa por fila: {"exe", "ruta", "nombre", "sitio"} con el sitio de su
+        ventana más reciente. Sin la barra ni lo que no se puede volver a abrir (sin ejecutable)."""
+        vistos, out = set(), []
+        for i in sorted(self._ventanas_info, key=lambda i: i["z"]):
+            if not i["exe"] or i["clave"] in vistos:
+                continue
+            vistos.add(i["clave"])
+            ident = self._id_tienda(i["hwnd"], i["exe"])
+            out.append({"exe": i["exe"], "ruta": TIENDA + ident if ident else "", "nombre": i["nombre"],
+                        "sitio": win.colocacion(i["hwnd"])})
+        return out
+
+    def _guardar_espacio(self, nombre, cual=None):
+        """Guarda lo abierto como espacio `nombre`; con `cual` (su posición), lo pone al día y conserva su tema."""
+        nombre = nombre.strip()[:40]
+        programas_ = self._programas_abiertos()
+        if not nombre or not programas_:
+            self._contar("Espacio no guardado", "No hay programas abiertos que guardar" if nombre else "Falta el nombre",
+                         error=True)
+            return
+        lista = self.ajustes["espacios"]
+        viejo = lista[cual] if cual is not None and 0 <= cual < len(lista) else \
+            next((e for e in lista if e["nombre"].lower() == nombre.lower()), None)
+        nuevo = {"nombre": nombre, "tema": viejo.get("tema", "") if viejo else "",
+                 "concentrar": bool(viejo.get("concentrar")) if viejo else False, "programas": programas_}
+        if viejo is not None:
+            lista[lista.index(viejo)] = nuevo
+        elif len(lista) >= cfg.MAX_ESPACIOS:
+            self._contar("Espacio no guardado", f"Caben {cfg.MAX_ESPACIOS}: borra alguno en Ajustes → Espacios", error=True)
+            return
+        else:
+            lista.append(nuevo)
+        self._guardar()
+        self._contar(f"Espacio «{nombre}» guardado", ", ".join(p["nombre"] for p in programas_[:4])
+                     + (f" y {len(programas_) - 4} más" if len(programas_) > 4 else ""))
+
+    def _pedir_espacio(self, cual=None):
+        d = QInputDialog()
+        d.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
+        d.setWindowTitle("Guardar espacio")
+        abiertos = ", ".join(p["nombre"] for p in self._programas_abiertos()[:6]) or "ninguno"
+        d.setLabelText(f"Nombre del espacio («Programar», «Jugar»...).\nGuarda lo abierto ahora: {abiertos}.")
+        if cual is not None and 0 <= cual < len(self.ajustes["espacios"]):
+            d.setTextValue(self.ajustes["espacios"][cual]["nombre"])
+        QTimer.singleShot(0, lambda: win.user32.SetForegroundWindow(int(d.winId())))
+        if d.exec():
+            self._guardar_espacio(d.textValue(), cual)
+
+    @Slot(str)
+    def abrir_espacio(self, nombre):
+        """Abre los programas del espacio que falten y pone cada ventana en su sitio (también las que ya
+        estaban abiertas); después, su tema y la concentración si los lleva."""
+        e = next((x for x in self.ajustes["espacios"] if x["nombre"] == nombre), None)
+        if e is None:
+            return
+        abiertas = {}
+        for i in sorted(self._ventanas_info, key=lambda i: i["z"]):
+            abiertas.setdefault(i["clave"], i["hwnd"])
+        lanzados, ya = 0, 0
+        for p in e["programas"]:
+            clave = win.clave_exe(p["exe"])
+            if clave in abiertas:
+                ya += 1
+                win.poner_colocacion(abiertas[clave], p.get("sitio", []))
+                continue
+            try:
+                os.startfile(p.get("ruta") or p["exe"])
+            except OSError:
+                registrar("espacio: abrir " + p["exe"])
+                continue
+            lanzados += 1
+            if p.get("sitio"):        # su ventana, cuando aparezca (hasta 20 s): a su sitio
+                self._por_colocar[clave] = (p["sitio"], set(abiertas.values()), time.monotonic() + 20)
+        if self._por_colocar and not self._t_colocar.isActive():
+            self._t_colocar.start()
+        if e.get("tema") in self.temas and e["tema"] != self._elegido:
+            self.elegir(e["tema"])
+        if e.get("concentrar"):
+            self.concentrarse(True, avisar=False)
+        self._contar(f"Espacio «{nombre}»", (f"{lanzados} abriéndose" if lanzados else "")
+                     + (", " if lanzados and ya else "") + (f"{ya} ya estaban" if ya else "")
+                     + (" · concentración" if e.get("concentrar") else ""))
+
+    def _colocar_lanzados(self):
+        """Las ventanas nuevas de los programas recién abiertos por un espacio, a su sitio."""
+        ahora = time.monotonic()
+        for clave, (sitio_, antes, hasta) in list(self._por_colocar.items()):
+            nueva = next((i["hwnd"] for i in self._ventanas_info if i["clave"] == clave and i["hwnd"] not in antes), None)
+            if nueva:
+                win.poner_colocacion(nueva, sitio_)
+            if nueva or ahora > hasta:
+                del self._por_colocar[clave]
+        if not self._por_colocar:
+            self._t_colocar.stop()
+
+    def _borrar_espacio(self, cual):
+        if 0 <= cual < len(self.ajustes["espacios"]):
+            del self.ajustes["espacios"][cual]
+            self._guardar()
+
+    def _poner_espacio(self, cual, k, v):
+        if 0 <= cual < len(self.ajustes["espacios"]):
+            self.ajustes["espacios"][cual][k] = v
+            self._guardar()
+
+    def _menu_espacios(self, donde=None):
+        """Clic derecho en Inicio (con algún espacio guardado) y Win+Alt+Q: los espacios y, al final, el
+        menú de Windows (Win+X), que es lo que hace ese clic sin espacios."""
+        m = self._nuevo_menu()
+        cabeza = QAction("Espacios", m)
+        cabeza.setEnabled(False)
+        m.addAction(cabeza)
+        for e in self.ajustes["espacios"]:
+            n = len(e["programas"])
+            m.addAction(f"{e['nombre']}  ·  {n} programa{'s' if n != 1 else ''}".replace("&", "&&"),
+                        lambda nombre=e["nombre"]: self.abrir_espacio(nombre))
+        m.addSeparator()
+        m.addAction("Guardar lo abierto como espacio…", lambda: QTimer.singleShot(0, self._pedir_espacio))
+        m.addAction("Gestionar espacios…", lambda: QTimer.singleShot(0, lambda: self._abrir_en("Espacios")))
+        m.addSeparator()
+        m.addAction("Menú de Windows (Win+X)", lambda: win.press(0x5B, 0x58))
+        self._abrir_menu(m, donde)
+
+    def _abrir_en(self, categoria):
+        """Abre el menú de ajustes en esa categoría."""
+        self._abrir_selector()
+        if self._menu is not None:
+            self._menu.ir_a(categoria)
 
     # ----- esconderse sola -----
     def _set_esconder(self, si):

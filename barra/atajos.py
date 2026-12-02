@@ -70,6 +70,9 @@ class Logica:
                 suya, aviso = True, self._mover("tareas", -1 if mayus else 1, ahora)
             elif vk == ord("B") and not ctrl and not alt and not mayus:
                 suya, aviso = True, self._mover("bandeja", 1, ahora)
+            elif vk == ord("Q") and alt and not ctrl and not mayus:      # Win+Alt+Q: los espacios
+                self.modo, suya = None, True
+                aviso = None if repetida else {"op": "espacios"}
             elif self.modo:
                 aviso = self._salir()
         elif self.modo:
