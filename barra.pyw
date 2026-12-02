@@ -334,7 +334,9 @@ class Barra(QObject):
         self.app, self.vista = app, vista
         self.almacen = Almacen()
         self.temas = temas.cargar()
-        self.ajustes = cfg.normalizar(cfg.leer(RUTA_AJUSTES), self.temas, temas.FORMATOS)
+        # La vista (--vista, miniaturas, el estudio del menú) empieza de fábrica: lo que tengas puesto no se
+        # cuela en sus imágenes, y tests/comparar_temas.py no lo confunde con un cambio del código.
+        self.ajustes = cfg.normalizar({} if vista else cfg.leer(RUTA_AJUSTES), self.temas, temas.FORMATOS)
         if not vista and cfg.reparar_fijados(self.ajustes, apps_inicio.leer):
             cfg.guardar(RUTA_AJUSTES, self.ajustes)
         self.paneles = []
@@ -2774,10 +2776,6 @@ def preparar_vista(app, todo=False):
     barra._titulo = "Documento sin título - Bloc de notas"
     barra._clima = {"hay": True, "icono": "🌤️", "grados": "22°", "texto": "Poco nuboso", "tipo": "parcial", "noche": False}
     barra.ajustes["widgets"] = barra.ajustes["cava"] = True
-    # Lo nuevo, de fábrica: si no, lo que tengas puesto (la opacidad de un tema, el anillo...) se cuela en las
-    # imágenes y tests/comparar_temas.py lo toma por un cambio del código.
-    for k in ("opacidades", "progreso", "marcas", "anillo_reloj", "acento_fondo", "pilas", "marca_desliza", "visibles"):
-        barra.ajustes[k] = copy.deepcopy(cfg.DEFECTO[k])
     barra.ajustes["bandeja_windows"] = False     # los iconos de ejemplo, a la vista: ayudan a juzgar cada tema
     barra._apariencia = (False, "", "")          # igual en todos los equipos
     barra._barras = [35, 62, 88, 100, 81, 66, 74, 52, 60, 43, 38, 49, 30, 24, 17, 10]
