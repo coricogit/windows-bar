@@ -144,20 +144,28 @@ Item {
            : raton.pressed ? 0.85 : raton.containsMouse || suelta.containsDrag ? 1.1 : 1
     Behavior on scale { NumberAnimation { duration: tarea.tema.dock ? 70 : 110 } }
   }
-  // La marca del programa, en la esquina de abajo a la derecha del icono como en Windows, a la mitad
-  // de su tamaño y con un filo del color de la barra para que se despegue del dibujo del icono.
+  // La marca del programa, dentro de la esquina de abajo a la derecha del icono como en Windows, con un
+  // filo del color de la barra para que se despegue del dibujo. Sigue al icono cuando crece (la lupa del
+  // dock lo agranda desde su borde de abajo, no desde el centro): se calcula esa esquina ya agrandada.
   Rectangle {
+    id: marcaIcono
     visible: tarea.marca !== "" && tarea.abierta
-    readonly property real lado: Math.round(tarea.tema.icono * 0.55)
+    readonly property real s: dibujo.scale
+    // El punto desde el que crece el icono, dentro de él (transformOrigin).
+    readonly property real ox: dibujo.transformOrigin === Item.Left ? 0 : dibujo.transformOrigin === Item.Right ? dibujo.width : dibujo.width / 2
+    readonly property real oy: dibujo.transformOrigin === Item.Top ? 0 : dibujo.transformOrigin === Item.Bottom ? dibujo.height : dibujo.height / 2
+    readonly property real esquinaX: dibujo.x + ox + (dibujo.width - ox) * s
+    readonly property real esquinaY: dibujo.y + oy + (dibujo.height - oy) * s
+    readonly property real lado: Math.min(18, Math.round(tarea.tema.icono * 0.45)) * s
     width: lado + 2; height: lado + 2
     radius: tarea.tema.pixelado ? 0 : width / 2
     color: tarea.c.fondo
-    x: dibujo.x + dibujo.width * (0.5 + 0.5 * dibujo.scale) - lado * 0.75
-    y: dibujo.y + dibujo.height * (0.5 + 0.5 * dibujo.scale) - lado * 0.75
+    x: esquinaX - width + 2
+    y: esquinaY - height + 2
     Image {
       anchors.centerIn: parent
       width: parent.lado; height: parent.lado
-      sourceSize: Qt.size(parent.lado * 2, parent.lado * 2)
+      sourceSize: Qt.size(36, 36)
       source: tarea.marca
       smooth: !tarea.tema.pixelado
     }
