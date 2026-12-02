@@ -82,7 +82,7 @@ Item {
       Item {
         y: 4 + (index % 3) * 5
         opacity: f.momento === "dia" ? 0.75 : 0.5
-        Component.onCompleted: x = (index + Math.random() * 0.6) * f.width / nubes.count
+        Component.onCompleted: x = (index + barra.azar() * 0.6) * f.width / nubes.count
         Rectangle { x: 6; width: 24; height: 3; color: "#FFFFFF" }
         Rectangle { y: 3; width: 39; height: 6; color: "#FFFFFF" }
         Rectangle { x: 3; y: 9; width: 33; height: 3; color: "#E6F4FC" }
@@ -100,15 +100,15 @@ Item {
       model: f.momento === "noche" ? Math.max(1, Math.round(14 * f.width / f.largo)) : 0
       Rectangle {
         width: 3; height: 3; color: "#FFF4D6"
-        x: Math.floor(Math.random() * f.width / 3) * 3
-        y: 6 + Math.floor(Math.random() * 5) * 3
-        opacity: Math.random() > 0.5 ? 0.9 : 0.1
+        x: Math.floor(barra.azar() * f.width / 3) * 3
+        y: 6 + Math.floor(barra.azar() * 5) * 3
+        opacity: barra.azar() > 0.5 ? 0.9 : 0.1
       }
     }
     Timer {
       interval: 700; repeat: true; running: f.momento === "noche" && f.visible && barra.mover
       onTriggered: {
-        var o = brillos.itemAt(Math.floor(Math.random() * brillos.count))
+        var o = brillos.itemAt(Math.floor(barra.azar() * brillos.count))
         if (o) o.opacity = o.opacity > 0.5 ? 0.1 : 0.9
       }
     }

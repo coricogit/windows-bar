@@ -12,6 +12,7 @@ import base64
 import copy
 import json
 import os
+import random
 import subprocess
 import sys
 import threading
@@ -468,6 +469,15 @@ class Barra(QObject):
 
     # "noche", "amanecer", "dia" o "atardecer"
     momento = Property(str, lambda self: self._momento, notify=momentoCambio)
+    # Una hora fija para el reloj ("2026-01-15T13:42:00"), solo en --vista: así las imágenes de cada
+    # tema salen iguales en dos pasadas y se pueden comparar (tests/comparar_temas.py).
+    horaFija = Property(str, lambda self: getattr(self, "_hora_fija", ""), constant=True)
+
+    @Slot(result=float)
+    def azar(self):
+        """El Math.random() de los fondos (en QML no se puede cambiar): en --vista la serie empieza igual
+        en cada imagen, y así sale igual en dos pasadas."""
+        return random.random()
 
     def _revisar_tema(self):
         sistema_ = (win.alto_contraste(), win.animaciones_de_windows(), win.escala_texto())
@@ -1068,8 +1078,9 @@ class Barra(QObject):
         return self.ajustes["animaciones"] if self._anima_windows else "ninguna"
 
     ritmo = Property(int, lambda self: reposo.ritmo(self._animaciones(), self._luz), notify=ritmoCambio)
-    mover = Property(bool, lambda self: reposo.mover(self._animar, self._animaciones(), self._inactivo,
-                                                     self._oculto, self._luz), notify=ritmoCambio)
+    # En --vista los fondos se quedan quietos: cada foto sale igual en dos pasadas (tests/comparar_temas.py).
+    mover = Property(bool, lambda self: not getattr(self, "_hora_fija", "") and reposo.mover(
+        self._animar, self._animaciones(), self._inactivo, self._oculto, self._luz), notify=ritmoCambio)
 
     def _ver_inactividad(self):
         """Tras un rato sin tocar nada, con la pantalla bloqueada o la barra escondida, los dibujos se paran;
@@ -2647,6 +2658,7 @@ class Reemplazo(QObject):
 def preparar_vista(app, todo=False):
     """Una barra con datos de ejemplo, fuera de la pantalla."""
     barra = Barra(app, vista=True)
+    barra._hora_fija = "2026-01-15T13:42:00"
     barra._datos = {"cpu": 23, "ram": 58, "gpu": 41, "volumen": 64, "silencio": False,
                     "historia": {"cpu": [12, 18, 35, 22, 60, 41, 30, 23], "ram": [55, 56, 58, 57, 58],
                                  "gpu": [10, 80, 72, 35, 41]},
@@ -2707,6 +2719,7 @@ def hacer_vista(app, carpeta):
         barra.ajustes["posicion"] = casos[i][4]
         n = barra.alto()
         panel.view.setGeometry(-6000, -6000, *((n, 1080) if casos[i][4] in sitio.VERTICALES else (1920, n)))
+        random.seed(1)
         barra._aplicar_tema(casos[i][0])
         QTimer.singleShot(900, lambda: siguiente(i + 1))
 

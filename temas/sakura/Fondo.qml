@@ -89,17 +89,17 @@ Item {
       id: rep
       model: Math.max(f.dentro ? 1 : 6, Math.round(f.width / 120))
       Rectangle {
-        property real vx: 0.4 + Math.random() * 0.7
-        property real vy: 0.25 + Math.random() * 0.4
+        property real vx: 0.4 + barra.azar() * 0.7
+        property real vy: 0.25 + barra.azar() * 0.4
         width: 7; height: 5; radius: 2.5
         opacity: 0.65
         color: index % 3 ? "#F48FB1" : "#F8BBD0"
-        Component.onCompleted: { x = Math.random() * f.width; y = Math.random() * 40; rotation = Math.random() * 360 }
+        Component.onCompleted: { x = barra.azar() * f.width; y = barra.azar() * 40; rotation = barra.azar() * 360 }
         function caer() {
           rotation += 3 * vx
           x += vx + Math.sin(y / 6) * 0.8
           y += vy
-          if (y > f.height + 6) { y = -8; x = Math.random() * f.width }
+          if (y > f.height + 6) { y = -8; x = barra.azar() * f.width }
         }
       }
     }

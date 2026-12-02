@@ -79,17 +79,17 @@ Item {
       id: rep
       model: Math.max(f.dentro ? 1 : 5, Math.round(f.width / (f.momento === "noche" ? 320 : 130)))
       Rectangle {
-        property real vx: 0.3 + Math.random() * 0.6
-        property real vy: 0.35 + Math.random() * 0.5
+        property real vx: 0.3 + barra.azar() * 0.6
+        property real vy: 0.35 + barra.azar() * 0.5
         width: f.invierno ? 4 : 7; height: 4; radius: 2
         opacity: f.momento === "noche" ? 0.4 : 0.75
         color: f.hojas[index % f.hojas.length]
-        Component.onCompleted: { x = Math.random() * f.width; y = Math.random() * 40; rotation = Math.random() * 360 }
+        Component.onCompleted: { x = barra.azar() * f.width; y = barra.azar() * 40; rotation = barra.azar() * 360 }
         function caer() {
           rotation += 4 * vx
           x += vx + Math.sin(y / 7) * 0.6
           y += vy
-          if (y > f.height + 6) { y = -8; x = Math.random() * f.width }
+          if (y > f.height + 6) { y = -8; x = barra.azar() * f.width }
         }
       }
     }
@@ -98,9 +98,9 @@ Item {
       id: luces
       model: f.momento === "noche" && !f.invierno ? Math.max(f.dentro ? 1 : 6, Math.round(f.width / 150)) : 0
       Item {
-        property real fase: Math.random() * 6.28
-        property real vx: Math.random() * 0.8 - 0.4
-        Component.onCompleted: { x = Math.random() * f.width; y = 8 + Math.random() * (f.height - 16) }
+        property real fase: barra.azar() * 6.28
+        property real vx: barra.azar() * 0.8 - 0.4
+        Component.onCompleted: { x = barra.azar() * f.width; y = 8 + barra.azar() * (f.height - 16) }
         opacity: Math.max(0, Math.sin(fase))
         Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: "#2EF4E285" }
         Rectangle { anchors.centerIn: parent; width: 3; height: 3; radius: 1.5; color: "#F9F1A5" }

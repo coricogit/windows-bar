@@ -89,7 +89,7 @@ Item {
         x: sitio[0]; y: sitio[1]
         width: 2; height: 2
         color: f.tonos[index % 5]
-        property bool encendida: Math.random() > 0.3
+        property bool encendida: barra.azar() > 0.3
         // Una de cada tres late con su banda del sonido.
         readonly property bool baila: index % 3 === 0 && barra.conCava && barra.cancion.sonando
         opacity: baila ? 0.12 + 0.88 * barra.cava[(index / 3) % 16] / 100 : encendida ? 0.9 : 0.08
@@ -97,17 +97,17 @@ Item {
     }
     Timer {
       interval: 600; repeat: true; running: f.visible && barra.mover
-      onTriggered: { var o = luz.itemAt(Math.floor(Math.random() * luz.count)); if (o) o.encendida = !o.encendida }
+      onTriggered: { var o = luz.itemAt(Math.floor(barra.azar() * luz.count)); if (o) o.encendida = !o.encendida }
     }
     Repeater {
       id: gotas
       model: Math.round(f.width / 160)
       Rectangle {
-        property real v: 4.5 + Math.random() * 3.5
+        property real v: 4.5 + barra.azar() * 3.5
         width: 1; height: 5 + v
         color: "#3D7DCFFF"
-        Component.onCompleted: { x = Math.random() * f.width; y = Math.random() * 48 - 8 }
-        function caer() { y += v; x -= 0.6; if (y > f.suelo) { y = -12; x = Math.random() * (f.width + 20) } }
+        Component.onCompleted: { x = barra.azar() * f.width; y = barra.azar() * 48 - 8 }
+        function caer() { y += v; x -= 0.6; if (y > f.suelo) { y = -12; x = barra.azar() * (f.width + 20) } }
       }
     }
     Timer {

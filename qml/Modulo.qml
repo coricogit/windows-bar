@@ -688,7 +688,8 @@ Loader {
       alto: mod.alto
       colores: mod.c
       id: hora
-      property date ahora: new Date()
+      function reloj() { return barra.horaFija ? new Date(barra.horaFija) : new Date() }
+      property date ahora: reloj()
       nombre: Qt.formatTime(ahora, "H:mm") + ", " + ahora.toLocaleDateString(Qt.locale(), Locale.LongFormat)
       // El estilo de la hora (Menú → Widgets → Hora y fecha); «tema» deja el de cada tema.
       readonly property string estilo: mod.tema.hora || "tema"
@@ -809,7 +810,7 @@ Clic: calendario · Clic central: notificaciones"
         else if (b === Qt.MiddleButton) barra.accion("avisos")
         else { var p = hora.mapToGlobal(hora.width / 2, hora.height / 2); barra.calendario(p.x, p.y) }
       }
-      Timer { interval: 1000; running: true; repeat: true; onTriggered: hora.ahora = new Date() }
+      Timer { interval: 1000; running: true; repeat: true; onTriggered: hora.ahora = hora.reloj() }
     }
     }
   }
