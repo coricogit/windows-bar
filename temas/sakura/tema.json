@@ -66,5 +66,27 @@
       "encima": "#33F48FB1",
       "fondoBandeja": "#00000000"
     }
+  },
+  "paletas": {
+    "rosa": {
+      "nombre": "Rosa siempre",
+      "momento": "dia"
+    },
+    "matcha": {
+      "nombre": "Matcha",
+      "momento": "dia",
+      "clara": true,
+      "colores": {
+        "fondo": "#FAE4EFD9",
+        "fondo2": "#FAF2F8EC",
+        "borde": "#FFB9D3A8",
+        "texto": "#2E3B22",
+        "tenue": "#5C6E4C",
+        "acento": "#C2385F",
+        "acento2": "#5E8C3A",
+        "alerta": "#B5401E",
+        "encima": "#33C2385F"
+      }
+    }
   }
 }

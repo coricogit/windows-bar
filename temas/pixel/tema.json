@@ -85,5 +85,15 @@
     }
   },
   "cava": "bloques",
-  "clima": "pixel"
+  "clima": "pixel",
+  "paletas": {
+    "cielo": {
+      "nombre": "Cielo de día",
+      "momento": "dia"
+    },
+    "amanecer": {
+      "nombre": "Amanecer",
+      "momento": "amanecer"
+    }
+  }
 }

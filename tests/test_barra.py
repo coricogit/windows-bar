@@ -1045,6 +1045,11 @@ class Ajustes(unittest.TestCase):
         self.assertEqual(a["opacidades"], {"bosque": 50, "tokyo": 100})          # solo temas que existen, de 0 a 100
         self.assertEqual(ajustes.normalizar({}, self.T, self.F)["opacidades"], {})
 
+    def test_siempre_de_dia(self):
+        a = ajustes.normalizar({"siempre_dia": ["bosque", "bosque", "raro", 3]}, self.T, self.F)
+        self.assertEqual(a["siempre_dia"], ["bosque"])
+        self.assertEqual(ajustes.normalizar({}, self.T, self.F)["siempre_dia"], [])
+
     def test_bandeja_como_windows(self):
         a = ajustes.normalizar({}, self.T, self.F)
         self.assertTrue(a["bandeja_windows"])
@@ -1693,6 +1698,47 @@ class MenuDeAjustes(unittest.TestCase):
 class WCAG(unittest.TestCase):
     """WCAG 2.1 AA en todos los temas, gamas, momentos y con «Como Windows»:
     1.4.3 texto 4,5:1 y 1.4.11 gráficos e indicadores 3:1, contra el peor fondo."""
+
+    def test_paletas_propias(self):
+        from barra.temas import rgb, contraste
+        todos = temas.cargar()
+        con = {k: t["paletas"] for k, t in todos.items() if t["paletas"]}
+        self.assertEqual(sorted(con), ["bosque", "pixel", "sakura", "tokyo"])
+        self.assertEqual(sorted(con["bosque"]), ["claro", "otono"])
+        for ident, paletas in con.items():
+            t0 = todos[ident]
+            self.assertTrue(set(paletas) <= set(temas.variantes_de(t0)), ident)
+            for k, p in paletas.items():
+                self.assertTrue(p.get("nombre"), (ident, k))
+                for mom in cielo.MOMENTOS:
+                    t = temas.con_variante(temas.con_momento(temas.sin_momentos_si_paleta(t0, k),
+                                                             temas.momento_de(t0, k, mom)), k)
+                    for clave, valor in (p.get("colores") or {}).items():
+                        self.assertEqual(t["colores"][clave], valor, (ident, k, mom, clave))   # manda a cualquier hora
+                    c = temas.con_accesible(t)["colores"]
+                    fondos = temas.fondos_reales(c, t["forma"])
+                    peor = min(contraste(rgb(c["texto"])[:3], f) for f in fondos)
+                    self.assertGreaterEqual(peor, temas.TEXTO - 0.05, (ident, k, mom))
+
+    def test_momento_que_se_dibuja(self):
+        t = temas.cargar()["pixel"]
+        self.assertEqual(temas.momento_de(t, "tema", "noche"), "noche")
+        self.assertEqual(temas.momento_de(t, "tema", "noche", siempre_dia=True), "dia")
+        self.assertEqual(temas.momento_de(t, "cielo", "noche"), "dia")              # la paleta lo fija
+        self.assertEqual(temas.momento_de(t, "amanecer", "noche", siempre_dia=True), "amanecer")
+        b = temas.cargar()["bosque"]
+        self.assertEqual(temas.sin_momentos_si_paleta(b, "claro")["momentos"], {})
+        self.assertIs(temas.sin_momentos_si_paleta(b, "tema"), b)
+
+    def test_vidrio_claro(self):
+        from barra.temas import rgb, luz
+        for ident, t in temas.cargar().items():
+            x = temas.con_variante(t, "vidrio_claro")
+            self.assertGreater(luz(rgb(x["colores"]["fondo"])), 0.7, ident)
+            self.assertLess(luz(rgb(x["colores"]["texto"])), 0.1, ident)
+            self.assertTrue(x["clara"], ident)
+            self.assertLessEqual(x["adorno"], 0.4, ident)
+        self.assertTrue(0 < temas.VIDRIO_CLARO < 100)
 
     def test_todos_los_temas_cumplen(self):
         import itertools

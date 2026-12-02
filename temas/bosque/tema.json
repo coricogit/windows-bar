@@ -59,5 +59,40 @@
     }
   },
   "cava": "hojas",
-  "clima": "hoja"
+  "clima": "hoja",
+  "paletas": {
+    "claro": {
+      "nombre": "Claro de bosque",
+      "adorno": 0.45,
+      "clara": true,
+      "colores": {
+        "fondo": "#EBE3EDD9",
+        "fondo2": "#EBF2F5E8",
+        "borde": "#80A8B892",
+        "texto": "#22301C",
+        "tenue": "#4F6147",
+        "acento": "#3F7A22",
+        "acento2": "#A9621A",
+        "alerta": "#B5401E",
+        "encima": "#263F7A22"
+      }
+    },
+    "otono": {
+      "nombre": "Otoño",
+      "momento": "atardecer",
+      "adorno": 0.5,
+      "clara": true,
+      "colores": {
+        "fondo": "#EEF6E7D2",
+        "fondo2": "#EEFBF1E2",
+        "borde": "#80D9B98A",
+        "texto": "#3D2A14",
+        "tenue": "#6E5434",
+        "acento": "#B8621B",
+        "acento2": "#7A8F2A",
+        "alerta": "#B03A1E",
+        "encima": "#26B8621B"
+      }
+    }
+  }
 }

@@ -473,7 +473,14 @@ class Barra(QObject):
             self.temaCambio.emit()
 
     # "noche", "amanecer", "dia" o "atardecer"
-    momento = Property(str, lambda self: self._momento, notify=momentoCambio)
+    # El que se dibuja (el paisaje de cada tema): el de la hora, salvo que el tema lo fije (su paleta,
+    # «Siempre de día»). La hora de verdad sigue en self._momento.
+    momento = Property(str, lambda self: self._momento_dibujo(), notify=momentoCambio)
+
+    def _momento_dibujo(self, ident=None):
+        ident = ident or self._elegido
+        return temas.momento_de(self.temas[ident], self.ajustes["variantes"].get(ident, "tema"), self._momento,
+                                ident in self.ajustes["siempre_dia"])
     # Una hora fija para el reloj ("2026-01-15T13:42:00"), solo en --vista: así las imágenes de cada
     # tema salen iguales en dos pasadas y se pueden comparar (tests/comparar_temas.py).
     horaFija = Property(str, lambda self: getattr(self, "_hora_fija", ""), constant=True)
@@ -502,6 +509,7 @@ class Barra(QObject):
         self._elegido = ident
         self._actualizar_camaleon(avisar=False)
         self.temaCambio.emit()
+        self.momentoCambio.emit()             # el que se dibuja puede ser otro (_momento_dibujo)
 
     def _necesita_fondo(self):
         t = self.temas[self._elegido]
@@ -515,6 +523,8 @@ class Barra(QObject):
         propia = self.ajustes["opacidades"].get(ident)
         if propia is not None:
             return propia
+        if self.ajustes["variantes"].get(ident) == "vidrio_claro":
+            return temas.VIDRIO_CLARO
         return self.ajustes["opacidad"] if self.temas[ident]["translucida"] else 100
 
     def _actualizar_camaleon(self, avisar=True):
@@ -548,7 +558,7 @@ class Barra(QObject):
                  id(self._pix_fondo), len(self._pix_fondo),
                  repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"], a["formatos"].get(self._elegido),
                        self._opacidad(), a["disenos"], a["sistema"], a["iconos"], a["icono"],
-                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"]]))
+                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"], a["siempre_dia"]]))
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
         t = self._calcular_tema()
@@ -559,8 +569,10 @@ class Barra(QObject):
         t = self.temas[self._elegido]
         if t["dinamico"]:
             t = {**t, "colores": {**t["colores"], **self._camaleon}}
-        t = temas.con_momento(t, self._momento)
-        t = temas.con_variante(t, self.ajustes["variantes"].get(self._elegido, "tema"))
+        variante = self.ajustes["variantes"].get(self._elegido, "tema")
+        t = temas.sin_momentos_si_paleta(t, variante)
+        t = temas.con_momento(t, self._momento_dibujo())
+        t = temas.con_variante(t, variante)
         t = temas.con_integrado(t, self.ajustes["integrado"])
         op = self._opacidad()
         if op < 100 and not t["translucida"]:      # un tema opaco con su opacidad bajada: vidrio, con su dibujo encima
@@ -715,6 +727,15 @@ class Barra(QObject):
         self._guardar()
         self._actualizar_camaleon(avisar=False)
         self.temaCambio.emit()
+        self.momentoCambio.emit()
+        self._zonas_vidrio()                  # el vidrio claro es translúcido
+
+    def _set_siempre_dia(self, si):
+        resto = [t for t in self.ajustes["siempre_dia"] if t != self._elegido]
+        self.ajustes["siempre_dia"] = resto + [self._elegido] if si else resto
+        self._guardar()
+        self.temaCambio.emit()
+        self.momentoCambio.emit()
 
     def _variante_para_todos(self):
         v = self.ajustes["variantes"].get(self._elegido, "tema")
@@ -2168,7 +2189,11 @@ class Barra(QObject):
                                for k, n in temas.FORMATOS.items()]},
                  {"titulo": "Colores de " + t["nombre"], "tipo": "colores",
                   "opciones": [op(n, k == variante, lambda k=k: self._set_variante(k), [["variantes." + el, k]], muestra=muestras(k))
-                               for k, n in temas.VARIANTES.items()]},
+                               for k, n in temas.variantes_de(base).items()]},
+                 *([{"titulo": "De noche", "tipo": "interruptores",
+                     "opciones": [marca("Siempre de día: los colores de día también de noche", el in a["siempre_dia"],
+                                        self._set_siempre_dia)]}]
+                   if base["momentos"] and not (base.get("paletas") or {}).get(variante, {}).get("momento") else []),
                  {"titulo": "Opacidad de " + t["nombre"], "tipo": "opciones",
                   "ayuda": "" if self.temas[el]["translucida"] else "Por debajo de «Opaca», la barra pasa a vidrio: "
                                                                      "tu escritorio difuminado detrás y el dibujo del tema encima.",
