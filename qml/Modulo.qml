@@ -8,6 +8,8 @@ Loader {
   property real alto: 40
   property real limite: 600
   readonly property var c: tema.colores
+  // El color del texto, muy transparente (ver Tarea.qml: velo).
+  function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property bool v: tema.vertical
   // Sin tamaño propio: cada módulo pone el suyo. Si el Loader lo impusiera,
   // rompería sus enlaces y al girar la barra se quedaría con el anterior.
@@ -142,7 +144,7 @@ Loader {
                ? (campo.oscuro ? (raton.pressed ? "#08FFFFFF" : raton.containsMouse ? "#15FFFFFF" : "#0FFFFFFF")
                                : (raton.pressed ? "#4DF9F9F9" : raton.containsMouse ? "#80F9F9F9" : "#B3FFFFFF"))
                : raton.containsMouse ? mod.c.encima : campo.corto || campo.forma === "subrayado" ? "transparent"
-               : Qt.rgba(mod.c.texto.r, mod.c.texto.g, mod.c.texto.b, campo.forma === "pastilla" ? 0.13 : 0.07)
+               : mod.velo(campo.forma === "pastilla" ? 0.13 : 0.07)
         border.width: campo.corto ? 0 : campo.win11 ? 1 : campo.forma !== "campo" ? 0 : 1
         border.color: campo.win11 ? (campo.oscuro ? "#17FFFFFF" : "#0F000000")
                       : raton.containsMouse ? mod.c.acento : mod.c.borde
@@ -690,7 +692,7 @@ Loader {
         anchors.centerIn: parent
         width: parent.width - 4; height: Math.min(parent.height - 12, 26)
         radius: mod.tema.pixelado ? 0 : height / 2
-        color: crono.c.hecho ? mod.c.acento : zc.containsMouse ? mod.c.encima : Qt.rgba(mod.c.texto.r, mod.c.texto.g, mod.c.texto.b, 0.08)
+        color: crono.c.hecho ? mod.c.acento : zc.containsMouse ? mod.c.encima : mod.velo(0.08)
         border.width: 1
         // El mismo color que el anillo del reloj: trabajo, el acento; descanso, el segundo acento del tema.
         readonly property color marca: crono.c.fase === "descanso" ? mod.c.acento2 : (mod.c.acento_grafico || mod.c.acento)

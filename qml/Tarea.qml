@@ -40,6 +40,9 @@ Item {
     y: tarea.arrastrando && tarea.v ? tarea.ratonX - tarea.agarre - tarea.y : 0
   }
   readonly property var c: tema.colores
+  // El color del texto, muy transparente: los colores del tema llegan como texto ("#RRGGBB") y sin
+  // pasarlos a color no tienen .r .g .b (el velo salía negro).
+  function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property string estilo: tema.indicador
   readonly property real paso: tema.dock ? tema.icono + 16 : tema.burbujas ? alto : tema.compacto ? 32 : 42
   // Dock: los iconos crecen cuanto más cerca está el ratón, hacia dentro de la pantalla.
@@ -72,7 +75,7 @@ Item {
     // Sin fondo oscuro detrás de los iconos: la ventana activa se ve por su raya, y al pasar el ratón
     // (o al traer un archivo) solo un velo suave del color del texto, claro en los temas oscuros.
     color: tarea.activa && tarea.estilo === "relleno" ? tarea.c.acento
-           : (raton.containsMouse && !tarea.tema.dock) || suelta.containsDrag ? Qt.rgba(tarea.c.texto.r, tarea.c.texto.g, tarea.c.texto.b, 0.12)
+           : (raton.containsMouse && !tarea.tema.dock) || suelta.containsDrag ? tarea.velo(0.12)
            : "transparent"
     border.width: tarea.elegida ? 2 : 0        // elegida con el teclado
     border.color: tarea.c.acento
