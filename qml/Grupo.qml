@@ -97,14 +97,16 @@ Rectangle {
     }
   }
 
-  Rectangle {
+  Rectangle {          // con Prisma, un punto en vez de la raya
     visible: grupo.linea
-    width: grupo.v ? grupo.alto * 0.5 : 1
-    height: grupo.v ? 1 : grupo.alto * 0.5
-    x: grupo.v ? (grupo.width - width) / 2 : -grupo.hueco / 2
-    y: grupo.v ? -grupo.hueco / 2 : (grupo.height - height) / 2
+    readonly property bool punto: !!grupo.tema.prisma
+    width: punto ? 4 : grupo.v ? grupo.alto * 0.5 : 1
+    height: punto ? 4 : grupo.v ? 1 : grupo.alto * 0.5
+    radius: punto ? 2 : 0
+    x: grupo.v ? (grupo.width - width) / 2 : -grupo.hueco / 2 - (punto ? 1.5 : 0)
+    y: grupo.v ? -grupo.hueco / 2 - (punto ? 1.5 : 0) : (grupo.height - height) / 2
     color: grupo.tema.colores.texto
-    opacity: 0.2
+    opacity: punto ? 0.35 : 0.2
   }
 
   // Clic derecho donde no hay botón: menú de temas.

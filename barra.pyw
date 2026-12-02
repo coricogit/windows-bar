@@ -206,10 +206,22 @@ class Almacen:
     """Guarda cada icono una vez y le da una revisión para refrescar QML."""
 
     def __init__(self):
-        self.imagenes, self.rev, self._crudo = {}, {}, {}
+        self.imagenes, self.rev, self._crudo, self._tonos = {}, {}, {}, {}
 
     def get(self, nombre):
         return self.imagenes.get(nombre)
+
+    def tono(self, url):
+        """El color propio del icono de esa dirección (iconos.color_propio), calculado una vez."""
+        partes = (url or "").split("/")                 # image://iconos/<nombre>/<revisión>
+        if len(partes) < 5:
+            return ""
+        clave = (partes[3], partes[4])
+        if clave not in self._tonos:
+            if len(self._tonos) > 300:
+                self._tonos.clear()
+            self._tonos[clave] = iconos.color_propio(self.imagenes.get(partes[3]))
+        return self._tonos[clave]
 
     def url(self, nombre):
         return f"image://iconos/{nombre}/{self.rev.get(nombre, 0)}" if nombre in self.imagenes else ""
@@ -317,6 +329,7 @@ class Barra(QObject):
     animarCambio = Signal()
     escritorioCambio = Signal()
     tituloCambio = Signal()
+    tonoCambio = Signal()
     momentoCambio = Signal()
     ritmoCambio = Signal()
     bandejaCambio = Signal()
@@ -358,7 +371,7 @@ class Barra(QObject):
         self._datos = {"cpu": 0, "ram": 0, "gpu": -1, "volumen": 0, "silencio": False}
         self._cancion = dict(musica.NADA)
         self._animar = True
-        self._titulo = ""
+        self._titulo, self._tono_activo = "", ""
         self._momento = self._que_momento()
         self._historia = {"cpu": [], "ram": [], "gpu": []}
         self._plena = {}
@@ -562,7 +575,8 @@ class Barra(QObject):
                  id(self._pix_fondo), len(self._pix_fondo),
                  repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"], a["formatos"].get(self._elegido),
                        self._opacidad(), a["disenos"], a["sistema"], a["iconos"], a["icono"],
-                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"], a["siempre_dia"]]))
+                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"], a["siempre_dia"],
+                       a["prisma"]]))
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
         t = self._calcular_tema()
@@ -620,7 +634,7 @@ class Barra(QObject):
         acrilico = bool(a["acrilico"] and t["translucida"] and 0 < op < 100 and not self._contraste)
         return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, op / 60) if acrilico else 0.0,
                 "separar": bool(a["separar"] and t["unica"]), "anilloReloj": bool(a["anillo_reloj"]), "pilas": bool(a["pilas"]),
-                "marcaDesliza": bool(a["marca_desliza"])}
+                "marcaDesliza": bool(a["marca_desliza"]), "prisma": bool(a["prisma"] and not self._contraste)}
 
     def _set_retoque(self, k, si):
         self.ajustes[k] = si
@@ -1156,6 +1170,8 @@ class Barra(QObject):
     animar = Property(bool, lambda self: self._animar, notify=animarCambio)
 
     titulo = Property(str, lambda self: self._titulo, notify=tituloCambio)
+    # Prisma: el color propio del icono del programa activo ("" si no tiene o está apagado).
+    tonoActivo = Property(str, lambda self: self._tono_activo, notify=tonoCambio)
 
     # ----- ventanas -----
     def pronto(self):
@@ -1204,6 +1220,10 @@ class Barra(QObject):
                          "minimizada": bool(win.user32.IsIconic(h)), "pantalla": win.monitor_of(h), "atencion": h in piden,
                          "progreso": progreso.get(h), "marca": marcas.get(h, ""), "icono": self.almacen.url(self.almacen.de_ventana(h, exe))})
         self._ventanas_info = info
+        tono = self.almacen.tono(next((i["icono"] for i in info if i["activa"]), "")) if self.ajustes["prisma"] else ""
+        if tono != self._tono_activo:
+            self._tono_activo = tono
+            self.tonoCambio.emit()
         titulo = next((i["titulo"] for i in info if i["activa"]), "")
         if titulo != self._titulo:
             self._titulo = titulo
@@ -2042,7 +2062,7 @@ class Barra(QObject):
             s.emit()
 
     # Lo que es de este equipo: al importar se queda el de aquí; al restablecer, también.
-    DEL_EQUIPO = ("fijados", "quitados", "orden", "ocultos", "visibles", "lanzados", "intentos", "arranque")
+    DEL_EQUIPO = ("fijados", "quitados", "orden", "ocultos", "visibles", "lanzados", "intentos", "arranque", "espacios")
     CONSERVAR = DEL_EQUIPO + ("ciudad", "actualizar")
 
     def _restablecer_ajustes(self):
@@ -2312,7 +2332,8 @@ class Barra(QObject):
                                    marca("Concentrarse durante el pomodoro", a["concentrar_pomodoro"], self._set_concentrar_pomodoro)]},
                      {"titulo": "En los botones", "tipo": "interruptores",
                       "ayuda": "Pasa el ratón por cada una para verla en la barra de arriba, con un ejemplo.",
-                      "opciones": [visible("Progreso de descargas y copias", "progreso", self._set_progreso),
+                      "opciones": [visible("Prisma: la ventana activa brilla con el color de su icono", "prisma", self._set_prisma),
+                                   visible("Progreso de descargas y copias", "progreso", self._set_progreso),
                                    visible("Marcas de los programas sobre su icono (mensajes sin leer…)", "marcas", self._set_marcas),
                                    visible("Pilas de ventanas: el icono se apila si hay varias", "pilas"),
                                    visible("La raya de la ventana activa se desliza de un botón a otro", "marca_desliza")]},
@@ -2388,6 +2409,12 @@ class Barra(QObject):
         self.ajustes["bandeja_windows"] = si
         self._guardar()
         self._poner_bandeja()
+
+    def _set_prisma(self, si):
+        self.ajustes["prisma"] = si
+        self._guardar()
+        self.temaCambio.emit()
+        self.actualizar_ventanas()           # el color de cada icono, solo con Prisma encendido
 
     def _set_progreso(self, si):
         self.ajustes["progreso"] = si
@@ -2595,7 +2622,7 @@ class Panel:
     def __init__(self, barra, pantalla, primaria):
         self.barra, self.pantalla, self.primaria = barra, pantalla, primaria
         self.tareas = Lista(["key", "titulo", "icono", "activa", "minimizada", "abierta", "hwnd", "exe", "ruta", "cuenta", "atencion",
-                             "progreso", "marca"])
+                             "progreso", "marca", "tono"])
         if barra.motor is None:              # uno para todas las pantallas: ahorra unos 15 MB
             barra.motor = QQmlEngine(barra)
             barra.motor.addImageProvider("iconos", Iconos(barra.almacen))
@@ -2656,8 +2683,11 @@ class Panel:
             if not self.primaria:          # los anclados, solo en la principal
                 fijos = []
         fijos = [{**x, "icono": self.barra.almacen.url(self.barra.almacen.de_fijo(x))} for x in fijos]
-        self.tareas.poner(programas.agrupar(info, fijos, self.barra.ajustes["agrupar"], self.barra._orden,
-                                            self.barra.ajustes["orden"]))
+        filas = programas.agrupar(info, fijos, self.barra.ajustes["agrupar"], self.barra._orden, self.barra.ajustes["orden"])
+        prisma = self.barra.ajustes["prisma"]
+        for f in filas:              # Prisma: el color de su icono (solo hace falta si está encendido)
+            f["tono"] = self.barra.almacen.tono(f["icono"]) if prisma else ""
+        self.tareas.poner(filas)
 
 
 # ---------------------------------------------------------------------------

@@ -18,6 +18,9 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
            "menus": "barra", "acrilico": True, "separar": True,
            "progreso": True, "anillo_reloj": False, "acento_fondo": False, "pilas": False,
            "marca_desliza": False, "marcas": True,
+           # 1.1: Prisma (el color de cada icono en el dock), la hora que cuenta los avisos («Reloj vivo»),
+           # el estante para dejar archivos y los espacios (programas que se abren juntos).
+           "prisma": False, "reloj_vivo": False, "estante": False, "espacios": [],
            # Bandeja como Windows 11: todo icono va tras la flecha salvo los de «visibles» (si no, al revés: «ocultos»).
            "bandeja_windows": True, "visibles": [],
            "opacidades": {},
@@ -25,6 +28,20 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
 
 
 RETIRADOS = ("claudito",)
+MAX_ESPACIOS = 12
+
+
+def espacio_valido(e):
+    """Un espacio guardado: {"nombre", "tema" ("" = el de siempre), "concentrar", "programas": [{"exe", "ruta",
+    "nombre", "sitio"}]}; `sitio` es [x, y, ancho, alto, estado] o []."""
+    if not (isinstance(e, dict) and isinstance(e.get("nombre"), str) and e["nombre"].strip()
+            and isinstance(e.get("programas"), list) and isinstance(e.get("tema", ""), str)):
+        return False
+    for p in e["programas"]:
+        if not (isinstance(p, dict) and isinstance(p.get("exe"), str) and isinstance(p.get("ruta", ""), str)
+                and isinstance(p.get("sitio", []), list)):
+            return False
+    return True
 
 
 def normalizar(d, temas, formatos):
@@ -54,6 +71,7 @@ def normalizar(d, temas, formatos):
     a["visibles"] = list(dict.fromkeys(c for c in a["visibles"] if isinstance(c, str)))[:MAX_ORDEN]
     a["orden"] = list(dict.fromkeys(sin_version(c) for c in a["orden"] if isinstance(c, str)))
     a["medidores"] = [m for m in ("cpu", "ram", "gpu") if m in a["medidores"]]
+    a["espacios"] = [e for e in a["espacios"] if espacio_valido(e)][:MAX_ESPACIOS]
     # Sin los diseños de widgets que ya no existen (Claudito salió de la barra en la 1.0.15).
     a["disenos"] = {k: v for k, v in a["disenos"].items() if isinstance(v, str) and k not in RETIRADOS}
     return a

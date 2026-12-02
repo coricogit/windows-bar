@@ -18,6 +18,8 @@ Item {
   readonly property bool conProgreso: !!progreso && !!progreso.estado
   // La marca que el programa pone sobre su icono (mensajes sin leer, su estado...): una imagen o "".
   property string marca: ""
+  // Prisma (Funciones): el color propio de su icono ("" si es gris o está apagado).
+  property string tono: ""
   property int cuenta: 0
   property int indice: 0
   // Lector de pantalla: el programa y cómo está (WCAG 4.1.2).
@@ -95,6 +97,35 @@ Item {
       NumberAnimation { to: 0.85; duration: 450; easing.type: Easing.InOutSine }
       NumberAnimation { to: 0.35; duration: 450; easing.type: Easing.InOutSine }
       onFinished: llama.opacity = 0.55
+    }
+  }
+  // Prisma: la activa enciende un halo con el color de su icono, desde el borde de la pantalla. Seis
+  // óvalos superpuestos, cada vez más grandes y tenues, hacen de degradado (sin QtQuick.Shapes, que la
+  // copia instalada no lleva); recortados por el botón, solo asoma la mitad que da hacia dentro.
+  Item {
+    id: halo
+    readonly property bool encendido: !!tarea.tema.prisma && tarea.activa && tarea.abierta && tarea.tono !== ""
+    anchors.fill: parent
+    clip: true
+    visible: opacity > 0
+    opacity: encendido ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    readonly property real ancho: (tarea.v ? tarea.height : tarea.width) * 1.1
+    readonly property real largo: (tarea.v ? tarea.width : tarea.height) * 1.15
+    readonly property real cx: !tarea.v ? tarea.width / 2 : tarea.tema.lado === "izquierda" ? 0 : tarea.width
+    readonly property real cy: tarea.v ? tarea.height / 2 : tarea.tema.lado === "arriba" ? 0 : tarea.height
+    Repeater {
+      model: [1.0, 0.84, 0.68, 0.52, 0.38, 0.24]
+      Rectangle {
+        readonly property real k: modelData
+        width: (tarea.v ? halo.largo : halo.ancho) * k
+        height: (tarea.v ? halo.ancho : halo.largo) * k
+        x: halo.cx - width / 2
+        y: halo.cy - height / 2
+        radius: Math.min(width, height) / 2
+        color: tarea.tono || "transparent"
+        opacity: 0.15
+      }
     }
   }
   readonly property bool elegida: esPrimaria && barra.seleccion === "t:" + clave

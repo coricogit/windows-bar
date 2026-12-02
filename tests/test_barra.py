@@ -783,6 +783,16 @@ class IconosDelTema(unittest.TestCase):
                     img.setPixelColor(x, y, QColor(c))
         return img
 
+    def test_color_propio(self):
+        from PySide6.QtGui import QColor
+        self.assertEqual(iconos.color_propio(self.icono(["#808080", "#FFFFFF", "#000000"])), "")     # gris: nada
+        self.assertEqual(iconos.color_propio(None), "")
+        verde = QColor(iconos.color_propio(self.icono(["#1DB954", "#191414"])))           # Spotify
+        self.assertTrue(90 <= verde.hue() <= 160, verde.hue())
+        self.assertGreater(verde.valueF(), 0.9)                 # claro, para que luzca sobre la barra
+        amarillo = QColor(iconos.color_propio(self.icono(["#F2B532", "#F2B532", "#1C78D4"])))  # carpeta
+        self.assertTrue(30 <= amarillo.hue() <= 70, amarillo.hue())
+
     def test_originales(self):
         for t in temas.cargar((temas.RAIZ,)).values():
             self.assertEqual(iconos.con_iconos(t, "originales")["estiloIconos"], "")
@@ -1051,10 +1061,19 @@ class Ajustes(unittest.TestCase):
 
     def test_lo_nuevo_que_cambia_el_aspecto_viene_apagado(self):
         # Para no cambiar ningún tema sin pedirlo (tests/comparar_temas.py).
-        for k in ("anillo_reloj", "acento_fondo", "pilas", "marca_desliza"):
+        for k in ("anillo_reloj", "acento_fondo", "pilas", "marca_desliza", "prisma", "reloj_vivo", "estante"):
             self.assertFalse(ajustes.DEFECTO[k], k)
             self.assertFalse(ajustes.normalizar({}, self.T, self.F)[k], k)
             self.assertTrue(ajustes.normalizar({k: True}, self.T, self.F)[k], k)
+
+    def test_espacios(self):
+        bueno = {"nombre": "Jugar", "tema": "", "concentrar": False,
+                 "programas": [{"exe": "C:\\s\\steam.exe", "ruta": "", "nombre": "Steam", "sitio": [0, 0, 800, 600, 1]}]}
+        malos = [{"nombre": "", "programas": []}, {"nombre": "X"}, {"nombre": "X", "programas": [{"ruta": ""}]},
+                 {"nombre": "X", "programas": "no"}, "texto", {"nombre": "X", "programas": [], "tema": 3}]
+        a = ajustes.normalizar({"espacios": [bueno, *malos]}, self.T, self.F)
+        self.assertEqual(a["espacios"], [bueno])
+        self.assertEqual(len(ajustes.normalizar({"espacios": [bueno] * 40}, self.T, self.F)["espacios"]), ajustes.MAX_ESPACIOS)
 
     def test_opacidad_por_tema(self):
         a = ajustes.normalizar({"opacidades": {"bosque": 50, "tokyo": 140, "raro": 30, "liquid": True}}, self.T, self.F)

@@ -324,6 +324,7 @@ Loader {
         atencion: !!model.atencion
         progreso: model.progreso || null
         marca: model.marca || ""
+        tono: model.tono || ""
         cuenta: model.cuenta || 0
         indice: index
         lista: ListView.view

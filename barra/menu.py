@@ -100,6 +100,18 @@ def _imagen_marca(barra):
     return barra.almacen.url(nombre)
 
 
+def poner_filas(barra, panel, filas):
+    """En el estudio: los botones, con el color de su icono si Prisma está encendido (como Panel.poner_ventanas),
+    y ese color del activo para el filo de la isla."""
+    prisma = bool(barra.ajustes.get("prisma"))
+    filas = [{**f, "tono": barra.almacen.tono(f.get("icono")) if prisma else ""} for f in filas]
+    panel.tareas.poner(filas)
+    tono = next((f["tono"] for f in filas if f.get("activa") and f.get("abierta")), "")
+    if tono != barra._tono_activo:
+        barra._tono_activo = tono
+        barra.tonoCambio.emit()
+
+
 def poner_muestra(barra, panel, si):
     """En el estudio: con `si`, un pomodoro en marcha y, en el primer botón, varias ventanas, progreso
     y una marca, para que al probar un interruptor de Funciones se vea lo que cambia. Sin él, todo
@@ -115,12 +127,14 @@ def poner_muestra(barra, panel, si):
             abiertas[0].update(cuenta=max(3, abiertas[0].get("cuenta") or 0),
                                progreso={"estado": "normal", "valor": 60} if barra.ajustes.get("progreso") else None,
                                marca=_imagen_marca(barra) if barra.ajustes.get("marcas") else "")
-        panel.tareas.poner(filas)
+        poner_filas(barra, panel, filas)
     else:
         barra._cuenta = None
         if _MUESTRA["filas"] is not None:
-            panel.tareas.poner(_MUESTRA["filas"])
+            poner_filas(barra, panel, _MUESTRA["filas"])
             _MUESTRA["filas"] = None
+        else:
+            poner_filas(barra, panel, [dict(f) for f in panel.tareas.filas])
     barra.cuentaCambio.emit()
 
 
@@ -181,7 +195,7 @@ def poner_reales(barra, panel, reales):
             barra.almacen.poner(nombre, img)
         return barra.almacen.url(nombre)
     if reales.get("tareas"):
-        panel.tareas.poner([{**f, "icono": url(f.get("icono"))} for f in reales["tareas"]])
+        poner_filas(barra, panel, [{**f, "icono": url(f.get("icono"))} for f in reales["tareas"]])
     if reales.get("bandeja") is not None:
         barra.tray.poner([{**f, "icono": url(f.get("icono"))} for f in reales["bandeja"]])
 

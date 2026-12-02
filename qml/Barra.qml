@@ -218,6 +218,21 @@ Item {
       radios: [isla.topLeftRadius, isla.topRightRadius, isla.bottomRightRadius, isla.bottomLeftRadius]
     }
 
+    // Prisma: el filo de la isla se tiñe con el color del programa activo.
+    Rectangle {
+      anchors.fill: parent
+      z: 2               // sobre el acrílico y el paisaje
+      color: "transparent"
+      topLeftRadius: isla.topLeftRadius; topRightRadius: isla.topRightRadius
+      bottomLeftRadius: isla.bottomLeftRadius; bottomRightRadius: isla.bottomRightRadius
+      border.width: Math.max(1, root.t.borde)
+      border.color: barra.tonoActivo || "transparent"
+      visible: opacity > 0
+      opacity: root.t.prisma && barra.tonoActivo !== "" ? 0.55 : 0
+      Behavior on opacity { NumberAnimation { duration: 300 } }
+      Behavior on border.color { ColorAnimation { duration: 300 } }
+    }
+
     // El degradado, por dentro: en el mismo rectángulo deja huecos junto al borde.
     Rectangle {
       visible: root.t.fondoUrl !== "" && root.t.dentro
