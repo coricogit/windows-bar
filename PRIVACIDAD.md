@@ -10,7 +10,9 @@ Solo se conecta a internet para esto:
 | GitHub | La copia instalada, cada 6 horas, para buscar una versión nueva y descargarla | Tu dirección IP, como en cualquier descarga ([política](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)) | Menú > *Actualizar sola* |
 | Open-Meteo | Solo si eliges una ciudad: cada 20 minutos, para el tiempo | El nombre que escribes y las coordenadas de esa ciudad, con tu dirección IP ([política](https://open-meteo.com/en/terms)) | Menú > *Ciudad* y dejarla vacía |
 
-- **Sonido:** el visualizador mira lo que sale por los altavoces, nunca el micrófono, y no guarda ni envía nada.
+- **Sonido:** la barra ya no captura el sonido. Lo que suena lo lee de la sesión multimedia de Windows (título, carátula, posición).
+- **Avisos y estante:** los avisos de la barra (una semana como mucho) y las rutas del estante se guardan solo en tu equipo.
+- **Teclado:** con «Botón Inicio: el de la barra», también se mira si la tecla Windows se suelta sola, para abrir el Inicio.
 - **Teclado:** los atajos solo se miran con la tecla Windows pulsada o eligiendo con las flechas. No se guarda nada.
 
 ## Cambios en el equipo

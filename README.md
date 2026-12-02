@@ -5,7 +5,7 @@ sistema ni inyectar código: solo la oculta mientras está abierta.
 
 ## Novedades
 
-- **1.1**: **panel de control propio** al pulsar el volumen: salida y micrófono de sonido, volumen, redes Wi-Fi, Bluetooth,
+- **1.1.0**: **panel de control propio** al pulsar el volumen: salida y micrófono de sonido, volumen, redes Wi-Fi, Bluetooth,
   modo avión, brillo de las pantallas, música, concentración, modo juego y espacios, en tarjetas o en lista. **Calendario
   nuevo** con la forma y los colores del tema, en tres estilos (tarjeta con temporizadores, con los avisos de «Hoy» al lado,
   o saliendo de la hora). **Menú Inicio de la barra** (opcional) con tus programas, espacios y controles. **Reloj vivo**: los
