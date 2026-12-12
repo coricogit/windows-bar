@@ -18,7 +18,7 @@ from PySide6.QtCore import QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter, QPen
 from PySide6.QtWidgets import QLineEdit, QWidget
 
-from . import atencion, registro, win
+from . import atencion, modos, registro, win
 
 ANCHO, CABEZA, FILA, MAX, MARGEN = 560, 56, 44, 8, 10
 # Una sola rejilla para la cabecera y las filas: la lupa y los iconos en la misma
@@ -189,6 +189,10 @@ def resultados(texto, apps, usos=None, ventanas=(), pomodoro=(25, 5), espacios=(
     consulta = normalizar(texto.strip())
     out = []
     tiempo = temporizador(texto, pomodoro)
+    hace = "" if tiempo else modos.describir(modos.orden(texto))      # «turbo 30», «juego», «vol 50»...
+    orden = {"tipo": "orden", "id": texto.strip(), "nombre": hace, "detalle": "Intro: hacer"} if hace else None
+    if orden and " " in orden["id"]:           # con algo detrás («foco 45»), lo primero
+        out.append(orden)
     if tiempo:
         if tiempo["pomodoro"]:
             d = tiempo["descanso"] // 60
@@ -200,6 +204,8 @@ def resultados(texto, apps, usos=None, ventanas=(), pomodoro=(25, 5), espacios=(
         out.append({"tipo": "ajustes_barra", "nombre": "Ajustes de la barra", "detalle": "Intro: abrir"})
     if consulta and any(p.startswith(consulta) or consulta.startswith(p) for p in _PALABRAS_CONCENTRAR) and len(consulta) >= 3:
         out.append({"tipo": "concentracion", "nombre": "Modo concentración", "detalle": "Intro: activar o quitar"})
+    if orden and " " not in orden["id"]:       # una palabra («foco», «juego»): tras la concentración
+        out.append(orden)
     for nombre in espacios:                  # «jugar» abre el espacio Jugar; «espacio» los da todos
         p = puntuar(consulta, nombre, "espacio")
         if p >= 50 or (len(consulta) >= 3 and "espacio".startswith(consulta)):
@@ -484,7 +490,7 @@ class Buscador(QWidget):
                 p.setFont(g)
                 p.setPen(c["acento"])
                 p.drawText(icono, Qt.AlignmentFlag.AlignCenter,
-                           {"temporizador": "", "cuenta": "", "ajuste": "", "archivos": "", "ventana": ""}.get(r["tipo"], {"concentracion": "", "ajustes_barra": "", "espacio": "", "guardar_espacio": ""}.get(r["tipo"], "")))
+                           {"temporizador": "", "orden": "", "cuenta": "", "ajuste": "", "archivos": "", "ventana": ""}.get(r["tipo"], {"concentracion": "", "ajustes_barra": "", "espacio": "", "guardar_espacio": ""}.get(r["tipo"], "")))
             texto = QRectF(COL_TEXTO, caja.top(), caja.right() - 140 - COL_TEXTO, caja.height())
             p.setFont(f)
             p.setPen(c["texto"])

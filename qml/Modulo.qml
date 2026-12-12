@@ -95,7 +95,7 @@ Loader {
       id: campo
       Accessible.role: Accessible.Button
       Accessible.name: "Buscar"
-      Accessible.description: "Buscar aplicaciones, configuración y archivos (Alt+Espacio)"
+      Accessible.description: "Buscar aplicaciones, configuración y archivos, o escribir una orden (Alt+Espacio)"
       Accessible.focusable: true
       Accessible.onPressAction: barra.accion("buscador")
       // Automática: en barras estrechas (compacta, dock) solo la lupa, como hace Windows.
@@ -174,7 +174,7 @@ Loader {
           }
         }
       }
-      Aviso { texto: "Buscar aplicaciones, configuración y archivos (Alt+Espacio)"; fuente: raton }
+      Aviso { texto: "Buscar o escribir una orden: «turbo 30», «foco 45», «juego», «vol 50», «10 min» (Alt+Espacio)"; fuente: raton }
       MouseArea {
         id: raton
         anchors.fill: parent

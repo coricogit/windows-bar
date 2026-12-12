@@ -207,6 +207,24 @@ def orden(texto):
     return None
 
 
+def describir(o):
+    """Lo que hará una orden (orden()), dicho para el buscador, o "" si el buscador ya la enseña por su
+    cuenta (los temporizadores: buscador.temporizador)."""
+    if o is None or "temporizador" in o:
+        return ""
+    if "modo" in o:
+        return "Modo " + NOMBRES.get(o["modo"], o["modo"]) if o["modo"] else "Volver al modo estándar"
+    if "turbo" in o:
+        return "Quitar Turbo" if o["turbo"] < 0 else f"Turbo {o['turbo']} min" if o["turbo"] else "Turbo"
+    if "volumen" in o:
+        return f"Volumen al {o['volumen']} %"
+    if "foco" in o:
+        return f"Foco: pomodoro de {o['foco']} min" if o["foco"] else "Foco: pomodoro"
+    if o.get("parar"):
+        return "Parar el temporizador"
+    return ""
+
+
 # ---------- Windows: plan de energía, pantalla despierta, temperatura ----------
 
 class GUID(ctypes.Structure):

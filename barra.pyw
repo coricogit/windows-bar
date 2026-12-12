@@ -1043,6 +1043,11 @@ class Barra(QObject):
         if r["tipo"] == "guardar_espacio":
             QTimer.singleShot(150, self._pedir_espacio)
             return
+        if r["tipo"] == "orden":                 # «turbo 30», «juego», «vol 50»... (modos.orden)
+            hecho = self.modos.ejecutar(r["id"])
+            if hecho:
+                self._contar(hecho, "")
+            return
         if r["tipo"] == "temporizador":
             if r["pomodoro"]:                    # sus minutos se quedan para la próxima vez
                 self.ajustes["pomodoro"] = [r["segundos"] // 60, r["descanso"] // 60]

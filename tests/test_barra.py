@@ -2021,5 +2021,29 @@ class Actividades(unittest.TestCase):
         self.assertEqual(actividades.juntar(cuenta={"texto": "4:00", "fase": "descanso", "pomodoro": True})[0]["tono"], "acento2")
 
 
+
+class OrdenesEnElBuscador(unittest.TestCase):
+    """«turbo 30», «juego», «vol 50»... en el buscador de la barra (modos.orden y modos.describir)."""
+    def primero(self, texto):
+        return buscador.resultados(texto, [])[0]
+
+    def test_ordenes(self):
+        for texto, nombre in (("turbo 30", "Turbo 30 min"), ("turbo off", "Quitar Turbo"), ("juego", "Modo Juego"),
+                              ("vol 50", "Volumen al 50 %"), ("foco 45", "Foco: pomodoro de 45 min"), ("normal", "Volver al modo estándar")):
+            r = self.primero(texto)
+            self.assertEqual((r["tipo"], r["nombre"], r["id"]), ("orden", nombre, texto))
+
+    def test_los_temporizadores_no_se_repiten(self):
+        tipos = [r["tipo"] for r in buscador.resultados("10 min", [])]
+        self.assertIn("temporizador", tipos)
+        self.assertNotIn("orden", tipos)
+        self.assertNotIn("orden", [r["tipo"] for r in buscador.resultados("pomodoro", [])])
+
+    def test_lo_que_no_es_orden(self):
+        self.assertNotIn("orden", [r["tipo"] for r in buscador.resultados("bloc de notas", [])])
+        from barra import modos
+        self.assertEqual(modos.describir(None), "")
+
+
 if __name__ == "__main__":
     unittest.main()
