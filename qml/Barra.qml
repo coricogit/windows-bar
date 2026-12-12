@@ -149,7 +149,6 @@ Item {
     onReleased: function(e) { if (lejos && e.button === Qt.LeftButton) barra.mover_al_raton(); lejos = false }
     onCanceled: lejos = false
     onClicked: function(e) { if (e.button === Qt.RightButton) barra.menu() }
-    onWheel: function(e) { barra.girar_tema(e.angleDelta.y > 0 ? -1 : 1) }
   }
 
   Rectangle {          // el fondo de "una isla"

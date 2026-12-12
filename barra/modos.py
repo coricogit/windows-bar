@@ -495,7 +495,7 @@ if QObject is not object:
         def _detalle(self, ident):
             return {"foco": "Pomodoro, concentración y plan Equilibrado", "juego": "Turbo y la pantalla despierta",
                     "llamada": "Solo avisos importantes y la pantalla despierta",
-                    "relax": "Plan Equilibrado y el tema de noche"}.get(ident, "")
+                    "relax": "Plan Equilibrado"}.get(ident, "")
 
         def _concentrar(self):
             if not self.barra._concentrado:

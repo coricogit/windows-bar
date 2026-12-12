@@ -619,7 +619,6 @@ FocusScope {
     }
     Fila { visible: raiz.e.pagina === "modo"; glifo: "\uE708"; texto: "No molestar (solo avisos importantes)"; interruptor: true; encendida: !!raiz.borrador.no_molestar; onPulsar: raiz.poner("no_molestar", !raiz.borrador.no_molestar) }
     Fila { visible: raiz.e.pagina === "modo"; glifo: "\uE7F4"; texto: "Pantalla siempre despierta"; interruptor: true; encendida: !!raiz.borrador.despierto; onPulsar: raiz.poner("despierto", !raiz.borrador.despierto) }
-    Fila { visible: raiz.e.pagina === "modo"; glifo: "\uE790"; texto: "Tema"; derecha: raiz.nombreTema(raiz.borrador.tema || "") + "  ›"; onPulsar: raiz.poner("tema", raiz.siguienteTema(raiz.borrador.tema || "")) }
     Row {
       visible: raiz.e.pagina === "modo"
       spacing: 8

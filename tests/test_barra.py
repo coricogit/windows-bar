@@ -82,7 +82,7 @@ class Bandeja(unittest.TestCase):
 
 class Temas(unittest.TestCase):
     def test_los_que_hay(self):
-        self.assertEqual(list(temas.cargar((temas.RAIZ,))), ["aurora", "tokyo", "original", "minimo", "sakura", "pixel", "bosque"])
+        self.assertEqual(list(temas.cargar((temas.RAIZ,))), ["original"])
 
     def test_caben_y_tienen_colores(self):
         for ident, t in temas.cargar().items():
@@ -101,31 +101,27 @@ class Temas(unittest.TestCase):
                     self.assertEqual(n["compacto"], f == "compacta")
                     self.assertEqual(n["forma"] == "islas", f.startswith("isla") or f in temas.UNA_ISLA)
                     self.assertEqual(n["unica"], f in temas.UNA_ISLA)
-                    self.assertEqual(n["dock"], f == "dock")
-        pix = temas.cargar()["pixel"]
-        self.assertEqual(temas.alto_total(temas.con_formato(pix, "dock")), 60)
-        self.assertEqual(temas.alto_total(temas.con_formato(temas.cargar()["pixel"], "compacta")), 30)
+        self.assertEqual(temas.alto_total(temas.con_formato(temas.cargar()["original"], "compacta")), 30)
 
     def test_formatos_antiguos(self):
-        t = temas.cargar()["tokyo"]
+        t = temas.cargar()["original"]
         for viejo, nuevo in temas.ANTIGUOS.items():
             self.assertNotIn(viejo, temas.FORMATOS)
             self.assertEqual(temas.con_formato(t, viejo), temas.con_formato(t, nuevo))
         a = ajustes.normalizar({"formatos": {"tokyo": "burbujas", "bosque": "dock_mini"}, "formato": "pestana"},
                            temas.cargar(), temas.FORMATOS)
-        # el formato de antes era para el tema elegido, que en la 2.0 pasa a ser Aurora
-        self.assertEqual(a["formatos"], {"tokyo": "islas", "bosque": "dock", "aurora": "isla"})
+        self.assertEqual(a["formatos"], {"original": "isla"})          # el de antes, para la barra única
 
-    def test_rediseno_2_0(self):
+    def test_barra_unica(self):
         t = temas.cargar()
-        a = ajustes.normalizar({"tema": "tokyo", "medidores_mini": False, "capsulas": False}, t, temas.FORMATOS)
-        self.assertEqual((a["tema"], a["capsulas"], a["medidores_mini"], a["rediseno_2_0"]), ("aurora", True, True, True))
+        viejo = {"tema": "tokyo", "auto": True, "opacidades": {"tokyo": 40}, "formatos": {"tokyo": "dock"},
+                 "medidores_mini": False, "disenos": {"hora": "pastilla"}, "variantes": {"tokyo": "storm"}}
+        a = ajustes.normalizar(viejo, t, temas.FORMATOS)
+        self.assertEqual((a["tema"], a["auto"], a["opacidad"], a["formatos"], a["medidores_mini"], a["disenos"], a["variantes"]),
+                         ("original", False, 40, {"original": "isla"}, True, {}, {}))
         # una sola vez: lo que elijas después se queda
-        b = ajustes.normalizar({**a, "tema": "tokyo", "capsulas": False}, t, temas.FORMATOS)
-        self.assertEqual((b["tema"], b["capsulas"]), ("tokyo", False))
-        # y con el tema por hora no se toca el tema
-        c = ajustes.normalizar({"tema": "tokyo", "auto": True}, t, temas.FORMATOS)
-        self.assertEqual(c["tema"], "tokyo")
+        b = ajustes.normalizar({**a, "medidores_mini": False, "opacidad": 90}, t, temas.FORMATOS)
+        self.assertEqual((b["medidores_mini"], b["opacidad"]), (False, 90))
 
     def test_paleta(self):
         p = temas.paleta([(200, 30, 30)] * 50 + [(20, 20, 20)] * 50)
@@ -184,8 +180,6 @@ class Contraste(unittest.TestCase):
 
 class Opacidad(unittest.TestCase):
     def test_solo_los_translucidos(self):
-        t = temas.cargar()["tokyo"]
-        self.assertIs(temas.con_opacidad(t, 30, 0.5), t)
         t = temas.cargar()["original"]
         self.assertIs(temas.con_opacidad(t, 100, 0.5), t)
 
@@ -219,7 +213,7 @@ class Opacidad(unittest.TestCase):
         self.assertEqual(b([], "abajo"), 0.3)
 
     def test_ajuste(self):
-        for v, sale in ((50, 50), (-3, 0), (900, 100), ("x", 85), (None, 85)):
+        for v, sale in ((50, 50), (-3, 0), (900, 100), ("x", 70), (None, 70)):
             self.assertEqual(ajustes.normalizar({"opacidad": v}, {"tokyo": 1}, temas.FORMATOS)["opacidad"], sale)
 
 
@@ -236,13 +230,6 @@ class ComoWindows(unittest.TestCase):
     def test_solo_original(self):
         for ident, t in temas.cargar((temas.RAIZ,)).items():
             self.assertEqual(temas.con_windows(t, (True, "#FF0000", "#FF0000")) is t, ident not in ("original", "minimo"))
-
-    def test_minimo_sin_acento(self):
-        t = temas.cargar((temas.RAIZ,))["minimo"]
-        for claro in (True, False):
-            c = temas.con_windows(t, (claro, "#FF0000", "#FF0000"))["colores"]
-            self.assertEqual(c["acento"], "#111111" if claro else "#FFFFFF")       # monocromo, sin el rojo
-            Contraste.revisar(self, c, [c["fondo"]], ("minimo", claro))
 
     def test_cualquier_acento_destaca(self):
         for claro in (True, False):
@@ -281,13 +268,6 @@ class Icono(unittest.TestCase):
                     c = temas.tonos_icono(tono, base)
                     self.assertEqual(len(c), 4)
                     self.assertGreaterEqual(min(temas.contraste(temas.rgb(x), base) for x in c), 3, (i, base))
-
-    def test_predominante(self):
-        h, _ = temas.predominante(temas.cargar()["sakura"])
-        self.assertTrue(h > 0.85 or h < 0.05)           # rosa
-        h, _ = temas.predominante(temas.cargar()["tokyo"])
-        self.assertTrue(0.55 < h < 0.75)                # azul
-
 
 class Arranque(unittest.TestCase):
     def test_orden(self):
@@ -628,7 +608,7 @@ class Actualizar(unittest.TestCase):
             with open(os.path.join(d, "mio", "tema.json"), "w", encoding="utf-8") as f:
                 f.write('{"nombre": "Mío"}')
             t = temas.cargar((temas.RAIZ, d, os.path.join(d, "no-existe")))
-            self.assertEqual((t["mio"]["carpeta"], "tokyo" in t), (os.path.join(d, "mio"), True))
+            self.assertEqual((t["mio"]["carpeta"], "original" in t), (os.path.join(d, "mio"), True))
 
 
 class Firma(unittest.TestCase):
@@ -807,15 +787,6 @@ class IconosDelTema(unittest.TestCase):
                             tonos = iconos.tonos(x)
                             self.assertGreater(max(temas.contraste(c, base) for c in tonos), 3, (ident, m, f, n, detras))
                             self.assertEqual(sorted(tonos, key=temas.luz), list(tonos), (ident, m))
-
-    def test_bandeja_con_fondo(self):
-        t = temas.cargar((temas.RAIZ,))["sakura"]
-        fondo = temas.rgb(t["colores"]["fondoBandeja"])
-        tonos = iconos.tonos_bandeja(t)
-        visto = iconos.mezcla(temas.base_de(t), fondo, fondo[3])
-        self.assertGreater(temas.contraste(tonos[0], visto), 1.7)
-        self.assertGreater(temas.contraste(tonos[2], visto), 4)
-        self.assertEqual(iconos.tonos_bandeja(temas.cargar((temas.RAIZ,))["tokyo"]), iconos.tonos(temas.cargar((temas.RAIZ,))["tokyo"]))
 
     def test_dos_tonos(self):
         e = iconos.adaptar(self.icono(["#000000", "#808080", "#FFFFFF"]), "d-102030-405060-A0B0C0")
@@ -1075,28 +1046,10 @@ class Ajustes(unittest.TestCase):
         for k in ajustes.FUNCIONES_1_1:
             self.assertTrue(ajustes.DEFECTO[k], k)
             self.assertTrue(ajustes.normalizar({}, self.T, self.F)[k], k)
-            self.assertTrue(ajustes.normalizar({"tema": "tokyo", k: False}, self.T, self.F)[k], k)        # de antes
+            self.assertTrue(ajustes.normalizar({"tema": "original", k: False}, self.T, self.F)[k], k)     # de antes
             self.assertFalse(ajustes.normalizar({k: False, "funciones_1_1": True}, self.T, self.F)[k], k)  # elegido
         for viejo in ("pincel", "cava"):
             self.assertNotIn(viejo, ajustes.normalizar({viejo: True}, self.T, self.F))
-
-    def test_preajustes_y_volver_a_lo_tuyo(self):
-        from barra import preajustes
-        ts = temas.cargar()
-        a = ajustes.normalizar({"tema": "original", "formatos": {"original": "dock"}, "opacidad": 50}, ts, self.F)
-        self.assertEqual(preajustes.actual(a, ts), "")
-        for k in preajustes.PREAJUSTES:
-            b = preajustes.aplicar(a, k, ts)
-            self.assertEqual(preajustes.actual(b, ts), k, k)
-            self.assertEqual(b["mi_preajuste"]["formatos"], {"original": "dock"})      # lo tuyo, guardado
-            c = preajustes.aplicar(preajustes.aplicar(b, "juego" if k != "juego" else "sereno", ts), "tuyo", ts)
-            for clave in preajustes.CLAVES:                  # de un preajuste a otro y vuelta: lo de antes
-                self.assertEqual(c[clave], a[clave], (k, clave))
-            self.assertEqual(c["opacidad"], 50)              # lo que no es del preajuste no se toca
-        self.assertEqual(preajustes.aplicar(a, "tuyo", ts), a)
-        for k in preajustes.PREAJUSTES:                      # lo que prueba la vista previa es lo que se pone
-            self.assertEqual(menu_ajustes_aplicar(a, preajustes.cambios(k, ts)) | {"mi_preajuste": {}},
-                             preajustes.aplicar(a, k, ts) | {"mi_preajuste": {}})
 
     def test_espacios(self):
         bueno = {"nombre": "Jugar", "tema": "", "concentrar": False,
@@ -1106,16 +1059,6 @@ class Ajustes(unittest.TestCase):
         a = ajustes.normalizar({"espacios": [bueno, *malos]}, self.T, self.F)
         self.assertEqual(a["espacios"], [bueno])
         self.assertEqual(len(ajustes.normalizar({"espacios": [bueno] * 40}, self.T, self.F)["espacios"]), ajustes.MAX_ESPACIOS)
-
-    def test_opacidad_por_tema(self):
-        a = ajustes.normalizar({"opacidades": {"bosque": 50, "tokyo": 140, "raro": 30, "liquid": True}}, self.T, self.F)
-        self.assertEqual(a["opacidades"], {"bosque": 50, "tokyo": 100})          # solo temas que existen, de 0 a 100
-        self.assertEqual(ajustes.normalizar({}, self.T, self.F)["opacidades"], {})
-
-    def test_siempre_de_dia(self):
-        a = ajustes.normalizar({"siempre_dia": ["bosque", "bosque", "raro", 3]}, self.T, self.F)
-        self.assertEqual(a["siempre_dia"], ["bosque"])
-        self.assertEqual(ajustes.normalizar({}, self.T, self.F)["siempre_dia"], [])
 
     def test_bandeja_como_windows(self):
         a = ajustes.normalizar({}, self.T, self.F)
@@ -1821,37 +1764,6 @@ class WCAG(unittest.TestCase):
     """WCAG 2.1 AA en todos los temas, gamas, momentos y con «Como Windows»:
     1.4.3 texto 4,5:1 y 1.4.11 gráficos e indicadores 3:1, contra el peor fondo."""
 
-    def test_paletas_propias(self):
-        from barra.temas import rgb, contraste
-        todos = temas.cargar()
-        con = {k: t["paletas"] for k, t in todos.items() if t["paletas"]}
-        self.assertEqual(sorted(con), ["aurora", "bosque", "pixel", "sakura", "tokyo"])
-        self.assertEqual(sorted(con["bosque"]), ["claro", "otono"])
-        for ident, paletas in con.items():
-            t0 = todos[ident]
-            self.assertTrue(set(paletas) <= set(temas.variantes_de(t0)), ident)
-            for k, p in paletas.items():
-                self.assertTrue(p.get("nombre"), (ident, k))
-                for mom in cielo.MOMENTOS:
-                    t = temas.con_variante(temas.con_momento(temas.sin_momentos_si_paleta(t0, k),
-                                                             temas.momento_de(t0, k, mom)), k)
-                    for clave, valor in (p.get("colores") or {}).items():
-                        self.assertEqual(t["colores"][clave], valor, (ident, k, mom, clave))   # manda a cualquier hora
-                    c = temas.con_accesible(t)["colores"]
-                    fondos = temas.fondos_reales(c, t["forma"])
-                    peor = min(contraste(rgb(c["texto"])[:3], f) for f in fondos)
-                    self.assertGreaterEqual(peor, temas.TEXTO - 0.05, (ident, k, mom))
-
-    def test_momento_que_se_dibuja(self):
-        t = temas.cargar()["pixel"]
-        self.assertEqual(temas.momento_de(t, "tema", "noche"), "noche")
-        self.assertEqual(temas.momento_de(t, "tema", "noche", siempre_dia=True), "dia")
-        self.assertEqual(temas.momento_de(t, "cielo", "noche"), "dia")              # la paleta lo fija
-        self.assertEqual(temas.momento_de(t, "amanecer", "noche", siempre_dia=True), "amanecer")
-        b = temas.cargar()["bosque"]
-        self.assertEqual(temas.sin_momentos_si_paleta(b, "claro")["momentos"], {})
-        self.assertIs(temas.sin_momentos_si_paleta(b, "tema"), b)
-
     def test_vidrio_claro(self):
         from barra.temas import rgb, luz
         for ident, t in temas.cargar().items():
@@ -1919,14 +1831,14 @@ class WCAG(unittest.TestCase):
 
 class Widgets(unittest.TestCase):
     def test_diseno_elegido(self):
-        t = temas.cargar()["tokyo"]
+        t = temas.cargar()["original"]
         x = temas.con_widgets(t, {"medidor": "anillo", "clima": "tema", "cava": "bloques"})
         self.assertEqual(x["medidor"], "anillo")
         self.assertEqual(x["clima"], t["clima"])            # «Del tema»
         self.assertEqual(x.get("cava"), t.get("cava"))       # un widget que ya no existe no cambia nada
 
     def test_apagados_fuera(self):
-        t = temas.cargar()["pixel"]
+        t = temas.cargar()["original"]
         x = temas.con_widgets(t, {}, sistema=False)
         todos = [m for grupos in x["modulos"].values() for g in grupos for m in g]
         self.assertNotIn("sistema", todos)
@@ -1949,7 +1861,7 @@ class Widgets(unittest.TestCase):
 
 class WidgetsEnTodosLosFormatos(unittest.TestCase):
     def test_lo_elegido_manda(self):
-        t = temas.cargar()["tokyo"]
+        t = temas.cargar()["original"]
         for f in temas.FORMATOS:
             x = temas.con_widgets(temas.con_formato(t, f), {"medidor": "anillo", "busqueda": "pastilla"})
             self.assertEqual((x["medidor"], x["busqueda"]), ("anillo", "pastilla"), f)
@@ -1966,7 +1878,7 @@ class RetoquesVisuales(unittest.TestCase):
 
     def test_ajustes_sin_claudito(self):
         a = ajustes.normalizar({"disenos": {"claudito": "paseo", "hora": "pastilla"}}, {"tokyo": 1}, temas.FORMATOS)
-        self.assertEqual(a["disenos"], {"hora": "pastilla"})
+        self.assertEqual(a["disenos"], {})             # sin temas ya no hay estilos que elegir
         self.assertTrue(a["acrilico"] and a["separar"])
 
     def test_esquinas_distintas(self):

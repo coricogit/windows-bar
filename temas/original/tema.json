@@ -1,6 +1,6 @@
 {
-  "nombre": "Original",
-  "orden": 2,
+  "nombre": "Windows Bar",
+  "orden": 0,
   "forma": "completa",
   "alto": 48,
   "relleno": 6,

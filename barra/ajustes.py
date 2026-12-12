@@ -7,17 +7,17 @@ from . import tiempo
 from .temas import ANTIGUOS
 from .win import sin_version
 
-DEFECTO = {"tema": "aurora", "formatos": {}, "auto": False, "tema_dia": "bosque", "tema_noche": "tokyo",
+DEFECTO = {"tema": "original", "formatos": {}, "auto": False, "tema_dia": "original", "tema_noche": "original",
            "dia": 8, "noche": 19, "por_programa": {}, "modo_juego": True,
            "fijados": [], "quitados": [], "alineacion": "windows", "vidrio": "normal", "animaciones": "suaves", "icono": "tema", "agrupar": True,
-           "orden": [], "posicion": "abajo", "opacidad": 85, "ocultos": [],
+           "orden": [], "posicion": "abajo", "opacidad": 70, "ocultos": [],
            "actualizar": True, "intentos": "", "atajos": True, "widgets": True, "ciudad": {},
            "iconos": "originales", "esconder": False, "isla": True,
            "buscador": True, "barra_busqueda": True, "pomodoro": [25, 5], "variantes": {}, "lanzados": {}, "arranque": "",
            "pantallas": "suya", "vista_tareas": True, "integrado": False,
            "sistema": True, "medidores": ["cpu", "ram", "gpu"], "medidores_mini": True, "concentrar_pomodoro": True, "isla_duracion": "normal", "disenos": {},
            "menus": "barra", "acrilico": True, "separar": True,
-           "progreso": True, "anillo_reloj": True, "acento_fondo": True, "pilas": True,
+           "progreso": True, "anillo_reloj": True, "acento_fondo": False, "pilas": True,
            "marca_desliza": True, "marcas": True,
            # 1.1: Prisma (el color de cada icono en el dock), la hora que cuenta los avisos («Reloj vivo»),
            # el estante para dejar archivos y los espacios (programas que se abren juntos).
@@ -25,8 +25,6 @@ DEFECTO = {"tema": "aurora", "formatos": {}, "auto": False, "tema_dia": "bosque"
            # Desde la 1.1 todo lo de Funciones viene encendido; los ajustes de antes (que lo guardaban
            # apagado) se encienden una vez (normalizar) y luego manda lo que elijas.
            "funciones_1_1": True,
-           # Tema → Preajustes: lo que tenías antes de elegir uno (barra/preajustes.py).
-           "mi_preajuste": {},
            # El panel de control (clic en el volumen o la red): "tarjetas", "lista" o "windows" (el de Windows);
            # el calendario: "tarjeta", "hoy" o "hora"; y el botón Inicio (y la tecla Windows sola): "barra" (el menú
            # propio) o "windows".
@@ -37,14 +35,15 @@ DEFECTO = {"tema": "aurora", "formatos": {}, "auto": False, "tema_dia": "bosque"
            "siempre_dia": [],         # temas que se quedan con sus colores de día también de noche         # por tema; sin ella, la general («opacidad») en los translúcidos y opaca en los demás
            # Modos, Turbo y alerta de temperatura (barra/modos.py normaliza lo de dentro).
            "modos": {},
-           # 2.0: widgets, sistema y hora en cápsulas (fuera de las islas), y el paso único al diseño nuevo.
-           "capsulas": True, "rediseno_2_0": True}
+           # Barra única: sin temas. Cápsulas opcionales, opaca sola con una ventana maximizada
+           # (transparencia «Automática») y el paso único desde las versiones con temas.
+           "capsulas": False, "transparencia_auto": True, "barra_unica": True}
 
 
 RETIRADOS = ("claudito",)
 MAX_ESPACIOS = 12
 # Lo de Funciones que se enciende al pasar a la 1.1.
-FUNCIONES_1_1 = ("anillo_reloj", "acento_fondo", "pilas", "marca_desliza", "prisma", "reloj_vivo", "estante",
+FUNCIONES_1_1 = ("anillo_reloj", "pilas", "marca_desliza", "prisma", "reloj_vivo", "estante",
                  "progreso", "marcas", "buscador", "concentrar_pomodoro")
 
 
@@ -100,12 +99,23 @@ def normalizar(d, temas, formatos):
         for k in FUNCIONES_1_1:
             a[k] = True
         a["funciones_1_1"] = True
-    # 2.0: una vez, el diseño nuevo (Aurora, cápsulas y medidores pequeños); luego manda lo que elijas.
-    if isinstance(d, dict) and d and not d.get("rediseno_2_0"):
-        if "aurora" in temas and not a["auto"]:
-            a["tema"] = "aurora"
-        a["capsulas"] = a["medidores_mini"] = True
-        a["rediseno_2_0"] = True
+    # Barra única: una vez, al venir de una versión con temas, los medidores pequeños y la opacidad
+    # que tenía el tema elegido (si le habías puesto una).
+    if isinstance(d, dict) and d and not d.get("barra_unica"):
+        viejas = d.get("opacidades") if isinstance(d.get("opacidades"), dict) else {}
+        n = viejas.get(d.get("tema"))
+        if isinstance(n, (int, float)) and not isinstance(n, bool):
+            a["opacidad"] = max(0, min(100, int(n)))
+        f = (d.get("formatos") if isinstance(d.get("formatos"), dict) else {}).get(d.get("tema"))
+        f = ANTIGUOS.get(f, f)
+        if f in formatos and f != "tema":
+            a["formatos"] = {next(iter(temas)): f}
+        a["medidores_mini"] = True
+        a["barra_unica"] = True
+    # Lo que era de los temas ya no se elige: un solo diseño, el de Windows.
+    a.update(tema=next(iter(temas)), auto=False, tema_dia=next(iter(temas)), tema_noche=next(iter(temas)),
+             por_programa={}, variantes={}, opacidades={}, siempre_dia=[], disenos={}, iconos="originales",
+             integrado=False, acento_fondo=False)
     # Sin los diseños de widgets que ya no existen (Claudito salió de la barra en la 1.0.15).
     a["disenos"] = {k: v for k, v in a["disenos"].items() if isinstance(v, str) and k not in RETIRADOS}
     return a

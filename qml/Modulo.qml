@@ -23,12 +23,11 @@ Loader {
       alto: mod.alto
       colores: mod.c
       ancho: mod.tema.compacto ? 30 : 38
-      ayuda: "Inicio · Clic central: buscar · Rueda: cambiar de tema (" + mod.tema.nombre + ")"
+      ayuda: "Inicio · Clic derecho: menú Win+X · Clic central: buscar"
       onPulsado: function(b) {
         if (b === Qt.LeftButton) { var p = botonInicio.mapToGlobal(width / 2, height / 2); barra.abrir_inicio(p.x, p.y) }
         else barra.accion(b === Qt.RightButton ? "menu_inicio" : "buscador")
       }
-      onRueda: function(p) { barra.girar_tema(-p) }
       Logo { anchors.centerIn: parent; tema: mod.tema; encima: botonInicio.encima }
     }
   }
