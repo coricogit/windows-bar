@@ -1,21 +1,25 @@
-# Barra de temas
+# Windows Bar
 
-Barra de tareas para Windows 11 con 7 temas. Reemplaza a la de Windows sin cambiar archivos del
-sistema ni inyectar código: solo la oculta mientras está abierta.
+Una sola barra de tareas para Windows 11: la de Windows 11, con transparencia regulable, un modo isla dinámica y
+actividades en vivo. Sigue el modo claro u oscuro de Windows, su color de acento, el alto contraste, las animaciones y el
+tamaño del texto. Reemplaza a la de Windows sin cambiar archivos del sistema ni inyectar código: solo la oculta mientras
+está abierta.
 
 ## Novedades
 
-- **2.0.0**: **rediseño**.
-  - **Aurora**, el tema nuevo (y el de fábrica): flotante y translúcida, con un filo de luz arriba y un resplandor que
-    toma el color del programa activo. También en *Aurora de día*.
-  - **Cápsulas**: fuera de las islas, el tiempo y los medidores, la bandeja con el sonido y la hora van cada uno en su
-    píldora (*Forma → Más*).
-  - **Medidores pequeños** de fábrica: tres barritas que se abren al pasar el ratón o cuando la carga sube.
-  - Al actualizar se pasa una vez a Aurora, con cápsulas y medidores pequeños (si no cambias de tema por hora); los
-    demás temas siguen en el menú.
-  - **Fuera**: los 15 temas retirados (y el vidrio líquido que solo usaban ellos), los formatos Islas compactas, Una isla
-    compacta, Pestaña, Dock pegado, Dock pequeño, Esquinas y Burbujas (pasan solos al que más se parece) y los estilos
-    de hora De agujas, Digital y Solo la hora.
+- **2.0.0**: **barra única**: sin temas, un solo diseño hecho para Windows 11.
+  - **Transparencia regulable**, de opaca a transparente, con acrílico que difumina lo de detrás. *Automática*: opaca con
+    una ventana maximizada delante y de vidrio sobre el escritorio.
+  - **Isla dinámica** (formato Isla): la barra se recoge en una pastilla en el centro y, junto a la hora, sale lo que está
+    en marcha: micrófono en uso, temporizador o pomodoro, concentración, descargas, Turbo, el modo y la música, con su
+    aro de progreso y un punto por cada una de las demás. Un clic abre un panel con todas y sus botones.
+  - **Órdenes en el buscador**: «turbo 30», «foco 45», «juego», «vol 50», «parar»… salen primero y se hacen con Intro.
+  - **Línea de luz**: la raya de acento que se desliza a la ventana activa lleva un halo y late despacio cuando un
+    programa pide atención.
+  - **Menú corto** en tres secciones: Barra, Isla y Funciones.
+  - **Fuera**: los temas y sus paisajes, las gamas de color y paletas, los preajustes, el tema por hora y por programa, los
+    iconos adaptados al tema y los formatos Completa, Flotante, Islas y Dock (pasan solos al que más se parece). Al
+    actualizar se conservan la opacidad y el formato que tenías.
 - **1.2.1**: **clave de firma nueva** para las actualizaciones (la anterior se perdió). Las copias con 1.2.0 o anteriores
   no se actualizan solas a esta: instálala a mano una vez con `Windows-Bar-Setup-1.2.1.exe`. Desde ahí vuelven a
   actualizarse solas.
@@ -125,16 +129,15 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 | Dónde | Qué hace |
 |---|---|
-| Reloj, volumen o un hueco | Clic derecho: menú de temas y ajustes |
+| Reloj, volumen o un hueco | Clic derecho: menú de ajustes |
 | Programa | Pasar el ratón: vista previa de todas sus ventanas · Clic: activar o minimizar (con varias, elegir) · Rueda: su volumen (si tiene sonido abierto; si no, o con Mayús, pasar de una ventana a otra) · Clic central: abrir otra · Clic derecho: menú con su lista de saltos (tareas y recientes) · Arrastrar: cambiar de sitio · Soltar archivos encima: se abren con él (un momento encima: su ventana pasa delante) |
 | Volumen | Con la red y la batería al lado · Clic: panel de control (o el de Windows, en *Funciones*) · Rueda: volumen · Clic central: silencio |
-| Reloj | Clic: calendario del tema · Clic central: notificaciones · A su lado, el temporizador en marcha (clic: quitarlo) y la isla del modo y el Turbo (clic: centro de mando) |
+| Reloj | Clic: calendario · Clic central: notificaciones · A su lado, el temporizador en marcha (clic: quitarlo) y la isla del modo y el Turbo (clic: centro de mando); en formato Isla, la pastilla de actividades (clic: su panel) |
 | Bandeja | Como Windows 11: los iconos van tras la flecha «˄» salvo los que fijes · Clic central en un icono: dejarlo a la vista o guardarlo tras la flecha (también en el menú) · Clic en la flecha: ver los ocultos · Micrófono naranja: algún programa lo está usando (pasar el ratón: cuál; clic: privacidad) |
-| Inicio | Clic: menú Inicio · Clic derecho: menú Win+X · Clic central: buscador · Rueda: pasar de tema |
+| Inicio | Clic: menú Inicio · Clic derecho: menú Win+X · Clic central: buscador |
 
-Ajustes en `%LOCALAPPDATA%\barra-temas\ajustes.json`: tema por hora (`auto`, `tema_dia`, `tema_noche`, `dia`,
-`noche`), por programa (`"por_programa": {"steam.exe": "tokyo"}`), `modo_juego` y `modos` (el modo, los tuyos, los
-automáticos y el Turbo; lo de hoy, en `hoy.json`). Errores en `barra.log`, al lado
+Ajustes en `%LOCALAPPDATA%\barra-temas\ajustes.json`: `opacidad` (0–100), `transparencia_auto`, `formatos`,
+`modo_juego` y `modos` (el modo, los tuyos, los automáticos y el Turbo; lo de hoy, en `hoy.json`). Errores en `barra.log`, al lado
 (ver [Si se cae](#si-se-cae)).
 
 ## Atajos de teclado
@@ -160,7 +163,9 @@ cuentas (`2*(3+4)`, `15% de 80`, `sqrt(2)`; Intro copia el resultado). La últim
 el Explorador. También lleva a las ventanas abiertas (por programa o por título: «disc» → tu Discord, antes que
 abrir otro) y pone temporizadores: «5 min», «temporizador 10», «1h 30m», «pomodoro» (25 min y 5 de descanso; con otros minutos:
 «pomodoro 50» o «pomodoro 50/10», y se quedan para la próxima vez; también en *Funciones → Pomodoro*). El que
-está en marcha sale junto al reloj y al acabar avisa con un sonido y en la isla. Sin texto enseña las que más abres. Todo es local. Flechas o Tab para moverse, Esc para cerrar.
+está en marcha sale junto al reloj y al acabar avisa con un sonido y en la isla. Y entiende órdenes, las mismas que la
+pestaña Buscar del centro de mando: «turbo 30» (o «turbo off»), «foco 45» (un pomodoro de 45 min), «juego», «llamada»,
+«relax» o «normal» (los modos), «vol 50» y «parar» (el temporizador); salen primero y se hacen con Intro. Sin texto enseña las que más abres. Todo es local. Flechas o Tab para moverse, Esc para cerrar.
 El atajo es `RegisterHotKey` (sin gancho de teclado), se suelta en modo juego y se quita en *Funciones → Buscador*.
 
 ## Programas que piden atención
@@ -194,68 +199,52 @@ Lo que suena (Spotify, el navegador...) sale en el Reloj vivo, junto a la hora: 
 ratón, el título, lo que lleva y anterior, pausa y siguiente; la rueda cambia el volumen del reproductor. La barra no
 captura el sonido: lo lee de la sesión multimedia de Windows.
 
-## Formatos
+## Formatos y transparencia
 
-En el menú (pestaña *Forma*), el formato cambia la forma de cada tema por separado: completa, flotante (píldora separada
-del borde), compacta (30 px), islas, una isla (todo junto en el centro) o dock (iconos grandes que crecen bajo el ratón;
-60 px). Fuera de las islas, *Cápsulas* (*Forma → Más*) pone cada grupo de la derecha en su píldora.
+En el menú, *Barra → Formato*: **Barra** (como la de Windows), **Compacta** (30 px) o **Isla** (todo en una pastilla en el
+centro; ver abajo). *Cápsulas* (*Barra → Más*) pone cada grupo de la derecha en su píldora.
 *Esconderse → Se esconde sola* deja una rayita en el borde: la barra sale al llevar el ratón allí, y las ventanas
-maximizadas ocupan toda la pantalla.
-Las compactas agrandan el área de trabajo, y las ventanas maximizadas ganan ese espacio; al cerrar vuelve a su sitio.
+maximizadas ocupan toda la pantalla. La compacta agranda el área de trabajo; al cerrar vuelve a su sitio.
 
-## Colores
+*Opacidad* va de opaca a transparente en pasos de 10 (`"opacidad": 70`); lo de detrás se difumina como el acrílico de
+Windows (se quita en *Transparencia*). Con *Automática* la barra se vuelve opaca mientras la ventana de delante está
+maximizada. Por debajo del 60 % el texto lleva contorno, y si el fondo de pantalla es claro tras la barra pasa a oscuro.
 
-Cada tema tiene cinco gamas, que salen de sus propios tonos: **Original**; **Pastel** (fondo claro y suave con texto
-oscuro; el dibujo del tema se ve tenue); **Vivos** (fondo y acentos más intensos); **Suaves** (casi gris, sin perder
-el tono), **Oscuro** (fondo muy oscuro con texto claro) y **Vidrio claro** (esmerilado claro como el modo claro de
-Windows 11, translúcido al 70 % si no eliges otra opacidad). Algunos temas traen además sus propias paletas
-(`paletas` en `tema.json`): Bosque, *Claro de bosque* y *Otoño*; Píxel, *Cielo de día* y *Amanecer*; Sakura, *Rosa
-siempre* y *Matcha*; Tokyo Night, *Tokyo Day* y *Tokyo Storm*. Se elige en *Menú → Forma → Colores de…*, para cada tema, y
-*Usar estos colores en todos los temas* la copia a los demás. El texto siempre queda legible sobre el fondo. Se guarda
-en `"variantes": {"bosque": "claro"}`. *Forma → De noche → Siempre de día* deja los colores y el paisaje de día también
-de noche (`"siempre_dia": ["pixel"]`).
+## Isla dinámica
 
-## Mínimo
-
-Monocromo y sin dibujos: sigue el modo claro u oscuro de Windows pero no su color de acento (`"acentoWindows": false`),
-y enseña solo inicio, programas, bandeja, volumen y hora. Con los iconos adaptados, la bandeja va sin pastilla detrás (`"pastillaSoloOriginales": true`).
-
-## Original y opacidad
-
-El tema Original imita la barra de Windows 11 y sigue su modo claro u oscuro y su color de acento. En el menú, *Opacidad de…* va de opaca a transparente, para cada tema; en los temas opacos, por debajo de «Opaca» la barra pasa a vidrio con su dibujo encima (`"opacidades": {"bosque": 50}`). Por debajo del 60 % el
-texto lleva contorno, y si la imagen de fondo es clara tras la barra pasa a oscuro. Cualquier tema puede tener esa fila
-con `"translucida": true` (y `coloresClaros` para el texto oscuro).
+En el formato Isla, junto a la hora sale una pastilla con lo más importante que está en marcha (`barra/actividades.py`),
+en este orden: micrófono en uso, temporizador o pomodoro, concentración, descargas o copias, Turbo con lo que le queda,
+el modo activo y la música. Lleva su icono (o la carátula, o el icono del programa), su texto y, si tiene medida, un aro
+que se llena; las demás actividades son puntos de su color. Clic: un panel con todas y sus botones (parar, ir, quitar
+Turbo, salir del modo, anterior/pausa/siguiente). Rueda sobre la música: su volumen; clic central: pausa. Los avisos
+(canción nueva, red, batería, programas que te llaman, el pomodoro hecho) salen en esa misma pastilla, con sus botones,
+y se apartan solos (*Isla → Cuánto duran los avisos*). En vertical la isla se queda como barra.
 
 ## Posición de la barra
 
-Abajo, arriba, a la izquierda o a la derecha: en el menú o arrastrando un hueco vacío de la barra hacia ese borde. En
-vertical los temas no llevan paisaje.
+Abajo, arriba, a la izquierda o a la derecha: en el menú o arrastrando un hueco vacío de la barra hacia ese borde.
 
 ## Posición de los iconos
 
 Sigue lo elegido en Windows (izquierda o centro) y cambia al momento. Se puede fijar en el menú. Los iconos van en el centro
 exacto o al principio; lo demás se reparte a los lados y, si no cabe, se esconde: título, música, widgets y medidores.
-
-## Iconos
-
-En el menú, *Iconos*: los originales o adaptados al tema, que los pinta con sus colores (en Píxel, como pixel art). Vale
-para los programas y la bandeja; no cambia ningún archivo.
-
-## Ambiente
-
-Píxel, Bosque y Sakura cambian con la hora (noche, amanecer, día y atardecer, con horas aproximadas del hemisferio norte) y
-Bosque, también con la estación. CPU, RAM y GPU tienen un dibujo propio en cada tema (`medidor` en `tema.json`:
-`texto`, `onda`, `flor`, `anillo`, `corazones`, `rama`, `linea` o `pildora`). Los colores por momento van en `momentos`. También son de cada
-tema el dibujo del tiempo (`clima`:
-`emoji`, `neon`, `flor`, `hoja` o `pixel`). Con un tema translúcido, lo que hay detrás se difumina como el acrílico de Windows, y en el dock y las islas una raya fina separa widgets, programas, música y sistema; las dos cosas se pueden quitar en *Forma → Más*.
+Los programas van con su icono original.
 
 ## Menú y recursos
 
-Clic derecho en el reloj: el menú de ajustes. A la izquierda, un buscador (o escribe sin más: «opacidad», «reloj»), las categorías (Tema, Forma, Widgets, Búsqueda, Iconos, Funciones y General) y lo rápido (Concentración, Modo juego, Isla dinámica, Atajos). Arriba, la vista previa sobre tu fondo de escritorio prueba cada opción al pasar el ratón. Tras cada cambio, *Deshacer* (o Ctrl+Z) durante unos segundos; lo que no se puede probar antes (usar en todos los temas, restablecer) pregunta primero. En *General*: la versión y las actualizaciones, *Arrancar con Windows*, y exportar, importar o restablecer los ajustes (se quedan tus programas anclados, su orden y tu ciudad).
-La *isla dinámica* (pestaña Funciones) avisa junto a la barra de la canción nueva, de la red y de la
-batería. Las miniaturas
-se rehacen con `py barra.pyw --miniaturas`. *Animaciones* regula cuánto se redibuja; a los 90 s sin tocar el equipo, los
-fondos se paran solos.
+Clic derecho en el reloj: el menú de ajustes. A la izquierda, un buscador (o escribe sin más: «opacidad», «reloj»), las
+tres secciones y lo rápido (Concentración, Modo juego, Avisos de la isla, Atajos):
+
+- **Barra**: posición, formato, opacidad y transparencia, esconderse, widgets (tiempo, medidores, campo de búsqueda,
+  vista de tareas), iconos y bandeja, animaciones y menús.
+- **Isla**: Barra o Isla, los avisos y cuánto duran, y el anillo del temporizador en la hora.
+- **Funciones**: buscador, pomodoro, lo que se ve en los botones (Prisma, progreso, marcas, pilas, la raya que se
+  desliza), panel de control, calendario, botón Inicio, estante, espacios y, al final, la versión y las actualizaciones,
+  *Arrancar con Windows*, y exportar, importar o restablecer los ajustes.
+
+Arriba, la vista previa sobre tu fondo de escritorio prueba cada opción al pasar el ratón. Tras cada cambio, *Deshacer*
+(o Ctrl+Z) durante unos segundos; lo que no se puede probar antes (restablecer) pregunta primero. Las miniaturas se
+rehacen con `py barra.pyw --miniaturas`. *Animaciones* regula cuánto se redibuja.
 
 ## Si se cae
 
@@ -268,13 +257,10 @@ cerró otro programa, no respondía…). Si cayó de golpe, debajo va dónde est
 
 Para probar código nuevo sin que cuente como caída: `py -m barra.vigilante --recargar` la cierra y la vuelve a abrir.
 
-## Crear un tema
+## Para desarrollar
 
-Copia una carpeta de `temas` en `%LOCALAPPDATA%\barra-temas\temas`, cámbiale el nombre y edita `tema.json`. `alto + margen` no puede pasar de 48.
-`Fondo.qml` es opcional y debe tener `radio`, `desde` y `total`: en los formatos de islas se dibuja dentro de
-cada pieza (`barra.tema.dentro`), con esas esquinas y desde ese punto de la barra. Para verlos todos sin tocar nada: `py barra.pyw --vista CARPETA`.
-
-El icono de Windows sale de `logo` en `tema.json`: colores, redondez de cada esquina (`fuera`, `dentro`, `lados`) y `hueco`.
+El diseño está en `temas/original/tema.json` (colores de oscuro y de claro, alto, letra, el logo de Windows) y
+`Fondo.qml` (el filo de 1 px de la barra). Para ver cada formato y posición sin tocar nada: `py barra.pyw --vista CARPETA`.
 
 ## Piezas
 
@@ -294,9 +280,10 @@ El icono de Windows sale de `logo` en `tema.json`: colores, redondez de cada esq
 - `barra/vigilante.py`: proceso aparte que devuelve la barra de Windows si esta se cierra o se cuelga.
 - `barra/vista.py`: vista previa de las ventanas (miniaturas de DWM).
 - `barra/vidrio.py`: lectura del fondo de escritorio y el acrílico de los temas translúcidos.
-- `barra/iconos.py`: iconos adaptados al tema.
+- `barra/iconos.py`: el color propio de cada icono (Prisma).
 - `barra/saltos.py`: listas de saltos (IApplicationResolver, IApplicationDocumentLists y CustomDestinations).
-- `barra/red.py`: Wi-Fi, conexión y batería. `qml/Calendario.qml`: el calendario. `barra/isla.py`: la isla dinámica.
+- `barra/red.py`: Wi-Fi, conexión y batería. `qml/Calendario.qml`: el calendario. `barra/isla.py`: los avisos sueltos (formato Barra sin Reloj vivo).
+- `barra/actividades.py`, `qml/PanelIsla.qml`: las actividades en vivo de la isla dinámica y su panel.
 - `barra/programas.py`: nombre real de los programas y agrupación.
 - `barra/buscador.py`, `barra/apps.py`: el buscador (y el temporizador) y la lista de aplicaciones de `shell:AppsFolder`.
 - `barra/audio.py`: las sesiones de sonido de cada programa: quién usa el micrófono y el volumen por programa.
