@@ -19,11 +19,13 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QImage, 
 from PySide6.QtWidgets import QLineEdit, QWidget
 
 from . import atencion, modos, registro, win
+from .temas import luz
 
 ANCHO, CABEZA, FILA, MAX, MARGEN = 560, 56, 44, 8, 10
 # Una sola rejilla para la cabecera y las filas: la lupa y los iconos en la misma
 # columna, lo que se escribe y los nombres empezando en la misma x.
 COL_ICONO, LADO, COL_TEXTO = 22, 24, 60
+RAPIDOS = 78          # la fila de accesos rápidos (Wi-Fi, sonido...), con el campo vacío
 CRECER = 160          # ms que tarda el dock en hacerse buscador (y en volver)
 
 # Páginas de Configuración: (nombre, dirección, otras palabras con las que buscarla).
@@ -315,6 +317,13 @@ def junto_al_dock(dock, an, al, lado, pantalla):
     return round(x), round(y)
 
 
+def casilla_rapida(x, n, ancho=ANCHO, margen=12):
+    """Qué acceso rápido hay en esa x (de 0 a n - 1), o -1. Se reparten el ancho a partes iguales."""
+    if n <= 0 or not margen <= x < ancho - margen:
+        return -1
+    return min(n - 1, int((x - margen) // ((ancho - 2 * margen) / n)))
+
+
 def entre(a, b, t):
     """El rectángulo (x, y, ancho, alto) a esa altura del camino de `a` a `b` (t de 0 a 1)."""
     return tuple(round(i + (j - i) * t) for i, j in zip(a, b))
@@ -337,8 +346,9 @@ def encajar(img, lado):
 
 
 class Buscador(QWidget):
-    def __init__(self, icono, al_usar):
-        """`icono(r)` da la QImage de un resultado (o None); `al_usar(r)` apunta lo que se abre."""
+    def __init__(self, icono, al_usar, al_rapido=None):
+        """`icono(r)` da la QImage de un resultado (o None); `al_usar(r)` apunta lo que se abre;
+        `al_rapido(id)` hace lo de un acceso rápido."""
         super().__init__(None, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)       # las esquinas redondeadas del tema
         # Crece desde el dock (y vuelve a él al cerrarse con Esc o con el atajo): _t va de 0 (el dock) a 1.
@@ -347,7 +357,8 @@ class Buscador(QWidget):
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._anim.valueChanged.connect(self._paso)
         self._anim.finished.connect(self._acabado)
-        self._icono, self._al_usar = icono, al_usar
+        self._icono, self._al_usar, self._al_rapido = icono, al_usar, al_rapido
+        self.rapidos, self._rap = [], -1          # [{"id", "glifo", "nombre", "activo", "cierra"}]; el elegido con ← →
         self.apps, self.usos, self.ventanas, self.pomodoro, self.espacios = [], {}, [], (25, 5), []
         self._res, self._sel, self._encima = [], 0, -1
         self._col, self._fuente = {}, "Segoe UI"
@@ -362,13 +373,14 @@ class Buscador(QWidget):
 
     # ----- abrir y cerrar -----
     def mostrar(self, poner, tema, apps, usos, ventanas=(), pomodoro=(25, 5), texto="", escala=1.0, espacios=(),
-                dock=None, animar=True):
+                dock=None, animar=True, rapidos=()):
         """`texto`: con qué empieza escrito (el menú abre «pomodoro » para cambiar sus minutos).
         `escala`: el «Tamaño del texto» de Windows; crece todo junto (WCAG 1.4.4).
         `dock`: (x, y, ancho, alto) del dock en la pantalla: el buscador sale de él, con su forma.
         Sin él, o con `poner`, va donde diga `poner(ancho, alto)`."""
         self._anim.stop()
         self._dock = dock
+        self.rapidos, self._rap = list(rapidos), -1
         isla = min(tema["radio"], tema["alto"] / 2)
         self._radios = (isla, min(tema["radio"], 18))
         self._t = 0.0 if dock and animar else 1.0
@@ -442,14 +454,38 @@ class Buscador(QWidget):
         self.setGeometry(QRect(*r))
         self.update()
 
+    def _con_rapidos(self):
+        return bool(self.rapidos) and not self.entrada.text().strip()
+
+    def _arriba(self):
+        """Donde empiezan los resultados: bajo el campo y, si se ven, los accesos rápidos."""
+        return CABEZA + (RAPIDOS if self._con_rapidos() else 0)
+
     def _alto(self):
-        return CABEZA + (len(self._res) * FILA + MARGEN if self._res else 0)
+        return self._arriba() + (len(self._res) * FILA + MARGEN if self._res else 0)
+
+    def poner_rapidos(self, rapidos):
+        """Su estado ha cambiado (el Wi-Fi tarda un momento en encenderse)."""
+        if list(rapidos) != self.rapidos:
+            self.rapidos = list(rapidos)
+            self.update()
+
+    def _usar_rapido(self, i):
+        if not (0 <= i < len(self.rapidos)) or self._al_rapido is None:
+            return
+        r = self.rapidos[i]
+        if r.get("cierra"):
+            self.hide()
+        try:
+            self._al_rapido(r["id"])
+        except Exception:
+            registro.fallo("buscador: acceso rápido " + r["id"])
 
     def _buscar(self, texto):
         self._res = resultados(texto, self.apps, self.usos, self.ventanas, self.pomodoro, self.espacios) if (texto.strip() or self.usos) else []
         if not texto.strip() and not self.apps:
             self._res = [{"tipo": "nada", "nombre": "Leyendo las aplicaciones…", "detalle": ""}]
-        self._sel, self._encima = 0, -1
+        self._sel, self._encima, self._rap = 0, -1, -1
         esc = getattr(self, "_esc", 1.0)
         an, al = round(ANCHO * esc), round(self._alto() * esc)
         x, y = self._poner(an, al)
@@ -477,14 +513,25 @@ class Buscador(QWidget):
             if k == Qt.Key.Key_Escape:
                 self.cerrar()
                 return True
+            # Con el campo vacío, ← → recorren los accesos rápidos (WCAG 2.1.1).
+            if k in (Qt.Key.Key_Left, Qt.Key.Key_Right) and self._con_rapidos():
+                paso = 1 if k == Qt.Key.Key_Right else -1
+                self._rap = (self._rap + paso) % len(self.rapidos) if self._rap >= 0 else (0 if paso > 0 else len(self.rapidos) - 1)
+                self.update()
+                return True
             if k in (Qt.Key.Key_Down, Qt.Key.Key_Tab):
+                self._rap = -1
                 self._mover(1)
                 return True
             if k in (Qt.Key.Key_Up, Qt.Key.Key_Backtab):
+                self._rap = -1
                 self._mover(-1)
                 return True
             if k in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-                self._usar(self._sel)
+                if self._rap >= 0 and self._con_rapidos():
+                    self._usar_rapido(self._rap)
+                else:
+                    self._usar(self._sel)
                 return True
         return super().eventFilter(obj, e)
 
@@ -494,7 +541,7 @@ class Buscador(QWidget):
             self.update()
 
     def _fila(self, pos):
-        y = pos.y() / getattr(self, "_esc", 1.0) - CABEZA
+        y = pos.y() / getattr(self, "_esc", 1.0) - self._arriba()
         i = int(y // FILA) if y >= 0 else -1
         return i if 0 <= i < len(self._res) else -1
 
@@ -509,6 +556,11 @@ class Buscador(QWidget):
     def mousePressEvent(self, e):
         if not self.rect().contains(e.position().toPoint()):
             self.hide()
+            return
+        esc = getattr(self, "_esc", 1.0)
+        y = e.position().y() / esc
+        if self._con_rapidos() and CABEZA <= y < CABEZA + RAPIDOS and e.button() == Qt.MouseButton.LeftButton:
+            self._usar_rapido(casilla_rapida(e.position().x() / esc, len(self.rapidos)))
             return
         i = self._fila(e.position())
         if i >= 0 and e.button() == Qt.MouseButton.LeftButton:
@@ -551,14 +603,16 @@ class Buscador(QWidget):
         p.setFont(lupa)
         p.setPen(c.get("tenue", c["texto"]))
         p.drawText(QRectF(16, 0, 26, CABEZA), Qt.AlignmentFlag.AlignCenter, "")
-        if self._res:
+        if self._res or self._con_rapidos():
             p.setPen(QPen(c.get("borde", c["acento"])))
             p.drawLine(12, CABEZA - 1, ANCHO - 12, CABEZA - 1)
         f, peq = QFont(self._fuente), QFont(self._fuente)
         f.setPixelSize(14)
         peq.setPixelSize(11)
+        if self._con_rapidos():
+            self._pintar_rapidos(p, c, peq)
         for i, r in enumerate(self._res):
-            y = CABEZA + i * FILA + MARGEN / 2
+            y = self._arriba() + i * FILA + MARGEN / 2
             caja = QRectF(6, y, ANCHO - 12, FILA - 4)
             if i == self._sel and r["tipo"] != "nada":
                 encima = QColor(c.get("encima", c["acento"]))
@@ -590,3 +644,30 @@ class Buscador(QWidget):
                 p.drawText(QRectF(caja.right() - 130, caja.top(), 118, caja.height()),
                            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, r["detalle"])
         p.end()
+
+    def _pintar_rapidos(self, p, c, letra):
+        """Una fila de casillas: el glifo y su nombre; encendidas, del color del acento."""
+        n = len(self.rapidos)
+        ancho = (ANCHO - 24) / n
+        glifo = QFont("Segoe Fluent Icons")
+        glifo.setPixelSize(18)
+        for i, r in enumerate(self.rapidos):
+            caja = QRectF(12 + i * ancho + 3, CABEZA + 8, ancho - 6, RAPIDOS - 16)
+            acento = c["acento"]
+            sobre = QColor("#000000") if luz(acento.getRgbF()[:3]) > 0.18 else QColor("#FFFFFF")
+            p.setPen(Qt.PenStyle.NoPen)
+            if r.get("activo"):
+                p.setBrush(acento)
+            else:
+                p.setBrush(QColor(c.get("encima", c["acento"])))
+            p.drawRoundedRect(caja, 8, 8)
+            if i == self._rap:                       # el elegido con el teclado
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.setPen(QPen(c["texto"], 2))
+                p.drawRoundedRect(caja.adjusted(1, 1, -1, -1), 7, 7)
+            p.setPen(sobre if r.get("activo") else c["texto"])
+            p.setFont(glifo)
+            p.drawText(QRectF(caja.left(), caja.top() + 6, caja.width(), 26), Qt.AlignmentFlag.AlignCenter, r["glifo"])
+            p.setFont(letra)
+            p.drawText(QRectF(caja.left() + 2, caja.top() + 32, caja.width() - 4, 18), Qt.AlignmentFlag.AlignCenter,
+                       QFontMetrics(letra).elidedText(r["nombre"], Qt.TextElideMode.ElideRight, int(caja.width() - 4)))

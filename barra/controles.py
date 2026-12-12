@@ -50,6 +50,13 @@ class Controles(QObject):
             self._en_hilo(lambda: {"radios": control.radios()})
         self._en_hilo(lambda: {"brillo": control.brillo()})
 
+    def leer_rapido(self):
+        """Para los accesos rápidos del buscador: el sonido y las radios (estas, como mucho cada 20 s)."""
+        self._leer_sonido()
+        if time.monotonic() - self._radios_leidas > 20:
+            self._radios_leidas = time.monotonic()
+            self._en_hilo(lambda: {"radios": control.radios()})
+
     def _leer_sonido(self):
         try:
             v, m = control.nivel(control.SALIDA) or (0, False)

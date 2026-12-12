@@ -1048,7 +1048,7 @@ class Barra(QObject):
         if self.vista or not self.paneles:
             return
         if self._buscador is None:
-            self._buscador = buscador.Buscador(self._icono_resultado, self._usado)
+            self._buscador = buscador.Buscador(self._icono_resultado, self._usado, self._hacer_rapido)
         elif not texto and (self._buscador.isVisible() or time.monotonic() - self._buscador.cerrado < 0.3):
             self._buscador.cerrar(self._animaciones() != "ninguna")          # vuelve al dock
             return
@@ -1070,7 +1070,49 @@ class Barra(QObject):
         self._buscador.mostrar(poner, self._get_tema(), self._apps_lista,
                                self.ajustes["lanzados"], ventanas, self.ajustes["pomodoro"], texto, self._escala,
                                [e["nombre"] for e in self.ajustes["espacios"]], dock=dock,
-                               animar=self._animaciones() != "ninguna")
+                               animar=self._animaciones() != "ninguna", rapidos=self._rapidos())
+        try:
+            self._ctrl().leer_rapido()          # el estado real llega enseguida (las radios, en un hilo)
+        except Exception:
+            registrar("accesos rápidos: leer")
+
+    def _ctrl(self):
+        """Los controles de sonido y radios (barra/controles.py), compartidos por el panel y el buscador."""
+        if self._controles is None:
+            self._controles = controles.Controles(self)
+            self._controles.estadoCambio.connect(self._rapidos_cambian)
+        return self._controles
+
+    def _rapidos(self):
+        """Los accesos rápidos del buscador, con su estado. Glifos de Segoe Fluent Icons."""
+        e = self._ctrl()._estado
+        return [{"id": "wifi", "glifo": "\uE701", "nombre": "Wi-Fi", "activo": bool(e["wifi"])},
+                {"id": "bluetooth", "glifo": "\uE702", "nombre": "Bluetooth", "activo": bool(e["bluetooth"])},
+                {"id": "sonido", "glifo": "\uE74F" if e["silencio"] else "\uE767", "nombre": "Sonido",
+                 "activo": not e["silencio"]},
+                {"id": "concentracion", "glifo": "\uE708", "nombre": "Concentración", "activo": bool(self._concentrado)},
+                {"id": "captura", "glifo": "\uE722", "nombre": "Captura", "activo": False, "cierra": True},
+                {"id": "ajustes", "glifo": "\uE713", "nombre": "Ajustes", "activo": False, "cierra": True}]
+
+    def _rapidos_cambian(self):
+        if self._buscador is not None and self._buscador.isVisible():
+            self._buscador.poner_rapidos(self._rapidos())
+
+    def _hacer_rapido(self, ident):
+        c = self._ctrl()
+        if ident == "wifi":
+            c.alternar_wifi()
+        elif ident == "bluetooth":
+            c.alternar_bluetooth()
+        elif ident == "sonido":
+            c.silenciar()
+        elif ident == "concentracion":
+            self.concentrarse(not self._concentrado)
+        elif ident == "captura":            # cuando el buscador ya no sale en la foto
+            QTimer.singleShot(250, lambda: os.startfile("ms-screenclip:"))
+        elif ident == "ajustes":
+            QTimer.singleShot(150, self.menu)
+        self._rapidos_cambian()
 
     def _rect_dock(self, p):
         """(x, y, ancho, alto) del dock de ese panel en la pantalla (qml/Barra.qml, «islaDock»), o None.
@@ -2962,9 +3004,8 @@ class Barra(QObject):
         self._quitar_previa()
         try:
             if self._control is None:
-                self._controles = controles.Controles(self)
                 self._control = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "Control.qml"),
-                                                    {"control": self._controles, "barra": self, "modos": self.modos},
+                                                    {"control": self._ctrl(), "barra": self, "modos": self.modos},
                                                     "Panel de control")
             if self._control.visible() or time.monotonic() - self._control.cerrado < 0.3:
                 self._control.ocultar()

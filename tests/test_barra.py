@@ -1983,6 +1983,12 @@ class BuscadorDesdeElDock(unittest.TestCase):
         x, y = buscador.junto_al_dock((3, 10, 60, 100), 560, 400, "izquierda", (1920, 0, 1920, 1080))
         self.assertEqual((x, y), (1920, 0))         # el dock fuera de esa pantalla: dentro de ella
 
+    def test_casilla_rapida(self):
+        # 6 casillas en 560 - 24 px: unos 89 px cada una
+        self.assertEqual([buscador.casilla_rapida(x, 6) for x in (0, 11, 12, 101, 102, 547, 548, 600)],
+                         [-1, -1, 0, 0, 1, 5, -1, -1])
+        self.assertEqual(buscador.casilla_rapida(100, 0), -1)
+
     def test_entre(self):
         a, b = (0, 0, 100, 50), (100, 200, 300, 450)
         self.assertEqual(buscador.entre(a, b, 0), a)
