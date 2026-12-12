@@ -5,6 +5,20 @@ sistema ni inyectar código: solo la oculta mientras está abierta.
 
 ## Novedades
 
+- **Próxima**: lo de Núcleo Bar (Omarchy), en Windows.
+  - **Modos de un clic**: Foco (pomodoro, concentración y plan Equilibrado), Juego (Turbo y la pantalla despierta),
+    Llamada (solo avisos importantes y la pantalla despierta) y Relax (plan Equilibrado y el tema de noche).
+  - Hasta 8 modos tuyos, cada uno con su icono, plan de energía, no molestar, pantalla despierta y tema.
+  - **Automáticos**: Juego al abrir un juego (no un lanzador), Llamada mientras un programa de llamadas usa el micrófono y
+    Relax de 22 a 6. Si lo cambias a mano, la regla calla hasta que acabe lo que la disparó.
+  - **Turbo con tiempo** (15, 30 o 60 minutos, o sin límite) que al acabar devuelve tu modo de energía.
+  - **Isla del reloj**: junto a la hora, el modo activo, el Turbo con lo que le queda y la temperatura de la GPU si se pasa del
+    aviso. Clic: el centro de mando.
+  - **Centro de mando** con pestañas:
+    - Modos: los modos, el Turbo, el panel de control de siempre, la carga de CPU, GPU y RAM, y los automáticos.
+    - Foco: el temporizador, el pomodoro y lo que llevas hoy.
+    - Dispositivos: la batería del mouse que lee Dareu Mouse, con cuánto le queda, más el sonido, el micrófono y Bluetooth.
+    - Buscar: órdenes como «turbo 30», «foco 45», «vol 50», «juego» o «10 min». Lo demás va al buscador.
 - **1.1.0**: **panel de control propio** al pulsar el volumen: salida y micrófono de sonido, volumen, redes Wi-Fi, Bluetooth,
   modo avión, brillo de las pantallas, música, concentración, modo juego y espacios, en tarjetas o en lista. **Calendario
   nuevo** con la forma y los colores del tema, en tres estilos (tarjeta con temporizadores, con los avisos de «Hoy» al lado,
@@ -100,12 +114,13 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 | Reloj, volumen o un hueco | Clic derecho: menú de temas y ajustes |
 | Programa | Pasar el ratón: vista previa de todas sus ventanas · Clic: activar o minimizar (con varias, elegir) · Rueda: su volumen (si tiene sonido abierto; si no, o con Mayús, pasar de una ventana a otra) · Clic central: abrir otra · Clic derecho: menú con su lista de saltos (tareas y recientes) · Arrastrar: cambiar de sitio · Soltar archivos encima: se abren con él (un momento encima: su ventana pasa delante) |
 | Volumen | Con la red y la batería al lado · Clic: panel de control (o el de Windows, en *Funciones*) · Rueda: volumen · Clic central: silencio |
-| Reloj | Clic: calendario del tema · Clic central: notificaciones · A su lado, el temporizador en marcha (clic: quitarlo) |
+| Reloj | Clic: calendario del tema · Clic central: notificaciones · A su lado, el temporizador en marcha (clic: quitarlo) y la isla del modo y el Turbo (clic: centro de mando) |
 | Bandeja | Como Windows 11: los iconos van tras la flecha «˄» salvo los que fijes · Clic central en un icono: dejarlo a la vista o guardarlo tras la flecha (también en el menú) · Clic en la flecha: ver los ocultos · Micrófono naranja: algún programa lo está usando (pasar el ratón: cuál; clic: privacidad) |
 | Inicio | Clic: menú Inicio · Clic derecho: menú Win+X · Clic central: buscador · Rueda: pasar de tema |
 
 Ajustes en `%LOCALAPPDATA%\barra-temas\ajustes.json`: tema por hora (`auto`, `tema_dia`, `tema_noche`, `dia`,
-`noche`), por programa (`"por_programa": {"steam.exe": "tokyo"}`) y `modo_juego`. Errores en `barra.log`, al lado
+`noche`), por programa (`"por_programa": {"steam.exe": "tokyo"}`), `modo_juego` y `modos` (el modo, los tuyos, los
+automáticos y el Turbo; lo de hoy, en `hoy.json`). Errores en `barra.log`, al lado
 (ver [Si se cae](#si-se-cae)).
 
 ## Atajos de teclado
@@ -253,7 +268,8 @@ El icono de Windows sale de `logo` en `tema.json`: colores, redondez de cada esq
 
 ## Piezas
 
-- `barra/control.py`, `barra/controles.py`, `qml/Control.qml`: el panel de control. `barra/inicio.py`, `qml/Inicio.qml`: el
+- `barra/control.py`, `barra/controles.py`, `qml/Control.qml`: el centro de mando. `barra/modos.py`: los modos, el Turbo y
+  las órdenes. `barra/inicio.py`, `qml/Inicio.qml`: el
   menú Inicio de la barra. `barra/avisos.py`: los avisos que ya pasaron. `barra/emergente.py`: sus ventanitas.
 - `barra/atajos.py`: proceso aparte con los atajos de teclado. `barra/tiempo.py`: el tiempo.
 - `barra/actualizar.py`, `barra/instalado.py`, `installer/`: instalador y actualización (`py installer\build.py`).

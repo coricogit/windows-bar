@@ -1996,5 +1996,101 @@ class RetoquesVisuales(unittest.TestCase):
         self.assertTrue(c.contains(QPointF(50, 20)))
 
 
+class Modos(unittest.TestCase):
+    """barra/modos.py: lo de Núcleo Bar (modos, Turbo, hoy, órdenes), sin tocar Windows."""
+
+    def setUp(self):
+        from barra import modos
+        self.m = modos
+
+    def test_normaliza_lo_guardado(self):
+        a = self.m.normalizar({"activo": "nada", "turbo": {"minutos": 7, "on": 1, "previo": "x"}, "temperatura": 3,
+                               "auto": {"relax": True}, "propios": [{"nombre": " Estudio "}, {"nombre": ""}, "x"]})
+        self.assertEqual(a["activo"], "")
+        self.assertEqual(a["turbo"]["minutos"], 60)
+        self.assertTrue(a["turbo"]["on"])
+        self.assertEqual(a["turbo"]["previo"], "")
+        self.assertEqual(a["temperatura"], 85)
+        self.assertEqual(a["auto"], {"juego": True, "llamada": True, "relax": True})
+        self.assertEqual([p["nombre"] for p in a["propios"]], ["Estudio"])
+        self.assertTrue(a["propios"][0]["id"].startswith("propio:"))
+        self.assertEqual(self.m.normalizar(None)["auto"]["juego"], True)
+        # quién puso el modo sobrevive a un reinicio, pero solo si sigue puesto ese modo
+        self.assertEqual(self.m.normalizar({"activo": "juego", "fuente": "juego"})["fuente"], "juego")
+        self.assertEqual(self.m.normalizar({"activo": "foco", "fuente": "juego"})["fuente"], "")
+
+    def test_modos_propios(self):
+        uno = self.m.limpiar_modo({"nombre": "Lectura", "perfil": "ahorro", "no_molestar": True, "glifo": "?"}, ahora=1)
+        self.assertEqual((uno["perfil"], uno["no_molestar"], uno["glifo"]), ("ahorro", True, self.m.GLIFOS_PROPIOS[0]))
+        lista = self.m.guardar_modo([], uno)
+        cambiado = self.m.guardar_modo(lista, {**uno, "nombre": "Leer"})
+        self.assertEqual([p["nombre"] for p in cambiado], ["Leer"])
+        llena = [self.m.limpiar_modo({"nombre": f"m{i}"}, ahora=i + 10) for i in range(self.m.MAX_PROPIOS)]
+        self.assertIsNone(self.m.guardar_modo(llena, {"nombre": "otro"}, ahora=99))
+        self.assertIsNone(self.m.limpiar_modo({"nombre": "  "}))
+
+    def test_automaticos_como_nucleo(self):
+        d = self.m.decidir_auto
+        auto = {"juego": True, "llamada": True, "relax": True}
+        self.assertEqual(d(auto, True, False, False, "", "", ""), ("juego", "juego", ""))
+        # el juego manda sobre la llamada y la hora de relax
+        self.assertEqual(d(auto, True, True, True, "", "", "")[0], "juego")
+        # se acaba el juego: vuelve a Estándar el modo que puso la regla
+        self.assertEqual(d(auto, False, False, False, "juego", "juego", ""), ("", "", ""))
+        # lo cambiaste a mano: la regla calla hasta que acabe lo que la disparó
+        self.assertEqual(d(auto, True, False, False, "foco", "juego", ""), (None, "", "juego"))
+        self.assertEqual(d(auto, True, False, False, "foco", "", "juego"), (None, "", "juego"))
+        self.assertEqual(d(auto, False, False, False, "foco", "", "juego"), (None, "", ""))
+        # con un modo puesto a mano, una regla nueva no lo pisa
+        self.assertEqual(d(auto, False, True, False, "foco", "", ""), (None, "", ""))
+        self.assertEqual(d({"juego": False, "llamada": False, "relax": False}, True, True, True, "", "", ""), (None, "", ""))
+
+    def test_disparadores(self):
+        self.assertTrue(self.m.hay_juego([r"C:\Program Files (x86)\Steam\steamapps\common\Hades\Hades.exe"]))
+        self.assertTrue(self.m.hay_juego([r"D:\Riot Games\VALORANT\live\VALORANT.exe"]))
+        self.assertFalse(self.m.hay_juego([r"C:\Program Files\Steam\steam.exe", ""]))
+        # los lanzadores viven en las mismas carpetas y no son juegos
+        self.assertFalse(self.m.hay_juego([r"C:\Users\x\AppData\Local\Epic Games\Launcher\EpicGamesLauncher.exe",
+                                           r"F:\Riot Games\Riot Client\RiotClientServices.exe"]))
+        self.assertTrue(self.m.hay_juego([r"C:\Program Files\Epic Games\Fortnite\FortniteGame\Binaries\Win64\Fortnite.exe"]))
+        self.assertTrue(self.m.hay_llamada([r"C:\Users\x\AppData\Local\Discord\app-1.0\Discord.exe"]))
+        self.assertFalse(self.m.hay_llamada([r"C:\Program Files\OBS\obs64.exe"]))
+        self.assertTrue(self.m.es_hora_relax(23) and self.m.es_hora_relax(3))
+        self.assertFalse(self.m.es_hora_relax(6) or self.m.es_hora_relax(21))
+
+    def test_turbo_y_hoy(self):
+        t = {"on": True, "hasta": 1000.0, "lapso": 600}
+        self.assertEqual(self.m.turbo_queda(t, 900), 100)
+        self.assertEqual(self.m.turbo_queda(t, 2000), 0)
+        self.assertIsNone(self.m.turbo_queda({**t, "hasta": 0}, 900))
+        self.assertIsNone(self.m.turbo_queda({**t, "on": False}, 900))
+        hoy = self.m.leer_hoy({"dia": "2026-12-12", "pomodoros": 2, "foco": 3000, "modos": {"foco": 120, "x": "y"}}, "2026-12-12")
+        self.assertEqual((hoy["pomodoros"], hoy["modos"]), (2, {"foco": 120}))
+        self.assertEqual(self.m.leer_hoy(hoy, "2026-12-13"), self.m.hoy_vacio("2026-12-13"))
+        self.assertEqual(self.m.duracion(4500), "1 h 15 min")
+
+    def test_ordenes(self):
+        o = self.m.orden
+        self.assertEqual(o("Juego"), {"modo": "juego"})
+        self.assertEqual(o("modo relax"), {"modo": "relax"})
+        self.assertEqual(o("estándar"), {"modo": ""})
+        self.assertEqual(o("turbo"), {"turbo": 60})
+        self.assertEqual(o("turbo 30"), {"turbo": 30})
+        self.assertEqual(o("turbo off"), {"turbo": -1})
+        self.assertEqual(o("vol 150"), {"volumen": 100})
+        self.assertEqual(o("foco 45"), {"foco": 45})
+        self.assertEqual(o("pomodoro"), {"foco": 0})
+        self.assertEqual(o("10 min"), {"temporizador": 10})
+        self.assertEqual(o("parar"), {"parar": True})
+        self.assertIsNone(o("spotify"))
+        self.assertIsNone(o(""))
+
+    def test_raton_de_dareu_mouse(self):
+        h = 3600.0
+        muestras = [[0, 100, True]] + [[h * i, 100 - i, False] for i in range(1, 11)]
+        self.assertEqual(self.m._pronostico(muestras), 90.0)
+        self.assertEqual(self.m._pronostico(muestras + [[11 * h, 90, True]]), -1)
+
+
 if __name__ == "__main__":
     unittest.main()

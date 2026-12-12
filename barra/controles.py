@@ -19,7 +19,7 @@ class Controles(QObject):
         super().__init__()
         self.barra = barra
         self._wifi = None
-        self._estado = {"pagina": "", "salidas": [], "entradas": [], "volumen": 0, "silencio": False,
+        self._estado = {"pagina": "", "pestana": "modos", "salidas": [], "entradas": [], "volumen": 0, "silencio": False,
                         "micro": 0, "microSilencio": False, "redes": [], "wifi": True, "bluetooth": False,
                         "avion": False, "radios": False, "brillo": -1, "conBrillo": False, "ocupado": ""}
         self._llegan.connect(self._poner)
@@ -103,6 +103,12 @@ class Controles(QObject):
     @Slot(str)
     def pagina(self, p):
         self._cambiar(pagina=p)
+
+    @Slot(str)
+    def pestana(self, p):
+        """Modos, Foco, Dispositivos o Buscar (como el centro de mando de Núcleo Bar)."""
+        if p in ("modos", "foco", "dispositivos", "buscar"):
+            self._cambiar(pestana=p, pagina="")
 
     @Slot(int)
     def poner_volumen(self, n):

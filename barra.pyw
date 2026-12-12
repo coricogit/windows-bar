@@ -30,7 +30,7 @@ from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRe
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QFileIconProvider, QInputDialog, QMenu, QMessageBox, QWidget  # noqa: E402
 
-from barra import (avisos, control, controles, emergente, inicio as menu_inicio, estante, preajustes, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
+from barra import (avisos, control, controles, emergente, modos, inicio as menu_inicio, estante, preajustes, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
                    vidrio, vista as previa, win)
 
 DATOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas")
@@ -433,10 +433,14 @@ class Barra(QObject):
         self._musica.connect(self._set_musica)
         self._bandeja.connect(self._set_bandeja)
         self.musica = None
+        # Modos, Turbo, alerta de temperatura y el día de hoy (barra/modos.py), como en Núcleo Bar.
+        self.modos = modos.Modos(self, os.path.join(DATOS, "hoy.json"))
         self._aplicar_tema(self._tema_que_toca())
 
     def arrancar(self):
         self.musica = musica.Musica(self._musica.emit)
+        if not self.vista:
+            self.modos.arrancar()
         self._t_sis = QTimer(self, interval=2000, timeout=self._sistema)
         self._t_tema = QTimer(self, interval=10000, timeout=self._revisar_tema)
         # Los cambios llegan por los ganchos (win.watch); esto es solo por si se escapa alguno.
@@ -487,6 +491,9 @@ class Barra(QObject):
         a = self.ajustes
         exe = os.path.basename(win.exe_of(win.pid_of(win.user32.GetForegroundWindow()))).lower()
         tema = a["por_programa"].get(exe) if isinstance(a["por_programa"], dict) else None
+        modo = getattr(self, "modos", None)
+        if not tema and modo is not None and modo.tema in self.temas:
+            tema = modo.tema
         if not tema and a["auto"]:
             tema = a["tema_dia"] if a["dia"] <= time.localtime().tm_hour < a["noche"] else a["tema_noche"]
         tema = tema or a["tema"]
@@ -878,6 +885,8 @@ class Barra(QObject):
             winsound.MessageBeep(0x40)
         except Exception:
             pass
+        if c["pomodoro"] and c["fase"] == "trabajo":
+            self.modos.pomodoro_hecho(c["total"])
         if c["pomodoro"] and c["fase"] == "trabajo" and c["descanso"]:
             self._avisar({"icono": "", "tipo": "ok", "importante": True, "titulo": "Pomodoro hecho", "detalle": buscador.duracion(c["descanso"]) + " de descanso",
                           "acciones": [("Saltar descanso", lambda t=c["total"], d=c["descanso"]: self._empezar_cuenta(t, True, descanso=d)),
@@ -2974,6 +2983,18 @@ class Barra(QObject):
         """El volumen cambió desde el panel: la barra lo enseña ya, sin esperar a su vuelta."""
         QTimer.singleShot(60, self._sistema)
 
+    @Slot(float, float, str)
+    def abrir_centro(self, x, y, pestana):
+        """El centro de mando en una pestaña (las etiquetas junto al reloj lo abren en Modos)."""
+        self._pestana_pedida = pestana
+        self.abrir_control(x, y)
+
+    @Slot(str)
+    def buscar_texto(self, texto):
+        """La pestaña Buscar del centro de mando, con lo que no era una orden: al buscador."""
+        self.cerrar_control()
+        self.abrir_buscador(texto)
+
     @Slot(float, float)
     def abrir_control(self, x, y):
         if self.ajustes["panel"] == "windows" or self.vista:
@@ -2984,11 +3005,14 @@ class Barra(QObject):
             if self._control is None:
                 self._controles = controles.Controles(self)
                 self._control = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "Control.qml"),
-                                                    {"control": self._controles, "barra": self}, "Panel de control")
+                                                    {"control": self._controles, "barra": self, "modos": self.modos},
+                                                    "Panel de control")
             if self._control.visible() or time.monotonic() - self._control.cerrado < 0.3:
                 self._control.ocultar()
                 return
             self._controles.pagina("")
+            self._controles.pestana(getattr(self, "_pestana_pedida", "") or "modos")
+            self._pestana_pedida = ""
             self._controles.leer()
             self._control.mostrar(self.sitio(x, y))
         except Exception:
@@ -3211,7 +3235,7 @@ class Panel:
         v.setColor(QColor(Qt.GlobalColor.transparent))
         v.setTitle("Barra de temas")
         ctx = self._ctx = QQmlContext(barra.motor.rootContext())
-        for nombre, valor in (("barra", barra), ("tareas", self.tareas), ("bandeja", barra.tray)):
+        for nombre, valor in (("barra", barra), ("tareas", self.tareas), ("bandeja", barra.tray), ("modos", barra.modos)):
             ctx.setContextProperty(nombre, valor)
         ctx.setContextProperty("esPrimaria", primaria)
         self.escondida, self.fuera_desde = bool(barra.ajustes["esconder"]) and not barra.vista, 0.0
@@ -3573,6 +3597,7 @@ def main():
         p.view.show()
     reemplazo = Reemplazo(barra)
     app.aboutToQuit.connect(reemplazo.parar)
+    app.aboutToQuit.connect(barra.modos.parar)
     barra.arrancar()
     barra._zonas_vidrio()
     reemplazo.empezar()

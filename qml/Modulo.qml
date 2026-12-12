@@ -679,7 +679,7 @@ Loader {
     id: reloj
     Grid {
     // Columnas justas: con alguna de más, Grid deja un hueco al final.
-    columns: mod.v ? 1 : 1 + (foco.visible ? 1 : 0) + (crono.visible ? 1 : 0) + (vivo.visible ? 1 : 0) + (progresoReloj.visible ? 1 : 0)
+    columns: mod.v ? 1 : 1 + (foco.visible ? 1 : 0) + (crono.visible ? 1 : 0) + (vivo.visible ? 1 : 0) + (progresoReloj.visible ? 1 : 0) + (etiquetasReloj.visible ? 1 : 0)
     verticalItemAlignment: Grid.AlignVCenter
     horizontalItemAlignment: Grid.AlignHCenter
     Item {             // modo concentración: una luna; clic para salir
@@ -1229,6 +1229,63 @@ Clic: calendario · Clic central: notificaciones"
           anchors.fill: parent; anchors.margins: -3
           cursorShape: Qt.PointingHandCursor
           onClicked: { var p = sinVer.mapToGlobal(sinVer.width / 2, sinVer.height / 2); barra.avisos_en(p.x, p.y) }
+        }
+      }
+    }
+    // Junto al reloj, después de él (como en Núcleo Bar): el modo activo, el Turbo con lo que le queda y la
+    // carga alta de CPU o GPU. Clic: el centro de mando, en Modos.
+    Item {
+      id: etiquetasReloj
+      readonly property var lista: modos.etiquetas
+      visible: lista.length > 0 && !mod.v
+      width: visible ? filaEtq.implicitWidth + 8 : 0
+      height: visible ? mod.alto : 0
+      function color(e) {
+        if (e.tipo === "carga") return "#FF6B6B"
+        if (e.tipo === "turbo") return "#FF6B6B"
+        return ({ foco: mod.c.acento_grafico || mod.c.acento, juego: "#FF6B6B", llamada: mod.c.texto, relax: "#FFB020" })[e.modo]
+               || mod.c.acento2 || mod.c.acento
+      }
+      Row {
+        id: filaEtq
+        anchors.centerIn: parent
+        spacing: 4
+        Repeater {
+          model: etiquetasReloj.lista
+          Rectangle {
+            id: etq
+            readonly property color marca: etiquetasReloj.color(modelData)
+            width: filaE.implicitWidth + 16; height: Math.min(etiquetasReloj.height - 12, 24)
+            radius: mod.tema.pixelado ? 0 : height / 2
+            color: ze.containsMouse ? mod.c.encima : Qt.rgba(marca.r, marca.g, marca.b, 0.16)
+            border.width: 1
+            border.color: marca
+            Accessible.role: Accessible.Button
+            Accessible.name: modelData.texto + (modelData.auto ? ", automático" : "") + ". Pulsar para abrir el centro de mando"
+            Rectangle {      // lo que le queda al Turbo
+              visible: modelData.tipo === "turbo" && modelData.parte < 1
+              x: 1; y: parent.height - 3; height: 2
+              width: Math.max(0, (parent.width - 2) * (modelData.parte || 0))
+              color: etq.marca
+            }
+            Row {
+              id: filaE
+              anchors.centerIn: parent
+              spacing: 5
+              Texto { text: modelData.glifo; font.family: "Segoe Fluent Icons"; font.pixelSize: 11; font.bold: false; color: etq.marca }
+              Texto { text: modelData.texto; font.pixelSize: 11; color: mod.c.texto }
+            }
+            Aviso {
+              texto: modelData.tipo === "modo" ? "Modo " + modelData.texto + (modelData.auto ? " (automático)" : "") + " · Clic: centro de mando"
+                     : modelData.tipo === "turbo" ? "Turbo: máximo rendimiento · Clic: centro de mando"
+                     : "Carga alta · Clic: centro de mando"
+              fuente: ze
+            }
+            MouseArea {
+              id: ze; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+              onClicked: { var p = etq.mapToGlobal(etq.width / 2, etq.height / 2); barra.abrir_centro(p.x, p.y, "modos") }
+            }
+          }
         }
       }
     }

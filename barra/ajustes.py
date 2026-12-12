@@ -33,7 +33,9 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
            # Bandeja como Windows 11: todo icono va tras la flecha salvo los de «visibles» (si no, al revés: «ocultos»).
            "bandeja_windows": True, "visibles": [],
            "opacidades": {},
-           "siempre_dia": []}         # temas que se quedan con sus colores de día también de noche         # por tema; sin ella, la general («opacidad») en los translúcidos y opaca en los demás
+           "siempre_dia": [],         # temas que se quedan con sus colores de día también de noche         # por tema; sin ella, la general («opacidad») en los translúcidos y opaca en los demás
+           # Modos, Turbo y alerta de temperatura (barra/modos.py normaliza lo de dentro).
+           "modos": {}}
 
 
 RETIRADOS = ("claudito",)
