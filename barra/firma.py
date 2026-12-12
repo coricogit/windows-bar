@@ -15,8 +15,11 @@ import hashlib
 
 # Claves públicas que se aceptan, en hexadecimal. Más de una permite cambiar de
 # clave: la nueva se añade en una versión firmada con la vieja.
+# La segunda llegó en 1.2.1 sin esa firma: la privada de la primera se perdió,
+# así que las copias anteriores a 1.2.1 se reinstalan a mano una vez.
 CLAVES = (
     "26cfea1f4cc24ab7585543d5fc8cb3f20c8f0c86877e416c15ee98f30250bf95",
+    "af8f705b5a656505b63d4c7a3cf465a9e71c3b398b314e33e2d18e84e9d8579e",
 )
 
 P = 2 ** 255 - 19

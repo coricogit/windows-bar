@@ -5,6 +5,9 @@ sistema ni inyectar código: solo la oculta mientras está abierta.
 
 ## Novedades
 
+- **1.2.1**: **clave de firma nueva** para las actualizaciones (la anterior se perdió). Las copias con 1.2.0 o anteriores
+  no se actualizan solas a esta: instálala a mano una vez con `Windows-Bar-Setup-1.2.1.exe`. Desde ahí vuelven a
+  actualizarse solas.
 - **1.2.0**: lo de Núcleo Bar (Omarchy), en Windows.
   - **Modos de un clic**: Foco (pomodoro, concentración y plan Equilibrado), Juego (Turbo y la pantalla despierta),
     Llamada (solo avisos importantes y la pantalla despierta) y Relax (plan Equilibrado y el tema de noche).
@@ -275,7 +278,8 @@ El icono de Windows sale de `logo` en `tema.json`: colores, redondez de cada esq
 - `barra/actualizar.py`, `barra/instalado.py`, `installer/`: instalador y actualización (`py installer\build.py`).
 - `barra/firma.py`, `installer/firmar.py`: firma ed25519 de cada release. Antes de publicar un borrador,
   `py installer\firmar.py` (la clave está en `%USERPROFILE%\.windows-bar\firma-privada.txt`); sin su `.zip.firma`, las
-  copias instaladas no se actualizan.
+  copias instaladas no se actualizan. Guarda una copia de esa clave fuera del equipo: si se pierde, las copias instaladas
+  dejan de aceptar actualizaciones y hay que reinstalarlas a mano con una clave nueva, como pasó en 1.2.1.
 - `barra/registro.py`: anota en `barra.log` los errores que se recogen sin tirar la barra (cada uno, una vez por minuto).
 - `.github/workflows/compilar.yml`: pruebas y compilación en GitHub; con una etiqueta `v*`, borrador del release. La firma, en
   [installer/FIRMA.md](installer/FIRMA.md).
