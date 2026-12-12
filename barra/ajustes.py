@@ -4,7 +4,6 @@ import json
 import os
 
 from . import tiempo
-from .temas import ANTIGUOS
 from .win import sin_version
 
 DEFECTO = {"tema": "original", "formatos": {}, "auto": False, "tema_dia": "original", "tema_noche": "original",
@@ -68,14 +67,8 @@ def normalizar(d, temas, formatos):
     for k in ("tema", "tema_dia", "tema_noche"):       # puede ser uno ya retirado
         if a[k] not in temas:
             a[k] = DEFECTO[k] if DEFECTO[k] in temas else next(iter(temas))
-    # Antes el formato era uno para todos: pasa a ser el del tema elegido.
-    viejo = d.get("formato") if isinstance(d, dict) else None
-    viejo = ANTIGUOS.get(viejo, viejo)
-    if viejo in formatos and viejo != "tema":
-        a["formatos"].setdefault(a["tema"], viejo)
-    # Los formatos quitados en la 2.0 pasan al que más se les parece.
-    a["formatos"] = {t: ANTIGUOS.get(f, f) for t, f in a["formatos"].items() if isinstance(f, str)}
-    a["formatos"] = {t: f for t, f in a["formatos"].items() if t in temas and f in formatos}
+    # Un solo formato, el dock: lo que hubiera guardado (por tema o uno para todos) ya no decide nada.
+    a["formatos"] = {}
     a["fijados"] = [f for f in a["fijados"] if isinstance(f, dict) and f.get("clave") and f.get("exe")]
     for f in a["fijados"]:
         f["clave"] = sin_version(f["clave"])
@@ -106,10 +99,6 @@ def normalizar(d, temas, formatos):
         n = viejas.get(d.get("tema"))
         if isinstance(n, (int, float)) and not isinstance(n, bool):
             a["opacidad"] = max(0, min(100, int(n)))
-        f = (d.get("formatos") if isinstance(d.get("formatos"), dict) else {}).get(d.get("tema"))
-        f = ANTIGUOS.get(f, f)
-        if f in formatos and f != "tema":
-            a["formatos"] = {a["tema"]: f}
         a["medidores_mini"] = True
         a["barra_unica"] = True
     # Los temas se eligen (Barra → Tema); lo demás que era de ellos ya no: ni gamas, ni tema por hora o por

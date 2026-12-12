@@ -55,12 +55,11 @@ def cargar(raices=(RAIZ, PROPIOS)):
     return dict(sorted(out.items(), key=lambda kv: (kv[1]["orden"], kv[0])))
 
 
-FORMATOS = {"tema": "Barra", "compacta": "Compacta", "isla": "Isla"}
-UNA_ISLA = ("isla",)
-# Los formatos quitados (2.0 y barra única), y el que más se les parece.
-ANTIGUOS = {"completa": "tema", "flotante": "tema", "islas": "tema", "islas_compactas": "compacta", "esquinas": "tema",
-            "burbujas": "tema", "isla_compacta": "isla", "pestana": "isla", "dock": "isla", "dock_pegado": "isla",
-            "dock_mini": "isla"}
+FORMATOS = {"dock": "Dock"}
+UNA_ISLA = ("dock",)
+# Los formatos quitados (2.0, barra única y dock): todos pasan a ser el dock.
+ANTIGUOS = {f: "dock" for f in ("tema", "compacta", "isla", "completa", "flotante", "islas", "islas_compactas", "esquinas",
+                                 "burbujas", "isla_compacta", "pestana", "dock_pegado", "dock_mini")}
 NORMAL = 48        # lo que reserva la barra de Windows
 
 
@@ -70,20 +69,18 @@ def con_momento(t, momento):
     return {**t, "colores": {**t["colores"], **extra}} if extra else t
 
 
-def con_formato(t, formato):
-    """La barra en otro formato: compacta (30 px) o isla (todo junto en el centro, flotando)."""
-    formato = ANTIGUOS.get(formato, formato)
-    if formato not in FORMATOS or formato == "tema":
-        return t
-    t = {**t, "compacto": formato == "compacta"}
+def con_formato(t, formato="dock"):
+    """La barra como dock: una pieza flotante en el centro, con iconos grandes que crecen bajo el
+    ratón. Es el único formato; `formato` queda por los ajustes viejos (cualquiera da el dock)."""
+    t = {**t, "compacto": False}
     col = dict(t["colores"])
-    if formato == "isla":
-        if t["forma"] != "islas" or rgb(col["isla"])[3] < 0.5:
-            col["isla"] = col["fondo"]
-        t.update(forma="islas", unica=True, dentro=True, vidrio=False, adapta=False, separacion=16, aire=6,
-                 relleno=8, borde=1, alto=42, margen=3, radio=max(t["radio"], 14))
-    else:
-        t.update(alto=30, margen=0, tamano=min(t["tamano"], 12), icono=18)
+    if t["forma"] != "islas" or rgb(col["isla"])[3] < 0.5:
+        col["isla"] = col["fondo"]
+    t.update(forma="islas", unica=True, dentro=True, vidrio=False, adapta=False, dock=True, separacion=16, aire=6,
+             relleno=10, borde=2 if t["pixelado"] else 1, alto=54, margen=3, icono=34, lupa=0.38)
+    if t["indicador"] in ("linea", "relleno"):
+        t["indicador"] = "punto"
+    t["radio"] = 0 if t["pixelado"] or t["corchetes"] else max(t["radio"], 18)
     t["colores"] = col
     return t
 

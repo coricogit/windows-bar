@@ -93,26 +93,24 @@ class Temas(unittest.TestCase):
             self.assertTrue(not t["fondo"] or t["fondoUrl"], ident)
 
     def test_formatos(self):
+        # Un solo formato, el dock: una pieza flotante, iconos grandes con lupa.
+        self.assertEqual(list(temas.FORMATOS), ["dock"])
         for ident, t in temas.cargar().items():
-            for f in temas.FORMATOS:
-                n = temas.con_formato(t, f)
-                self.assertLessEqual(n["alto"] + n["margen"], temas.alto_total(n), (ident, f))
-                self.assertIs(temas.con_formato(t, "tema"), t)
-                if f != "tema":
-                    self.assertEqual(n["compacto"], f == "compacta")
-                    if f in temas.UNA_ISLA:
-                        self.assertEqual(n["forma"], "islas", (ident, f))
-                    self.assertEqual(n["unica"], f in temas.UNA_ISLA)
-        self.assertEqual(temas.alto_total(temas.con_formato(temas.cargar()["original"], "compacta")), 30)
+            n = temas.con_formato(t)
+            self.assertEqual((n["forma"], n["unica"], n["dock"], n["compacto"]), ("islas", True, True, False), ident)
+            self.assertLessEqual(n["alto"] + n["margen"], temas.alto_total(n), ident)
+            self.assertNotIn(n["indicador"], ("linea", "relleno"), ident)
+        self.assertEqual(temas.alto_total(temas.con_formato(temas.cargar()["original"])), 60)
 
     def test_formatos_antiguos(self):
         t = temas.cargar()["original"]
         for viejo, nuevo in temas.ANTIGUOS.items():
             self.assertNotIn(viejo, temas.FORMATOS)
-            self.assertEqual(temas.con_formato(t, viejo), temas.con_formato(t, nuevo))
+            self.assertEqual(nuevo, "dock")
+            self.assertEqual(temas.con_formato(t, viejo), temas.con_formato(t))
         a = ajustes.normalizar({"formatos": {"tokyo": "burbujas", "bosque": "dock_mini"}, "formato": "pestana"},
-                           temas.cargar(), temas.FORMATOS)
-        self.assertEqual(a["formatos"], {"tokyo": "tema", "bosque": "isla", "original": "isla"})     # cada uno al más parecido
+                               temas.cargar(), temas.FORMATOS)
+        self.assertEqual(a["formatos"], {})          # ya no decide nada
 
     def test_barra_unica(self):
         t = temas.cargar()
@@ -120,7 +118,7 @@ class Temas(unittest.TestCase):
                  "medidores_mini": False, "disenos": {"hora": "pastilla"}, "variantes": {"tokyo": "storm"}}
         a = ajustes.normalizar(viejo, t, temas.FORMATOS)
         self.assertEqual((a["tema"], a["auto"], a["opacidad"], a["formatos"], a["medidores_mini"], a["disenos"], a["variantes"]),
-                         ("tokyo", False, 40, {"tokyo": "isla"}, True, {}, {}))          # el tema se queda
+                         ("tokyo", False, 40, {}, True, {}, {}))          # el tema se queda
         # una sola vez: lo que elijas después se queda
         b = ajustes.normalizar({**a, "medidores_mini": False, "opacidad": 90}, t, temas.FORMATOS)
         self.assertEqual((b["medidores_mini"], b["opacidad"]), (False, 90))
@@ -195,7 +193,7 @@ class Opacidad(unittest.TestCase):
                     self.assertGreater(v[0], 0)          # con 0, Windows dejaría pasar los clics
 
     def test_se_lee_sobre_cualquier_fondo(self):
-        for f in ("tema", "isla"):
+        for f in ("dock",):
             t = temas.con_formato(temas.cargar()["original"], f)
             for n in temas.OPACIDADES:
                 for i in range(101):
@@ -243,12 +241,12 @@ class ComoWindows(unittest.TestCase):
 
     def test_se_lee_con_cualquier_opacidad(self):
         for claro in (True, False):
-            for f in ("tema", "isla"):
+            for f in ("dock",):
                 for n in temas.OPACIDADES:
                     for i in range(0, 101, 4):
                         x = temas.con_windows_y_opacidad(self.T, (claro, "#EC968E", "#BB2D2D"), f, n, i / 100)
                         c = {**x["colores"], **(x["coloresClaros"] if x["clara"] else {})}
-                        fondo = temas.rgb(c["isla"] if f == "isla" else c["fondo"])
+                        fondo = temas.rgb(c["isla"])
                         visto = [a * n / 100 + i / 100 * (1 - n / 100) for a in fondo[:3]]
                         self.assertGreater(contraste(_rgb(c["texto"]), visto), 3.8, (claro, f, n, i))
 
@@ -1052,10 +1050,8 @@ class Ajustes(unittest.TestCase):
 
     def test_pasa_el_formato_antiguo(self):
         a = ajustes.normalizar({"tema": "liquid", "formato": "compacta"}, self.T, self.F)
-        self.assertEqual(a["formatos"], {"liquid": "compacta"})
+        self.assertEqual(a["formatos"], {})          # todo es el dock
         self.assertNotIn("formato", a)
-        a = ajustes.normalizar({"tema": "liquid", "formato": "tema"}, self.T, self.F)
-        self.assertEqual(a["formatos"], {})
 
     def test_aguanta_basura(self):
         for d in (None, [], "x", {"tema": 3, "formatos": [], "fijados": ["x", {}], "quitados": [1]},

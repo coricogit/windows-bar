@@ -593,7 +593,7 @@ class Barra(QObject):
         clave = (id(self.temas), self._elegido, self._momento, self._concentrado, self._tono_fondo, self._centrado,
                  self.vista, self._es_estudio, repr(self._contraste), repr(self._apariencia), repr(self._camaleon),
                  id(self._pix_fondo), len(self._pix_fondo),
-                 repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"], a["formatos"].get(self._elegido),
+                 repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"],
                        self._opacidad(), a["disenos"], a["sistema"], a["iconos"], a["icono"],
                        a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"], a["siempre_dia"],
                        a["prisma"], a["reloj_vivo"], a["capsulas"]]))
@@ -613,8 +613,7 @@ class Barra(QObject):
         if op < 100 and not t["translucida"]:      # un tema opaco con su opacidad bajada: vidrio, con su dibujo encima
             t = {**t, "translucida": True}
         detras = temas.brillo_de_lado(self._pix_fondo, self.ajustes["posicion"]) if t["translucida"] else 0
-        t = temas.con_windows_y_opacidad(t, self._apariencia, self.ajustes["formatos"].get(self._elegido, "tema"),
-                                         op, detras)
+        t = temas.con_windows_y_opacidad(t, self._apariencia, "dock", op, detras)
         t = temas.con_posicion(t, self.ajustes["posicion"])
         # Lo elegido en Widgets manda sobre el formato y la posición.
         t = temas.con_widgets(t, self.ajustes["disenos"], self.ajustes["sistema"])
@@ -623,8 +622,7 @@ class Barra(QObject):
         t = temas.con_icono(t, self._tono_fondo if self.ajustes["icono"] == "fondo" or t["vidrio"] or t["adapta"] else None)
         t = temas.con_busqueda(t, self.ajustes["barra_busqueda"] and (not self.vista or self._es_estudio))
         t = temas.con_vista_tareas(t, self.ajustes["vista_tareas"])
-        al = self.ajustes["alineacion"]
-        t = temas.con_alineacion(t, self._centrado if al == "windows" else al == "centro")
+        t = temas.con_alineacion(t, True)          # el dock, siempre en el centro
         # El acento del fondo de pantalla (Funciones), si tiene algún color vivo; el contraste, justo después.
         if self.ajustes["acento_fondo"] and self._tono_fondo and not self._contraste:
             t = temas.con_acento_fondo(t, self._camaleon)
@@ -681,11 +679,6 @@ class Barra(QObject):
         self._actualizar_camaleon(avisar=False)
         self.temaCambio.emit()
         self._zonas_vidrio()             # de opaca a vidrio (o al revés): el difuminado de detrás, sí o no
-
-    def _set_alineacion(self, a):
-        self.ajustes["alineacion"] = a
-        self._guardar()
-        self.temaCambio.emit()
 
     tema = Property("QVariantMap", _get_tema, notify=temaCambio)
 
@@ -748,11 +741,6 @@ class Barra(QObject):
 
     def alto(self):
         return temas.alto_total(self._get_tema())
-
-    def _set_formato(self, f):
-        self.ajustes["formatos"][self._elegido] = f
-        self._guardar()
-        self.temaCambio.emit()
 
     def _sistema(self):
         if not self._animar:          # modo juego
@@ -1214,9 +1202,8 @@ class Barra(QObject):
 
     # ----- isla dinámica: actividades en vivo y su panel (qml/PanelIsla.qml) -----
     def _es_isla(self):
-        """¿Formato Isla en horizontal? En vertical la isla se queda como barra."""
-        return (self.ajustes["formatos"].get(self._elegido, "tema") == "isla"
-                and self.ajustes["posicion"] not in sitio.VERTICALES)
+        """El dock lleva la isla (lo que está en marcha, junto a la hora) en horizontal; en una columna no cabe."""
+        return self.ajustes["posicion"] not in sitio.VERTICALES
 
     def _recalcular_actividades(self):
         hay = []
@@ -2343,7 +2330,7 @@ class Barra(QObject):
     def _contexto_menu(self):
         """Lo que hace distintas las miniaturas: si cambia, se hacen otra vez."""
         a = self.ajustes
-        return [self._elegido, a["variantes"].get(self._elegido, "tema"), a["formatos"].get(self._elegido, "tema"),
+        return [self._elegido, a["variantes"].get(self._elegido, "tema"),
                 self._momento, a["integrado"], bool(self._contraste), a["iconos"], a["alineacion"], a["disenos"],
                 [a[k] for k in ("widgets", "sistema", "barra_busqueda", "vista_tareas")], a["medidores"], 1]
 
@@ -2536,14 +2523,10 @@ class Barra(QObject):
                 out.append(op(n, k == actual, lambda k=k: poner(k), cambios, recorte))
             return out
 
-        formato = a["formatos"].get(el, "tema")
         con_windows = arranque.activo()
         # Un solo diseño, el de Windows 11 (su modo claro u oscuro y su acento): aquí solo la forma y la transparencia.
         barra_ = [{"titulo": "Posición", "tipo": "posicion",
                    "opciones": [op(n, k == a["posicion"], lambda k=k: self._set_posicion(k), muestra=k) for k, n in sitio.LADOS.items()]},
-                  {"titulo": "Formato", "tipo": "imagenes", "columnas": 3,
-                   "opciones": [op(n, k == formato, lambda k=k: self._set_formato(k), [["formatos." + el, k]], "~inicio")
-                                for k, n in temas.FORMATOS.items()]},
                   {"titulo": "Opacidad", "tipo": "opciones",
                    "ayuda": "Cuanto más transparente, más se difumina lo que hay detrás (acrílico).",
                    "opciones": chips(temas.OPACIDADES, a["opacidad"], self._set_opacidad, "opacidad")},
@@ -2578,8 +2561,7 @@ class Barra(QObject):
                             "opciones": [marca(n, m in a["medidores"], lambda v, m=m: self._set_medidor(m))
                                          for m, n in (("cpu", "CPU"), ("ram", "RAM"), ("gpu", "GPU"))]
                             + [marca("Pequeños hasta que pasan del 75 %", a["medidores_mini"], lambda v: self._set_medidores_mini())]})
-        iconos_ = [{"titulo": "Alinear", "tipo": "opciones", "opciones": chips(temas.ALINEACIONES, a["alineacion"], self._set_alineacion, "alineacion")},
-                   *([{"titulo": "Con varias pantallas", "tipo": "opciones", "opciones": chips(temas.PANTALLAS, a["pantallas"], self._set_pantallas)}]
+        iconos_ = [*([{"titulo": "Con varias pantallas", "tipo": "opciones", "opciones": chips(temas.PANTALLAS, a["pantallas"], self._set_pantallas)}]
                      if len(self.paneles) > 1 else []),
                    {"titulo": "Botón de inicio", "tipo": "opciones", "opciones": chips(temas.ICONO, a["icono"], self._set_icono, "icono")},
                    *([{"titulo": "Bandeja: iconos a la vista", "tipo": "opciones", "opciones": self._fila_bandeja()}] if self._tray else []),
@@ -2628,25 +2610,21 @@ class Barra(QObject):
                      {"titulo": "Pomodoro", "tipo": "botones",
                       "opciones": [{"texto": "Pomodoro: {} + {} min".format(*a["pomodoro"]), "cierra": True,
                                     "hacer": lambda: QTimer.singleShot(0, lambda: self.abrir_buscador("pomodoro "))}]}]
-        # Barra: primero la forma (posición, formato, opacidad, transparencia, esconderse); lo de menos, al final.
+        # Barra: primero la forma (posición, opacidad, transparencia, esconderse); lo de menos, al final.
         tema_ = [{"titulo": "Tema", "tipo": "imagenes", "columnas": 3,
                   "opciones": [op(x["nombre"], k == el, lambda k=k: self.elegir(k), [["tema", k]], proporcion=6,
                                   provisional=QUrl.fromLocalFile(os.path.join(x["carpeta"], "miniatura.png")).toString())
                                for k, x in self.temas.items()]}]
-        forma = [x for x in barra_ if x["titulo"] in ("Posición", "Formato", "Opacidad", "Transparencia", "Esconderse")]
+        forma = [x for x in barra_ if x["titulo"] in ("Posición", "Opacidad", "Transparencia", "Esconderse")]
         resto = [x for x in barra_ if x not in forma]
-        es_isla = formato == "isla"
-        isla_ = [{"titulo": "Forma", "tipo": "opciones",
-                  "ayuda": "En Isla, la barra se recoge en una pastilla en el centro y, junto a la hora, sale lo que está en "
-                           "marcha: micrófono, temporizador, descargas, Turbo, modos y música. Clic en ella: un panel con todo. "
-                           "En vertical se queda como barra.",
-                  "opciones": [op("Barra", not es_isla, lambda: self._set_formato("tema"), [["formatos." + el, "tema"]], "~inicio"),
-                               op("Isla dinámica", es_isla, lambda: self._set_formato("isla"), [["formatos." + el, "isla"]], "~inicio")]},
-                 {"titulo": "Avisos", "tipo": "interruptores",
+        es_isla = self._es_isla()
+        isla_ = [{"titulo": "Avisos", "tipo": "interruptores",
+                  "ayuda": "Junto a la hora del dock sale lo que está en marcha: micrófono, temporizador, descargas, Turbo, "
+                           "modos y música. Clic en ella: un panel con todo. En un lado de la pantalla no cabe.",
                   "opciones": [marca("Avisar en la isla (canción nueva, red, batería, programas que te llaman…)", a["isla"],
                                      self._set_isla),
                                *([] if es_isla else
-                                 [visible("Con la barra: los avisos y la música, dentro de la hora", "reloj_vivo", self._set_reloj_vivo)])]},
+                                 [visible("En la columna: los avisos y la música, dentro de la hora", "reloj_vivo", self._set_reloj_vivo)])]},
                  {"titulo": "Cuánto duran los avisos", "tipo": "opciones",
                   "opciones": chips({"normal": "Unos segundos", "larga": "Más tiempo", "fija": "Hasta que los cierre"},
                                     a["isla_duracion"], self._set_isla_duracion)},
@@ -3415,11 +3393,9 @@ def preparar_vista(app, todo=False):
     panel.view.show()
     for e in panel.errores:
         print("QML:", e)
-    casos = [(t, f, a, "dia", p) for p in ("arriba", "izquierda", "derecha") for t in barra.temas
-             for f in ("tema", "compacta", "completa", "isla") for a in ("centro", "izquierda")] if todo else []
-    casos += [(t, f, a, m, "abajo") for t in barra.temas for f in ("tema", "islas", "isla", "flotante", "compacta", "dock")
-              for a in ("izquierda", "centro")
-             for m in (cielo.MOMENTOS if barra.temas[t]["momentos"] and (f, a) == ("tema", "centro") else ("dia",))]
+    casos = [(t, "dock", "centro", "dia", p) for p in ("arriba", "izquierda", "derecha") for t in barra.temas] if todo else []
+    casos += [(t, "dock", "centro", m, "abajo") for t in barra.temas
+              for m in (cielo.MOMENTOS if barra.temas[t]["momentos"] else ("dia",))]
     return barra, panel, casos
 
 
@@ -3445,7 +3421,6 @@ def hacer_vista(app, carpeta):
         if i == len(casos):
             app.quit()
             return
-        barra.ajustes["formatos"] = {casos[i][0]: casos[i][1]}
         barra.ajustes["alineacion"] = casos[i][2]
         barra._poner_momento(casos[i][3])
         barra.ajustes["posicion"] = casos[i][4]
