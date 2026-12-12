@@ -254,8 +254,9 @@ Loader {
         onVisibleChanged: if (visible) Qt.callLater(function() { marca.vio = marca.visible }); else vio = false
         // El centro de la raya del botón: con varias ventanas, el indicador corre 2 px a la izquierda.
         readonly property real centro: a ? a.x + a.width / 2 - (a.cuenta > 1 ? 2 : 0) : 0
-        property real izq: centro - 12          // la raya de la activa mide 24 (Tarea.qml)
-        property real der: centro + 12
+        readonly property real mitad: mod.tema.dock ? 8 : 12      // la raya de la activa mide 24; en el dock, 16 (Tarea.qml)
+        property real izq: centro - mitad
+        property real der: centro + mitad
         Behavior on izq { enabled: marca.vio && barra.mover
           SpringAnimation { spring: marca.aLaDerecha ? 1.6 : 4.5; damping: marca.aLaDerecha ? 0.32 : 0.42; epsilon: 0.3 } }
         Behavior on der { enabled: marca.vio && barra.mover
@@ -826,7 +827,7 @@ Loader {
         width: parent.width - 4; height: Math.min(parent.height - 10, 32)
         radius: mod.tema.pixelado ? 0 : height / 2
         // Dentro de una cápsula ya hay velo: sin otro debajo, salvo al pasar el ratón.
-        color: zv.containsMouse ? mod.c.encima : mod.tema.capsulas && mod.tema.forma !== "islas" ? "transparent" : mod.velo(0.08)
+        color: zv.containsMouse ? mod.c.encima : mod.tema.capsulas && (mod.tema.forma !== "islas" || !!mod.tema.dock) ? "transparent" : mod.velo(0.08)
         border.width: vivo.conAviso ? 1 : 0
         border.color: vivo.marca
         Behavior on border.color { ColorAnimation { duration: 200 } }

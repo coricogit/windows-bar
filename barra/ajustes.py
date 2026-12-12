@@ -36,7 +36,7 @@ DEFECTO = {"tema": "original", "formatos": {}, "auto": False, "tema_dia": "origi
            "modos": {},
            # Barra única: sin temas. Cápsulas opcionales, opaca sola con una ventana maximizada
            # (transparencia «Automática») y el paso único desde las versiones con temas.
-           "capsulas": False, "transparencia_auto": True, "barra_unica": True}
+           "capsulas": True, "transparencia_auto": True, "barra_unica": True, "dock_estilo": True}
 
 
 RETIRADOS = ("claudito",)
@@ -101,6 +101,10 @@ def normalizar(d, temas, formatos):
             a["opacidad"] = max(0, min(100, int(n)))
         a["medidores_mini"] = True
         a["barra_unica"] = True
+    # El dock rediseñado: una vez, el estado y la hora en sus píldoras y rayas finas entre grupos.
+    if isinstance(d, dict) and d and not d.get("dock_estilo"):
+        a.update(capsulas=True, separar=True)
+    a["dock_estilo"] = True
     # Los temas se eligen (Barra → Tema); lo demás que era de ellos ya no: ni gamas, ni tema por hora o por
     # programa, ni opacidad por tema, ni estilos de widgets o iconos.
     a.update(auto=False, por_programa={}, variantes={}, opacidades={}, siempre_dia=[], disenos={}, iconos="originales",

@@ -1,17 +1,27 @@
 import QtQuick
+import "../../qml/Paisaje.js" as P
 
-// Solo un filo de un píxel por el lado de las ventanas, para separarla de ellas.
+// Mínimo: una rejilla de puntos casi invisible y un filo de luz arriba.
+// El dibujo está en qml/Paisaje.js («minimo»): en los extremos del dock y, detrás de los iconos, apartado.
 Item {
+  id: f
+  // Dentro del dock: sus esquinas (las pone Barra.qml). `desde` y `total` quedan por compatibilidad.
   property real radio: 0
   property real desde: 0
   property real total: 0
-  readonly property string lado: barra.tema.lado
-  Rectangle {
-    visible: !barra.tema.dentro
-    color: barra.tema.colores.borde
-    x: lado === "izquierda" ? parent.width - 1 : 0
-    y: lado === "arriba" ? parent.height - 1 : 0
-    width: lado === "izquierda" || lado === "derecha" ? 1 : parent.width
-    height: lado === "izquierda" || lado === "derecha" ? parent.height : 1
+  readonly property var t: barra.tema
+  readonly property real escala: height / P.ALTO
+  readonly property real largo: escala > 0 ? width / escala : 0
+  Canvas {
+    id: lienzo
+    anchors.fill: parent
+    renderStrategy: Canvas.Cooperative
+    // Se vuelve a pintar cuando cambia algo de lo que lo decide (tamaño, hora del día, colores...).
+    readonly property var datos: [width, height, f.radio, barra.momento, barra.mes, barra.tonoActivo,
+                                  String(f.t.colores.isla), String(f.t.colores.acento), f.t.mica, !!f.t.clara]
+    onDatosChanged: requestPaint()
+    onPaint: P.pintar(getContext("2d"), width, height, f.radio, "minimo",
+                      { fondo: String(f.t.colores.isla), acento: String(f.t.colores.acento), prisma: barra.tonoActivo,
+                        mica: f.t.mica || [], momento: barra.momento, mes: barra.mes, clara: !!f.t.clara })
   }
 }

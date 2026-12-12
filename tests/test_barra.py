@@ -131,6 +131,14 @@ class Temas(unittest.TestCase):
         b = ajustes.normalizar({**a, "medidores_mini": False, "opacidad": 90}, t, temas.FORMATOS)
         self.assertEqual((b["medidores_mini"], b["opacidad"]), (False, 90))
 
+    def test_estilo_del_dock(self):
+        # Una vez: cápsulas y rayas entre grupos. Después, lo que elijas se queda.
+        t = temas.cargar()
+        a = ajustes.normalizar({"tema": "tokyo", "barra_unica": True, "capsulas": False, "separar": False}, t, temas.FORMATOS)
+        self.assertEqual((a["capsulas"], a["separar"], a["dock_estilo"]), (True, True, True))
+        b = ajustes.normalizar({**a, "capsulas": False}, t, temas.FORMATOS)
+        self.assertFalse(b["capsulas"])
+
     def test_paleta(self):
         p = temas.paleta([(200, 30, 30)] * 50 + [(20, 20, 20)] * 50)
         r, g, b = (int(p["acento"][i:i + 2], 16) for i in (3, 5, 7))
@@ -2097,3 +2105,58 @@ class OrdenesEnElBuscador(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FondosDeLosTemas(unittest.TestCase):
+    """Cada temas/<tema>/Fondo.qml carga sin errores y dibuja algo en los extremos del dock
+    (un error de QML deja el dock sin fondo y la barra no lo dice)."""
+
+    def test_cargan_y_dibujan(self):
+        from PySide6.QtCore import QObject, Property, QTimer, QUrl, Signal, Slot, QEventLoop
+        from PySide6.QtGui import QGuiApplication
+        from PySide6.QtQuick import QQuickView
+        app = QGuiApplication.instance() or QGuiApplication([])        # noqa: F841
+
+        class Barra(QObject):
+            cambio = Signal()
+
+            def __init__(self, momento):
+                super().__init__()
+                self._m = momento
+            tema = Property("QVariant", lambda s: {"colores": {"isla": "#202020", "acento": "#4CC2FF"}, "clara": False,
+                                                   "mica": ["#3D7BC4", "#8A5CC0"]}, notify=cambio)
+            momento = Property(str, lambda s: s._m, notify=cambio)
+            mes = Property(int, lambda s: 1, notify=cambio)
+            tonoActivo = Property(str, lambda s: "", notify=cambio)
+            mover = Property(bool, lambda s: False, notify=cambio)
+            ritmo = Property(int, lambda s: 50, notify=cambio)
+
+            @Slot(result=float)
+            def azar(self):
+                return 0.5
+
+        raiz = os.path.join(os.path.dirname(__file__), "..", "temas")
+        for clave in sorted(os.listdir(raiz)):
+            ruta = os.path.join(raiz, clave, "Fondo.qml")
+            if not os.path.exists(ruta):
+                continue
+            for momento in ("dia", "noche"):
+                with self.subTest(tema=clave, momento=momento):
+                    b = Barra(momento)
+                    v = QQuickView()
+                    v.rootContext().setContextProperty("barra", b)
+                    v.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+                    v.resize(900, 54)
+                    v.setSource(QUrl.fromLocalFile(os.path.abspath(ruta)))
+                    self.assertEqual([e.toString() for e in v.errors()], [])
+                    v.setPosition(-6000, -6000)
+                    v.show()
+                    espera = QEventLoop()
+                    QTimer.singleShot(400, espera.quit)
+                    espera.exec()
+                    img = v.grabWindow()
+                    v.close()
+                    # Algo distinto del fondo negro de la ventana en los dos extremos (no en las esquinas).
+                    for x0 in (30, 900 - 230):
+                        hay = any(img.pixelColor(x, y).lightness() > 12 for x in range(x0, x0 + 200, 3) for y in range(4, 50, 3))
+                        self.assertTrue(hay, (clave, momento, x0))

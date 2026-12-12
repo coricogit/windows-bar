@@ -668,7 +668,9 @@ class Barra(QObject):
                 "separar": bool(a["separar"] and t["unica"]), "anilloReloj": bool(a["anillo_reloj"]), "pilas": bool(a["pilas"]),
                 "marcaDesliza": bool(a["marca_desliza"]), "prisma": bool(a["prisma"] and not self._contraste),
                 "relojVivo": bool(a["reloj_vivo"]) or self._es_isla(), "capsulas": bool(a["capsulas"]),
-                "islaDinamica": self._es_isla()}
+                "islaDinamica": self._es_isla(),
+                # Mica (el fondo de Windows Bar): los dos tonos vivos de tu fondo de pantalla, si se ha leído.
+                "mica": [self._camaleon[k] for k in ("acento", "acento2") if self._camaleon.get(k)]}
 
     def _set_retoque(self, k, si):
         self.ajustes[k] = si

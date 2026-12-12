@@ -14,9 +14,10 @@ Rectangle {
   property real hueco: 8             // lo que lo separa del anterior
   // Sin pieza propia con una isla para todo.
   readonly property bool isla: tema.forma === "islas" && !tema.unica
-  // Cápsulas (2.0): fuera de las islas, los widgets, el sistema y la hora van cada grupo en su píldora.
-  // Inicio, el buscador y los programas no: ya tienen su forma.
-  readonly property bool capsula: !!tema.capsulas && !isla && !tema.unica && !vacio && !v
+  // Cápsulas (2.0): fuera de las islas, los widgets, el sistema y la hora van cada grupo en su píldora;
+  // en el dock también, para que se lean sobre el dibujo del tema. Inicio, el buscador y los programas no:
+  // ya tienen su forma.
+  readonly property bool capsula: !!tema.capsulas && !isla && (!tema.unica || !!tema.dock) && !vacio && !v
                                   && modulos.indexOf("tareas") < 0 && modulos.indexOf("inicio") < 0
                                   && modulos.indexOf("buscar") < 0 && modulos.indexOf("vista") < 0
   readonly property real relleno: isla ? 12 : capsula ? 10 : 0
@@ -83,9 +84,13 @@ Rectangle {
     readonly property color tinta: grupo.temaPieza.colores.texto
     anchors.centerIn: parent
     width: parent.width
-    height: Math.min(parent.height - (grupo.tema.compacto ? 4 : 8), grupo.tema.compacto ? 26 : 34)
+    // En el dock, casi todo su alto: cabe la hora de dos líneas.
+    height: grupo.tema.dock ? parent.height - 6 : Math.min(parent.height - (grupo.tema.compacto ? 4 : 8), grupo.tema.compacto ? 26 : 34)
     radius: grupo.tema.pixelado ? 0 : height / 2
-    color: Qt.rgba(tinta.r, tinta.g, tinta.b, grupo.temaPieza.clara ? 0.06 : 0.075)
+    // En el dock, del color del dock y algo más clara: tapa el dibujo que tenga detrás.
+    readonly property color base: grupo.temaPieza.colores.isla
+    color: grupo.tema.dock ? Qt.tint(Qt.rgba(base.r, base.g, base.b, 0.88), Qt.rgba(tinta.r, tinta.g, tinta.b, 0.07))
+                           : Qt.rgba(tinta.r, tinta.g, tinta.b, grupo.temaPieza.clara ? 0.06 : 0.075)
     border.width: 1
     border.color: Qt.rgba(tinta.r, tinta.g, tinta.b, 0.07)
     Rectangle {
@@ -111,7 +116,7 @@ Rectangle {
 
   Rectangle {          // con Prisma, un punto en vez de la raya
     visible: grupo.linea
-    readonly property bool punto: !!grupo.tema.prisma
+    readonly property bool punto: !!grupo.tema.prisma && !grupo.tema.dock      // en el dock, siempre la raya
     width: punto ? 4 : grupo.v ? grupo.alto * 0.5 : 1
     height: punto ? 4 : grupo.v ? 1 : grupo.alto * 0.5
     radius: punto ? 2 : 0

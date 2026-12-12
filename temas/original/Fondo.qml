@@ -1,15 +1,27 @@
 import QtQuick
+import "../../qml/Paisaje.js" as P
 
-// El filo de un píxel de la barra de Windows; se va con la opacidad.
+// Windows Bar: Mica. Los colores de tu fondo de pantalla, muy difuminados, y un filo de luz arriba.
+// El dibujo está en qml/Paisaje.js («original»): en los extremos del dock y, detrás de los iconos, apartado.
 Item {
+  id: f
+  // Dentro del dock: sus esquinas (las pone Barra.qml). `desde` y `total` quedan por compatibilidad.
   property real radio: 0
   property real desde: 0
   property real total: 0
-  Rectangle {
-    visible: !barra.tema.dentro
-    width: parent.width
-    height: 1
-    y: barra.tema.lado === "arriba" ? parent.height - 1 : 0
-    color: barra.tema.colores.borde
+  readonly property var t: barra.tema
+  readonly property real escala: height / P.ALTO
+  readonly property real largo: escala > 0 ? width / escala : 0
+  Canvas {
+    id: lienzo
+    anchors.fill: parent
+    renderStrategy: Canvas.Cooperative
+    // Se vuelve a pintar cuando cambia algo de lo que lo decide (tamaño, hora del día, colores...).
+    readonly property var datos: [width, height, f.radio, barra.momento, barra.mes, barra.tonoActivo,
+                                  String(f.t.colores.isla), String(f.t.colores.acento), f.t.mica, !!f.t.clara]
+    onDatosChanged: requestPaint()
+    onPaint: P.pintar(getContext("2d"), width, height, f.radio, "original",
+                      { fondo: String(f.t.colores.isla), acento: String(f.t.colores.acento), prisma: barra.tonoActivo,
+                        mica: f.t.mica || [], momento: barra.momento, mes: barra.mes, clara: !!f.t.clara })
   }
 }

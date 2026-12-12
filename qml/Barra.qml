@@ -151,6 +151,26 @@ Item {
     onClicked: function(e) { if (e.button === Qt.RightButton) barra.menu() }
   }
 
+  // La sombra del dock, para despegarlo del fondo: unos aros que se apagan hacia fuera (solo fuera de él:
+  // con el dock translúcido no lo oscurecen). En Píxel, una sombra dura de 3 px, a su estilo. Cabe en el margen (3 px).
+  Item {
+    visible: root.unica && !!root.t.dock && !root.t.altoContraste
+    x: isla.x; y: isla.y; width: isla.width; height: isla.height
+    Repeater {
+      model: root.t.pixelado ? [] : [[1, 0.18], [2, 0.1], [3, 0.05]]
+      Rectangle {
+        x: -modelData[0]; y: -modelData[0] + 1
+        width: parent.width + 2 * modelData[0]; height: parent.height + 2 * modelData[0]
+        radius: isla.radius + modelData[0]
+        color: "transparent"
+        border.width: 1.4
+        border.color: Qt.rgba(0, 0, 0, modelData[1] * (root.t.clara ? 0.6 : 1))
+      }
+    }
+    Rectangle { visible: root.t.pixelado; x: parent.width; y: 3; width: 3; height: parent.height; color: root.c.borde }
+    Rectangle { visible: root.t.pixelado; x: 3; y: parent.height; width: parent.width; height: 3; color: root.c.borde }
+  }
+
   Rectangle {          // el fondo de "una isla": el dock
     id: isla
     objectName: "islaDock"          // el buscador (barra/buscador.py) crece desde aquí
