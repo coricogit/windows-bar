@@ -5,7 +5,7 @@ sistema ni inyectar código: solo la oculta mientras está abierta.
 
 ## Novedades
 
-- **Próxima**: lo de Núcleo Bar (Omarchy), en Windows.
+- **1.2.0**: lo de Núcleo Bar (Omarchy), en Windows.
   - **Modos de un clic**: Foco (pomodoro, concentración y plan Equilibrado), Juego (Turbo y la pantalla despierta),
     Llamada (solo avisos importantes y la pantalla despierta) y Relax (plan Equilibrado y el tema de noche).
   - Hasta 8 modos tuyos, cada uno con su icono, plan de energía, no molestar, pantalla despierta y tema.
