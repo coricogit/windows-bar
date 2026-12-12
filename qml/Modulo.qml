@@ -659,7 +659,7 @@ Loader {
     id: reloj
     Grid {
     // Columnas justas: con alguna de más, Grid deja un hueco al final.
-    columns: mod.v ? 1 : 1 + (foco.visible ? 1 : 0) + (crono.visible ? 1 : 0) + (vivo.visible ? 1 : 0) + (progresoReloj.visible ? 1 : 0) + (etiquetasReloj.visible ? 1 : 0)
+    columns: mod.v ? 1 : 1 + (foco.visible ? 1 : 0) + (crono.visible ? 1 : 0) + (vivo.visible ? 1 : 0) + (actividad.visible ? 1 : 0) + (progresoReloj.visible ? 1 : 0) + (etiquetasReloj.visible ? 1 : 0)
     verticalItemAlignment: Grid.AlignVCenter
     horizontalItemAlignment: Grid.AlignHCenter
     Item {             // modo concentración: una luna; clic para salir
@@ -667,7 +667,7 @@ Loader {
       Accessible.role: Accessible.Button
       Accessible.name: "Modo concentración activo. Pulsar para salir"
       Accessible.onPressAction: barra.concentrarse(false)
-      visible: barra.concentrado
+      visible: barra.concentrado && !mod.tema.islaDinamica     // en la isla, es una actividad
       width: visible ? (mod.v ? mod.alto : 30) : 0
       height: visible ? (mod.v ? 30 : mod.alto) : 0
       Rectangle {
@@ -695,7 +695,7 @@ Loader {
       Accessible.name: (crono.c.fase === "descanso" ? "Descanso: " : "Temporizador: ") + (crono.c.texto || "") + ". Pulsar para quitarlo"
       Accessible.onPressAction: barra.parar_cuenta()
       readonly property var c: barra.cuenta
-      visible: !!c.texto
+      visible: !!c.texto && !mod.tema.islaDinamica
       width: visible ? (mod.v ? mod.alto : cronoFila.implicitWidth + 22) : 0
       height: visible ? (mod.v ? 34 : mod.alto) : 0
       Rectangle {
@@ -735,7 +735,7 @@ Loader {
     Item {
       id: progresoReloj
       readonly property var p: barra.progresoReloj
-      visible: !!mod.tema.relojVivo && !mod.v && !!p.estado
+      visible: !!mod.tema.relojVivo && !mod.v && !!p.estado && !mod.tema.islaDinamica
       width: visible ? 34 : 0
       height: mod.alto
       Accessible.role: Accessible.ProgressBar
@@ -786,7 +786,7 @@ Loader {
       id: vivo
       readonly property var a: barra.avisoReloj
       readonly property bool conAviso: !!mod.tema.relojVivo && !mod.v && !!a.titulo
-      readonly property bool conMusica: !!mod.tema.relojVivo && !mod.v && !conAviso && !barra.concentrado
+      readonly property bool conMusica: !!mod.tema.relojVivo && !mod.v && !conAviso && !barra.concentrado && !mod.tema.islaDinamica
                                         && (!!barra.cancion.sonando || sobreVivo.hovered) && !!barra.cancion.titulo
       readonly property real natural: conAviso ? filaAviso.implicitWidth + 26 : conMusica ? filaMusica.implicitWidth + 18 : 0
       width: natural
@@ -989,6 +989,142 @@ Loader {
           if (!vivo.conAviso) { barra.accion("pausa"); return }
           if (e.button === Qt.MiddleButton) barra.cerrar_aviso_reloj()
           else barra.pulsar_aviso_reloj(-1)
+        }
+      }
+    }
+    // Isla dinámica (formato Isla): lo que está en marcha (barra/actividades.py). La más importante, con
+    // su icono, su texto y su aro; un punto por cada una de las demás. Clic: el panel con todas
+    // (qml/PanelIsla.qml). Mientras hay un aviso, se aparta y lo cuenta «vivo».
+    Item {
+      id: actividad
+      readonly property var todas: barra.actividades || []
+      readonly property var a: todas.length ? todas[0] : ({})
+      readonly property bool hay: !!mod.tema.islaDinamica && !mod.v && todas.length > 0 && !vivo.conAviso
+      function tinta(tono) {
+        return tono === "aviso" ? (mod.c.atencion || "#E8912D") : tono === "alerta" ? (mod.c.alerta || "#E5484D")
+               : tono === "acento2" ? mod.c.acento2 : (mod.c.acento_grafico || mod.c.acento)
+      }
+      readonly property color marca: tinta(a.tono)
+      readonly property bool medida: (a.parte === undefined ? -1 : a.parte) >= 0
+      width: hay ? filaAct.implicitWidth + 24 : 0
+      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+      height: mod.alto
+      visible: width > 1
+      clip: true
+      Accessible.role: Accessible.Button
+      Accessible.name: (a.titulo || "") + (a.detalle ? ". " + a.detalle : "")
+                       + (todas.length > 1 ? ". Y " + (todas.length - 1) + " más" : "") + ". Pulsar: abrir la isla"
+      Accessible.onPressAction: abrir()
+      function abrir() { var p = mapToGlobal(width / 2, height / 2); barra.abrir_isla(p.x, p.y) }
+      Rectangle {
+        anchors.centerIn: parent
+        width: parent.width - 4; height: Math.min(parent.height - 10, 32)
+        radius: mod.tema.pixelado ? 0 : height / 2
+        color: zact.containsMouse ? mod.c.encima : mod.velo(0.08)
+        border.width: actividad.a.tono === "aviso" || actividad.a.tono === "alerta" ? 1 : 0
+        border.color: actividad.marca
+        Behavior on border.color { ColorAnimation { duration: 200 } }
+      }
+      Row {
+        id: filaAct
+        anchors.verticalCenter: parent.verticalCenter
+        x: 12
+        spacing: 7
+        Item {
+          anchors.verticalCenter: parent.verticalCenter
+          width: 24; height: 24
+          Canvas {           // lo que lleva: un aro que se llena alrededor del icono
+            id: aroAct
+            visible: actividad.medida
+            anchors.fill: parent
+            renderStrategy: Canvas.Cooperative
+            readonly property real parte: Math.max(0, Math.min(1, actividad.a.parte || 0))
+            readonly property color tinta: actividad.marca
+            onParteChanged: requestPaint()
+            onTintaChanged: requestPaint()
+            onVisibleChanged: requestPaint()
+            onPaint: {
+              var x = getContext("2d")
+              x.reset()
+              x.lineWidth = 2
+              x.lineCap = "round"
+              x.strokeStyle = mod.c.tenue
+              x.globalAlpha = 0.3
+              x.beginPath(); x.arc(12, 12, 11, 0, 2 * Math.PI); x.stroke()
+              x.globalAlpha = 1
+              x.strokeStyle = tinta
+              x.beginPath(); x.arc(12, 12, 11, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * parte); x.stroke()
+            }
+          }
+          Image {
+            id: imgAct
+            visible: (actividad.a.imagen || "") !== "" && status === Image.Ready
+            anchors.centerIn: parent
+            width: actividad.medida ? 14 : 22; height: width
+            sourceSize: Qt.size(44, 44)
+            source: actividad.a.imagen || ""
+            fillMode: Image.PreserveAspectCrop
+            smooth: true
+          }
+          Texto {
+            visible: !imgAct.visible
+            anchors.centerIn: parent
+            text: actividad.a.icono || ""
+            font.family: "Segoe Fluent Icons"
+            font.pixelSize: actividad.medida ? 11 : 14
+            font.bold: false
+            color: actividad.marca
+          }
+        }
+        Row {             // la música: cuatro barritas que se mueven despacio
+          visible: actividad.a.id === "musica"
+          anchors.verticalCenter: parent.verticalCenter
+          height: 16
+          spacing: 2
+          Repeater {
+            model: 4
+            Rectangle {
+              readonly property var pasos: [[0.55, 0.9, 0.4, 0.7], [0.8, 0.5, 0.75, 0.45], [0.4, 0.7, 0.95, 0.6], [0.7, 0.35, 0.6, 0.9]]
+              anchors.bottom: parent.bottom
+              width: 3
+              height: Math.max(3, Math.round(16 * pasos[actividad.fase % 4][index]))
+              radius: 1.5
+              color: actividad.marca
+            }
+          }
+        }
+        Texto {
+          anchors.verticalCenter: parent.verticalCenter
+          text: actividad.a.texto || ""
+          width: Math.min(implicitWidth, 180)
+          elide: Text.ElideRight
+          font.pixelSize: 12
+          font.bold: false
+        }
+        Row {             // un punto por cada una de las demás, de su color
+          visible: actividad.todas.length > 1
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: 4
+          Repeater {
+            model: actividad.todas.slice(1, 5)
+            Rectangle { width: 6; height: 6; radius: 3; color: actividad.tinta(modelData.tono) }
+          }
+        }
+      }
+      property int fase: 0
+      Timer { interval: 250; repeat: true; running: actividad.hay && actividad.a.id === "musica" && barra.mover
+              onTriggered: actividad.fase++ }
+      Aviso { texto: actividad.todas.map(function(x) { return x.titulo }).join(" · ") + " · Clic: abrir"; fuente: zact }
+      MouseArea {
+        id: zact
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+        onWheel: function(w) { if (actividad.a.id === "musica") barra.volumen_musica(w.angleDelta.y > 0 ? 5 : -5) }
+        onClicked: function(e) {
+          if (e.button === Qt.MiddleButton) { if (actividad.a.id === "musica") barra.accion("pausa") }
+          else actividad.abrir()
         }
       }
     }

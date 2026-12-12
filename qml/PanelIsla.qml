@@ -1,0 +1,214 @@
+import QtQuick
+
+// El panel de la isla dinámica (formato Isla): al pulsar la pastilla, todo lo que está en marcha
+// (barra/actividades.py), lo más importante arriba, cada cosa con sus botones.
+FocusScope {
+  id: raiz
+  property bool abierta: false
+  readonly property var t: barra.tema
+  readonly property var c: t.colores
+  readonly property var todas: barra.actividades || []
+  readonly property real radio: t.pixelado ? 0 : Math.min(Math.max(t.radio, 12), 22)
+  readonly property real r2: t.pixelado ? 0 : Math.max(8, radio - 6)
+  function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
+  function tinta(tono) {
+    return tono === "aviso" ? (c.atencion || "#E8912D") : tono === "alerta" ? (c.alerta || "#E5484D")
+           : tono === "acento2" ? c.acento2 : (c.acento_grafico || c.acento)
+  }
+  function sobre(col) { return Qt.lighter(col, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF" }
+  readonly property color fondo: { var k = Qt.lighter(c.fondo, 1.0); return Qt.rgba(k.r, k.g, k.b, Math.max(t.translucida ? 0.88 : 0.97, k.a)) }
+  // Los botones de cada actividad: [lo que pide, texto o glifo, nombre para el lector, ¿glifo?]
+  function botones(a) {
+    if (a.id === "musica")
+      return [["anterior", "", "Anterior", true], ["pausa", barra.cancion.sonando ? "" : "", "Pausa o seguir", true],
+              ["siguiente", "", "Siguiente", true]]
+    return ({ cuenta: [["parar", "Parar", "Parar el temporizador", false]],
+              foco: [["salir", "Salir", "Salir de la concentración", false]],
+              descarga: [["ir", "Ir", "Ir al programa", false]],
+              microfono: [["ajustes", "Privacidad", "Abrir la privacidad del micrófono", false]],
+              turbo: [["quitar", "Quitar", "Quitar Turbo", false]],
+              modo: [["salir", "Salir", "Volver al modo estándar", false]] })[a.id] || []
+  }
+  width: 400
+  height: cabeza.height + lista.height + 40
+  focus: true
+  Keys.onEscapePressed: ventana.cerrar()
+  Accessible.role: Accessible.Dialog
+  Accessible.name: "Isla dinámica: lo que está en marcha"
+  // Lo que lleva sonando la canción: se calcula aquí desde la última lectura.
+  property real posicion: 0
+  readonly property real duracion: barra.cancion.duracion || 0
+  function minutos(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2) }
+  Timer {
+    interval: 1000; repeat: true; triggeredOnStart: true; running: raiz.abierta
+    onTriggered: {
+      var s = barra.cancion
+      raiz.posicion = Math.min(raiz.duracion, (s.posicion || 0) + (s.sonando && s.leido ? Date.now() / 1000 - s.leido : 0))
+    }
+  }
+  Rectangle {
+    anchors.fill: parent
+    radius: raiz.radio
+    color: raiz.fondo
+    border.width: 1
+    border.color: raiz.c.borde && Qt.lighter(raiz.c.borde, 1.0).a > 0.05 ? raiz.c.borde : raiz.velo(0.14)
+  }
+  Item {
+    id: cabeza
+    x: 18; y: 12; width: parent.width - 36; height: 28
+    Text { anchors.verticalCenter: parent.verticalCenter; text: "EN MARCHA"; color: raiz.c.tenue
+           font.family: raiz.t.fuente; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1 }
+  }
+  Column {
+    id: lista
+    x: 12; y: cabeza.y + cabeza.height + 6
+    width: parent.width - 24
+    spacing: 6
+    Text {
+      visible: raiz.todas.length === 0
+      width: lista.width
+      padding: 8
+      wrapMode: Text.Wrap
+      text: "Nada en marcha. Aquí salen la música, el temporizador, las descargas, el micrófono, Turbo y los modos."
+      color: raiz.c.tenue
+      font.family: raiz.t.fuente; font.pixelSize: 13
+    }
+    Repeater {
+      model: raiz.todas
+      Rectangle {
+        id: tarjeta
+        readonly property var a: modelData
+        readonly property color marca: raiz.tinta(a.tono)
+        readonly property bool medida: (a.parte === undefined ? -1 : a.parte) >= 0
+        readonly property bool musica: a.id === "musica"
+        readonly property bool primera: index === 0
+        width: lista.width
+        height: Math.max(primera ? 76 : 60, textos.height + 22)
+        radius: raiz.r2
+        color: raiz.velo(primera ? 0.08 : 0.05)
+        border.width: a.tono === "aviso" || a.tono === "alerta" ? 1 : 0
+        border.color: marca
+        Accessible.role: Accessible.ListItem
+        Accessible.name: a.titulo + (a.detalle ? ". " + a.detalle : "")
+        Item {               // la carátula, el icono del programa o el glifo; con medida, dentro de un aro
+          id: cara
+          x: 12; anchors.verticalCenter: parent.verticalCenter
+          width: tarjeta.primera ? 52 : 40; height: width
+          Rectangle {
+            visible: !img.visible
+            anchors.fill: parent
+            radius: tarjeta.musica ? raiz.r2 : width / 2
+            color: Qt.rgba(tarjeta.marca.r, tarjeta.marca.g, tarjeta.marca.b, 0.16)
+          }
+          Canvas {
+            visible: tarjeta.medida
+            anchors.fill: parent
+            renderStrategy: Canvas.Cooperative
+            readonly property real parte: Math.max(0, Math.min(1, tarjeta.a.parte || 0))
+            readonly property color tinta: tarjeta.marca
+            onParteChanged: requestPaint()
+            onTintaChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onPaint: {
+              var x = getContext("2d"), m = width / 2
+              x.reset()
+              x.lineWidth = 3
+              x.lineCap = "round"
+              x.strokeStyle = tinta
+              x.beginPath(); x.arc(m, m, m - 2, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * parte); x.stroke()
+            }
+          }
+          Image {
+            id: img
+            visible: (tarjeta.a.imagen || "") !== "" && status === Image.Ready
+            anchors.centerIn: parent
+            width: tarjeta.medida ? parent.width * 0.5 : parent.width; height: width
+            sourceSize: Qt.size(104, 104)
+            source: tarjeta.a.imagen || ""
+            fillMode: Image.PreserveAspectCrop
+            smooth: true
+          }
+          Text {
+            visible: !img.visible
+            anchors.centerIn: parent
+            text: tarjeta.a.icono || ""
+            font.family: "Segoe Fluent Icons"; font.pixelSize: tarjeta.primera ? 20 : 16
+            color: tarjeta.marca
+          }
+        }
+        Column {
+          id: textos
+          anchors.left: cara.right; anchors.leftMargin: 12
+          anchors.right: botonera.left; anchors.rightMargin: 8
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: 3
+          Text {
+            width: parent.width
+            text: tarjeta.a.titulo || ""
+            elide: Text.ElideRight
+            color: raiz.c.texto
+            font.family: raiz.t.fuente; font.pixelSize: tarjeta.primera ? 14 : 13; font.bold: true
+          }
+          Text {
+            visible: text !== ""
+            width: parent.width
+            text: tarjeta.a.detalle || ""
+            wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+            color: raiz.c.tenue
+            font.family: raiz.t.fuente; font.pixelSize: 12
+          }
+          Rectangle {         // la barra: lo que lleva (o lo que lleva sonando la canción)
+            readonly property real llena: tarjeta.musica ? (raiz.duracion > 0 ? raiz.posicion / raiz.duracion : -1)
+                                                          : tarjeta.medida ? tarjeta.a.parte : -1
+            visible: llena >= 0 && tarjeta.a.id !== "cuenta"
+            width: parent.width; height: 4; radius: 2
+            color: raiz.velo(0.16)
+            Rectangle { width: parent.width * Math.max(0, Math.min(1, parent.llena)); height: 4; radius: 2; color: tarjeta.marca }
+          }
+          Text {
+            visible: tarjeta.musica && raiz.duracion > 0
+            text: raiz.minutos(raiz.posicion) + " / " + raiz.minutos(raiz.duracion)
+            color: raiz.c.tenue
+            font.family: raiz.t.fuente; font.pixelSize: 11
+          }
+        }
+        Row {
+          id: botonera
+          anchors.right: parent.right; anchors.rightMargin: 10
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: 4
+          Repeater {
+            model: raiz.botones(tarjeta.a)
+            Rectangle {
+              readonly property bool glifo: modelData[3]
+              readonly property bool principal: !glifo && index === 0
+              width: glifo ? 32 : tb.implicitWidth + 22; height: 32
+              radius: raiz.t.pixelado ? 0 : 16
+              color: principal ? (zb.containsMouse ? Qt.lighter(tarjeta.marca, 1.1) : tarjeta.marca)
+                     : zb.containsMouse || activeFocus ? raiz.velo(0.16) : glifo ? "transparent" : raiz.velo(0.09)
+              border.width: activeFocus ? 2 : 0
+              border.color: raiz.c.texto
+              activeFocusOnTab: true
+              Accessible.role: Accessible.Button
+              Accessible.name: modelData[2]
+              Accessible.onPressAction: barra.hacer_actividad(tarjeta.a.id, modelData[0])
+              Keys.onReturnPressed: barra.hacer_actividad(tarjeta.a.id, modelData[0])
+              Keys.onSpacePressed: barra.hacer_actividad(tarjeta.a.id, modelData[0])
+              Text {
+                id: tb
+                anchors.centerIn: parent
+                text: modelData[1]
+                color: parent.principal ? raiz.sobre(tarjeta.marca) : raiz.c.texto
+                font.family: parent.glifo ? "Segoe Fluent Icons" : raiz.t.fuente
+                font.pixelSize: parent.glifo ? 13 : 12
+                font.bold: !parent.glifo
+              }
+              MouseArea { id: zb; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                          onClicked: barra.hacer_actividad(tarjeta.a.id, modelData[0]) }
+            }
+          }
+        }
+      }
+    }
+  }
+}

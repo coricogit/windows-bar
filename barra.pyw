@@ -30,7 +30,7 @@ from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRe
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QFileIconProvider, QInputDialog, QMenu, QMessageBox, QWidget  # noqa: E402
 
-from barra import (avisos, control, controles, emergente, modos, inicio as menu_inicio, estante, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
+from barra import (actividades, avisos, control, controles, emergente, modos, inicio as menu_inicio, estante, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
                    vidrio, vista as previa, win)
 
 DATOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas")
@@ -338,6 +338,7 @@ class Barra(QObject):
     bandejaCambio = Signal()
     seleccionCambio = Signal()
     tiempoCambio = Signal()
+    actividadesCambio = Signal()
     _atajo = Signal(object)
     _tiempo = Signal(object)
     _ciudad = Signal(object)
@@ -436,6 +437,11 @@ class Barra(QObject):
         self.musica = None
         # Modos, Turbo, alerta de temperatura y el día de hoy (barra/modos.py), como en Núcleo Bar.
         self.modos = modos.Modos(self, os.path.join(DATOS, "hoy.json"))
+        # Isla dinámica (formato Isla): lo que está pasando, ordenado (barra/actividades.py), y su panel.
+        self._actividades, self._panel_isla = [], None
+        for s in (self.cuentaCambio, self.musicaCambio, self.datosCambio, self.progresoCambio, self.concentracionCambio,
+                  self.temaCambio, self.modos.cambio):
+            s.connect(self._recalcular_actividades)
         self._aplicar_tema(self._tema_que_toca())
 
     def arrancar(self):
@@ -653,7 +659,8 @@ class Barra(QObject):
         return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, op / 60) if acrilico else 0.0,
                 "separar": bool(a["separar"] and t["unica"]), "anilloReloj": bool(a["anillo_reloj"]), "pilas": bool(a["pilas"]),
                 "marcaDesliza": bool(a["marca_desliza"]), "prisma": bool(a["prisma"] and not self._contraste),
-                "relojVivo": bool(a["reloj_vivo"]), "capsulas": bool(a["capsulas"])}
+                "relojVivo": bool(a["reloj_vivo"]) or self._es_isla(), "capsulas": bool(a["capsulas"]),
+                "islaDinamica": self._es_isla()}
 
     def _set_retoque(self, k, si):
         self.ajustes[k] = si
@@ -1094,7 +1101,7 @@ class Barra(QObject):
     def _avisar(self, aviso):
         bloqueado = (not self.ajustes["isla"] or self._plena or not self._animar or not self.paneles
                      or (self._concentrado and not aviso.get("importante")))
-        al_reloj = self.ajustes["reloj_vivo"] and self.ajustes["posicion"] not in sitio.VERTICALES
+        al_reloj = (self.ajustes["reloj_vivo"] and self.ajustes["posicion"] not in sitio.VERTICALES) or self._es_isla()
         # Lo que no se ve (modo juego, concentración...) o va al reloj queda «sin ver» hasta que lo mires.
         ident = self._apuntar_aviso(aviso, visto=not bloqueado and not al_reloj)
         if bloqueado or self.vista:
@@ -1207,6 +1214,56 @@ class Barra(QObject):
 
     cancion = Property("QVariantMap", lambda self: self._cancion, notify=musicaCambio)
 
+    # ----- isla dinámica: actividades en vivo y su panel (qml/PanelIsla.qml) -----
+    def _es_isla(self):
+        """¿Formato Isla en horizontal? En vertical la isla se queda como barra."""
+        return (self.ajustes["formatos"].get(self._elegido, "tema") == "isla"
+                and self.ajustes["posicion"] not in sitio.VERTICALES)
+
+    def _recalcular_actividades(self):
+        hay = []
+        if self._es_isla():
+            try:
+                hay = actividades.juntar(microfono=self._datos.get("microfono") or (), cuenta=self._get_cuenta(),
+                                         concentrado=self._concentrado, progreso=self._progreso_reloj,
+                                         modos=self.modos._estado(), cancion=self._cancion)
+            except Exception:
+                registrar("actividades")
+        if hay != self._actividades:
+            self._actividades = hay
+            self.actividadesCambio.emit()
+
+    actividades = Property("QVariantList", lambda self: self._actividades, notify=actividadesCambio)
+
+    @Slot(float, float)
+    def abrir_isla(self, x, y):
+        """Clic en la pastilla de la isla: el panel con todo lo que está en marcha."""
+        self._quitar_previa()
+        try:
+            self._emergente("_panel_isla", "PanelIsla.qml", "Isla dinámica").alternar(self.sitio(x, y))
+        except Exception:
+            registrar("panel de la isla")
+
+    @Slot(str, str)
+    def hacer_actividad(self, ident, que):
+        """Un botón del panel de la isla: `ident` es la actividad, `que` lo que se pide."""
+        if ident == "musica" and que in ("anterior", "pausa", "siguiente"):
+            self.accion(que)
+        elif ident == "cuenta":
+            self.parar_cuenta()
+        elif ident == "foco":
+            self.concentrarse(False)
+        elif ident == "descarga":
+            self.ir_al_progreso()
+        elif ident == "microfono":
+            os.startfile("ms-settings:privacy-microphone")
+        elif ident == "turbo":
+            self.modos.turbo(False)
+        elif ident == "modo":
+            self.modos.aplicar("")
+        if self._panel_isla is not None and ident != "musica":
+            self._panel_isla.ocultar()
+
     mes = Property(int, lambda self: time.localtime().tm_mon, notify=momentoCambio)
     def _set_animaciones(self, a):
         self.ajustes["animaciones"] = a
@@ -1247,7 +1304,7 @@ class Barra(QObject):
 
     def _poner_progreso_reloj(self, info):
         p = {}
-        if self.ajustes["reloj_vivo"]:
+        if self.ajustes["reloj_vivo"] or self._es_isla():
             con = [(self._progreso[i["hwnd"]], i) for i in info if i["hwnd"] in self._progreso]
             if con:
                 # Primero los que tienen medida (el más lento); sin medida, solo si no hay otro.
@@ -2954,7 +3011,7 @@ class Barra(QObject):
         return bool(QApplication.activePopupWidget() or self._arrastre
                     or any(x is not None and x.isVisible() for x in (self.previa, self._ajustes_vista))
                     or any(e is not None and e.visible()
-                           for e in (self._calendario, self._control, self._lista_avisos, self._inicio, self._bandeja_arriba)))
+                           for e in (self._calendario, self._control, self._lista_avisos, self._inicio, self._bandeja_arriba, self._panel_isla)))
 
     def _vigilar_raton(self):
         pos = QCursor.pos()

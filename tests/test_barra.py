@@ -10,7 +10,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from barra import firma, registro  # noqa: E402
-from barra import paneles, reposo, actualizar, ajustes, apps, arranque, audio, encaje, atajos, atencion, buscador, iconos, tiempo, bandeja, cielo, instalado, isla, programas, red, saltos, sistema, sitio, temas, vidrio, vigilante, vista, win  # noqa: E402
+from barra import actividades, paneles, reposo, actualizar, ajustes, apps, arranque, audio, encaje, atajos, atencion, buscador, iconos, tiempo, bandeja, cielo, instalado, isla, programas, red, saltos, sistema, sitio, temas, vidrio, vigilante, vista, win  # noqa: E402
 
 
 def menu_ajustes_aplicar(a, cambios):
@@ -1983,6 +1983,42 @@ class Modos(unittest.TestCase):
         muestras = [[0, 100, True]] + [[h * i, 100 - i, False] for i in range(1, 11)]
         self.assertEqual(self.m._pronostico(muestras), 90.0)
         self.assertEqual(self.m._pronostico(muestras + [[11 * h, 90, True]]), -1)
+
+
+class Actividades(unittest.TestCase):
+    """La isla dinámica: qué hay en marcha y en qué orden (barra/actividades.py)."""
+    def test_nada(self):
+        self.assertEqual(actividades.juntar(), [])
+        self.assertEqual(actividades.juntar(cuenta={}, progreso={}, modos={"activo": "", "turbo": False},
+                                            cancion={"titulo": "x", "sonando": False}), [])
+
+    def test_orden(self):
+        hay = actividades.juntar(microfono=["Teams"], cuenta={"texto": "18:42", "fase": "trabajo", "pomodoro": True, "parte": 0.25},
+                                 concentrado=True, progreso={"estado": "normal", "valor": 64, "nombre": "Edge", "icono": "img", "mas": 0},
+                                 modos={"activo": "juego", "nombre": "Juego", "glifo": "g", "turbo": True, "turboQueda": 1440, "turboParte": 0.4},
+                                 cancion={"titulo": "Canción", "artista": "Artista", "sonando": True, "portada": "p"})
+        self.assertEqual([a["id"] for a in hay], list(actividades.ORDEN))
+        por = {a["id"]: a for a in hay}
+        self.assertEqual(por["cuenta"]["texto"], "Pomodoro 18:42")
+        self.assertEqual(por["descarga"]["texto"], "64 %")
+        self.assertAlmostEqual(por["descarga"]["parte"], 0.64)
+        self.assertEqual(por["turbo"]["texto"], "Turbo 24 min")
+        self.assertEqual(por["musica"]["imagen"], "p")
+        for a in hay:
+            self.assertEqual(set(a), {"id", "icono", "imagen", "texto", "titulo", "detalle", "parte", "tono"})
+
+    def test_detalles(self):
+        mic = actividades.juntar(microfono=["Teams", "Discord", ""])[0]
+        self.assertEqual((mic["texto"], mic["detalle"]), ("Micrófono · 2", "Teams, Discord"))
+        sin = actividades.juntar(progreso={"estado": "indeterminado", "valor": 0, "nombre": "Copiar"})[0]
+        self.assertEqual((sin["texto"], sin["parte"]), ("Trabajando", -1))
+        self.assertEqual(actividades.juntar(progreso={"estado": "error", "valor": 10})[0]["tono"], "alerta")
+        turbo = actividades.juntar(modos={"turbo": True, "turboQueda": -1})[0]
+        self.assertEqual((turbo["texto"], turbo["parte"]), ("Turbo", -1))
+        self.assertEqual(actividades.juntar(modos={"turbo": True, "turboQueda": 4000, "turboParte": 1})[0]["texto"], "Turbo 1 h 07 min")
+        hecho = actividades.juntar(cuenta={"texto": "¡Tiempo!", "hecho": True, "parte": 1})[0]
+        self.assertEqual(hecho["texto"], "¡Tiempo!")
+        self.assertEqual(actividades.juntar(cuenta={"texto": "4:00", "fase": "descanso", "pomodoro": True})[0]["tono"], "acento2")
 
 
 if __name__ == "__main__":
