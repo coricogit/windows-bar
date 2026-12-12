@@ -148,30 +148,25 @@ class Iconos(QQuickImageProvider):
     def __init__(self, almacen):
         super().__init__(QQuickImageProvider.ImageType.Image)
         self.almacen = almacen
-        self._hechos = {}            # (icono, lado): reducidos y adaptados al tema
+        self._hechos = {}            # (icono, lado): reducidos
 
     def requestImage(self, ident, size, requested):
-        nombre, _, rev = ident.rpartition("/")
+        nombre, _, _ = ident.rpartition("/")
         img = self.almacen.get(nombre)
         if img is None or img.isNull():
             img = QImage(32, 32, QImage.Format.Format_ARGB32)
             img.fill(Qt.GlobalColor.transparent)
             return img
-        _, _, estilo = rev.partition("~")
-        # Se guardan a 64 px: se reducen al tamaño al que se dibujan, con buen filtro
-        # (el pixel art hace su propia reducción) y, ya pequeños, se adaptan al tema.
+        # Se guardan a 64 px: se reducen al tamaño al que se dibujan, con buen filtro.
         lado = max(requested.width(), requested.height()) if requested.isValid() else 0
-        if not (0 < lado < max(img.width(), img.height())) or estilo.startswith("p"):
-            lado = 0
-        if not estilo and not lado:
+        if not 0 < lado < max(img.width(), img.height()):
             return img
         clave = (ident, lado)
         if clave not in self._hechos:
             if len(self._hechos) > 400:
                 self._hechos.clear()
-            if lado:
-                img = img.scaled(lado, lado, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-            self._hechos[clave] = iconos.adaptar(img, estilo) if estilo else img
+            self._hechos[clave] = img.scaled(lado, lado, Qt.AspectRatioMode.KeepAspectRatio,
+                                             Qt.TransformationMode.SmoothTransformation)
         return self._hechos[clave]
 
 

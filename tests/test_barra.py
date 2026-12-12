@@ -769,47 +769,8 @@ class IconosDelTema(unittest.TestCase):
 
     def test_originales(self):
         for t in temas.cargar((temas.RAIZ,)).values():
-            self.assertEqual(iconos.con_iconos(t, "originales")["estiloIconos"], "")
-            self.assertEqual(iconos.con_iconos(t, "raro")["icono"], t["icono"])
-
-    def test_se_ven_en_todos_los_temas(self):
-        for ident, t in temas.cargar((temas.RAIZ,)).items():
-            if t["pixelado"]:
-                continue
-            for m in cielo.MOMENTOS:
-                for f in temas.FORMATOS:
-                    for n in (100, 30, 0):
-                        for detras in (0.05, 0.95):
-                            x = temas.con_opacidad(temas.con_formato(temas.con_momento(t, m), f), n, detras)
-                            base = temas.base_de(x)
-                            if x["opacidad"] < 100:
-                                base = tuple(b * n / 100 + detras * (1 - n / 100) for b in base[:3])
-                            tonos = iconos.tonos(x)
-                            self.assertGreater(max(temas.contraste(c, base) for c in tonos), 3, (ident, m, f, n, detras))
-                            self.assertEqual(sorted(tonos, key=temas.luz), list(tonos), (ident, m))
-
-    def test_dos_tonos(self):
-        e = iconos.adaptar(self.icono(["#000000", "#808080", "#FFFFFF"]), "d-102030-405060-A0B0C0")
-        self.assertEqual([e.pixelColor(x, 16).name() for x in (5, 27)], ["#102030", "#a0b0c0"])
-        self.assertEqual(e.pixelColor(0, 0).alpha(), 0)
-        plano = iconos.adaptar(self.icono(["#5865F2"]), "d-102030-405060-A0B0C0")
-        self.assertEqual(plano.pixelColor(16, 16).name(), "#405060")          # de un color: el del medio
-
-    def test_pixel(self):
-        e = iconos.adaptar(self.icono(["#FF0000", "#00FF00"]), "p-17122E")
-        self.assertEqual((e.width(), e.height()), (16, 16))
-        usados = {e.pixelColor(x, y).getRgb()[:3] for x in range(16) for y in range(16) if e.pixelColor(x, y).alpha()}
-        self.assertLessEqual(usados, set(iconos.PALETA))
-        self.assertIn((0x17, 0x12, 0x2E), usados)
-
-    def test_texto_raro(self):
-        i = self.icono(["#123456"])
-        for malo in ("", "x", "d-12", "p-zzzzzz"):
-            self.assertEqual(iconos.adaptar(i, malo), i)
-        for t in temas.cargar((temas.RAIZ,)).values():
-            e = iconos.estilo(t, "tema")
-            self.assertTrue(e.startswith("~"))
-            self.assertNotEqual(iconos.adaptar(i, e[1:]), i)
+            x = iconos.con_iconos(t, "originales")
+            self.assertEqual((x["estiloIconos"], x["estiloBandeja"], x["icono"]), ("", "", t["icono"]))
 
 
 class Tiempo(unittest.TestCase):
