@@ -2611,7 +2611,7 @@ class Barra(QObject):
         # Isla dinámica, Atajos) no se repite aquí.
         funciones = [{"titulo": "Funciones", "tipo": "interruptores",
                       "ayuda": "Concentración, modo juego, isla dinámica y atajos (Win+1…, Win+T, Win+B) están en «Rápido», "
-                               "abajo a la izquierda.",
+                               "abajo a la izquierda. En el buscador también se escriben órdenes: «turbo 30», «foco 45», «juego».",
                       "opciones": [marca("Buscador (Alt+Espacio)", a["buscador"], self._set_buscador),
                                    marca("Concentrarse durante el pomodoro", a["concentrar_pomodoro"], self._set_concentrar_pomodoro)]},
                      {"titulo": "En los botones", "tipo": "interruptores",
@@ -2634,16 +2634,29 @@ class Barra(QObject):
                       "ayuda": "Arrastra archivos o un texto a un hueco de la barra: se quedan en el estante hasta que "
                                "los arrastres a otro sitio. También enseña tus últimas descargas.",
                       "opciones": [visible("Estante: deja archivos en la barra para tenerlos a mano", "estante", self._set_estante)]},
-                     {"titulo": "En el reloj", "tipo": "interruptores",
-                      "opciones": [visible("Anillo del temporizador alrededor de la hora", "anillo_reloj"),
-                                   visible("Reloj vivo: los avisos y la música, dentro de la hora (en vez de la isla)", "reloj_vivo",
-                                           self._set_reloj_vivo)]},
-                     {"titulo": "Cuánto duran los avisos de la isla", "tipo": "opciones",
-                      "opciones": chips({"normal": "Unos segundos", "larga": "Más tiempo", "fija": "Hasta que los cierre"},
-                                        a["isla_duracion"], self._set_isla_duracion)},
                      {"titulo": "Pomodoro", "tipo": "botones",
                       "opciones": [{"texto": "Pomodoro: {} + {} min".format(*a["pomodoro"]), "cierra": True,
                                     "hacer": lambda: QTimer.singleShot(0, lambda: self.abrir_buscador("pomodoro "))}]}]
+        # Barra: primero la forma (posición, formato, opacidad, transparencia, esconderse); lo de menos, al final.
+        forma = [x for x in barra_ if x["titulo"] in ("Posición", "Formato", "Opacidad", "Transparencia", "Esconderse")]
+        resto = [x for x in barra_ if x not in forma]
+        es_isla = formato == "isla"
+        isla_ = [{"titulo": "Forma", "tipo": "opciones",
+                  "ayuda": "En Isla, la barra se recoge en una pastilla en el centro y, junto a la hora, sale lo que está en "
+                           "marcha: micrófono, temporizador, descargas, Turbo, modos y música. Clic en ella: un panel con todo. "
+                           "En vertical se queda como barra.",
+                  "opciones": [op("Barra", not es_isla, lambda: self._set_formato("tema"), [["formatos." + el, "tema"]], "~inicio"),
+                               op("Isla dinámica", es_isla, lambda: self._set_formato("isla"), [["formatos." + el, "isla"]], "~inicio")]},
+                 {"titulo": "Avisos", "tipo": "interruptores",
+                  "opciones": [marca("Avisar en la isla (canción nueva, red, batería, programas que te llaman…)", a["isla"],
+                                     self._set_isla),
+                               *([] if es_isla else
+                                 [visible("Con la barra: los avisos y la música, dentro de la hora", "reloj_vivo", self._set_reloj_vivo)])]},
+                 {"titulo": "Cuánto duran los avisos", "tipo": "opciones",
+                  "opciones": chips({"normal": "Unos segundos", "larga": "Más tiempo", "fija": "Hasta que los cierre"},
+                                    a["isla_duracion"], self._set_isla_duracion)},
+                 {"titulo": "En la hora", "tipo": "interruptores",
+                  "opciones": [visible("Anillo del temporizador alrededor de la hora", "anillo_reloj")]}]
         espacios = [{"titulo": "Espacios", "tipo": "botones",
                      "ayuda": "Un espacio guarda los programas que tienes abiertos y dónde está cada ventana. Al abrirlo, "
                               "se abren los que falten y todo vuelve a su sitio. También con clic derecho en Inicio, "
@@ -2686,12 +2699,10 @@ class Barra(QObject):
         return {
             "colores": self._colores_menu(t), "escala": self._escala,
             "radio": {1: 0, 2: 8, 3: 4}.get(self.esquinas_menus(), 8), "maxAlto": g.height() - 24,
-            "categorias": [{"titulo": "Barra", "glifo": "", "secciones": barra_},
-                           {"titulo": "Widgets", "glifo": "", "secciones": widgets},
-                           {"titulo": "Iconos", "glifo": "", "secciones": iconos_},
-                           {"titulo": "Funciones", "glifo": "", "secciones": funciones},
-                           {"titulo": "Espacios", "glifo": "", "secciones": espacios},
-                           {"titulo": "General", "glifo": "", "secciones": general}],
+            # Tres secciones: la barra (forma, widgets e iconos), la isla y lo demás (espacios y lo general al final).
+            "categorias": [{"titulo": "Barra", "glifo": "\uF0E2", "secciones": forma + widgets + iconos_ + resto},
+                           {"titulo": "Isla", "glifo": "\uEA8F", "secciones": isla_},
+                           {"titulo": "Funciones", "glifo": "\uE945", "secciones": funciones + espacios + general}],
             "rapidos": [{"texto": "Concentración", "marcado": self._concentrado, "hacer": lambda: self.concentrarse(not self._concentrado)},
                         {"texto": "Modo juego", "marcado": a["modo_juego"], "hacer": lambda: self._set_juego(not a["modo_juego"])},
                         {"texto": "Isla dinámica", "marcado": a["isla"], "hacer": lambda: self._set_isla(not a["isla"])},
@@ -2994,7 +3005,7 @@ class Barra(QObject):
                         lambda nombre=e["nombre"]: self.abrir_espacio(nombre))
         m.addSeparator()
         m.addAction("Guardar lo abierto como espacio…", lambda: QTimer.singleShot(0, self._pedir_espacio))
-        m.addAction("Gestionar espacios…", lambda: QTimer.singleShot(0, lambda: self._abrir_en("Espacios")))
+        m.addAction("Gestionar espacios…", lambda: QTimer.singleShot(0, lambda: self._abrir_en("Funciones")))
         m.addSeparator()
         m.addAction("Menú de Windows (Win+X)", lambda: win.press(0x5B, 0x58))
         self._abrir_menu(m, donde)
