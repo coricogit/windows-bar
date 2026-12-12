@@ -35,6 +35,7 @@ from barra import (actividades, avisos, control, controles, emergente, modos, in
 
 DATOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas")
 ALTO = temas.NORMAL
+PROPORCION_TEMA = 6         # ancho / alto de la miniatura de cada tema en el menú
 SIN_CONSOLA = 0x08000000
 INACTIVO = 90      # segundos sin teclado ni ratón
 REVISION_MS = 3000       # la lista de ventanas, por si un gancho no avisa (antes, cada 1,2 s)
@@ -2649,7 +2650,7 @@ class Barra(QObject):
         funciones = [{"titulo": "Funciones", "tipo": "interruptores",
                       "ayuda": "Concentración, modo juego, isla dinámica y atajos (Win+1…, Win+T, Win+B) están en «Rápido», "
                                "abajo a la izquierda. En el buscador también se escriben órdenes: «turbo 30», «foco 45», «juego».",
-                      "opciones": [marca("Buscador (Alt+Espacio)", a["buscador"], self._set_buscador),
+                      "opciones": [marca("Buscador: Alt+Espacio hace crecer el dock", a["buscador"], self._set_buscador),
                                    marca("Concentrarse durante el pomodoro", a["concentrar_pomodoro"], self._set_concentrar_pomodoro)]},
                      {"titulo": "En los botones", "tipo": "interruptores",
                       "ayuda": "Pasa el ratón por cada una para verla en la barra de arriba, con un ejemplo.",
@@ -2676,7 +2677,7 @@ class Barra(QObject):
                                     "hacer": lambda: QTimer.singleShot(0, lambda: self.abrir_buscador("pomodoro "))}]}]
         # Barra: primero la forma (posición, opacidad, transparencia, esconderse); lo de menos, al final.
         tema_ = [{"titulo": "Tema", "tipo": "imagenes", "columnas": 3,
-                  "opciones": [op(x["nombre"], k == el, lambda k=k: self.elegir(k), [["tema", k]], proporcion=6,
+                  "opciones": [op(x["nombre"], k == el, lambda k=k: self.elegir(k), [["tema", k]], proporcion=PROPORCION_TEMA,
                                   provisional=QUrl.fromLocalFile(os.path.join(x["carpeta"], "miniatura.png")).toString())
                                for k, x in self.temas.items()]}]
         forma = [x for x in barra_ if x["titulo"] in ("Posición", "Opacidad", "Transparencia", "Esconderse")]
@@ -3505,15 +3506,11 @@ def hacer_miniaturas(app):
 
     def siguiente(i):
         if i:
+            # El principio del dock (el tiempo, Inicio y los primeros programas), como recorta el menú
+            # las suyas (barra/menu.py): tantas veces de ancho como de alto como pide la opción Tema.
             img = panel.view.grabWindow().convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
-            trozos = ((0, 88), (850, 220), (1690, 230))
-            mini = QImage(sum(an for _, an in trozos), ALTO, QImage.Format.Format_ARGB32_Premultiplied)
-            mini.fill(Qt.GlobalColor.transparent)
-            p, x = QPainter(mini), 0
-            for x0, an in trozos:
-                p.drawImage(QPoint(x, 0), img, QRect(x0, 0, an, ALTO))
-                x += an
-            p.end()
+            r = menu_ajustes.caja_visible(img) or img.rect()
+            mini = img.copy(QRect(r.x(), r.y(), min(r.width(), PROPORCION_TEMA * r.height()), r.height()))
             mini.save(os.path.join(barra.temas[ids[i - 1]]["carpeta"], "miniatura.png"))
         if i == len(ids):
             app.quit()
@@ -3522,6 +3519,7 @@ def hacer_miniaturas(app):
         barra.ajustes.update(formatos={}, alineacion="centro", icono="tema", posicion="abajo")
         barra._momento = "dia"
         barra._aplicar_tema(ids[i])
+        panel.view.setGeometry(-6000, -6000, 1920, barra.alto())
         QTimer.singleShot(1200, lambda: siguiente(i + 1))
 
     siguiente(0)

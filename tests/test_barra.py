@@ -102,6 +102,14 @@ class Temas(unittest.TestCase):
             self.assertNotIn(n["indicador"], ("linea", "relleno"), ident)
         self.assertEqual(temas.alto_total(temas.con_formato(temas.cargar()["original"])), 60)
 
+    def test_miniaturas_del_dock(self):
+        # El principio del dock, 6 veces más ancho que alto (PROPORCION_TEMA en barra.pyw).
+        from PySide6.QtGui import QImage
+        for ident, t in temas.cargar().items():
+            img = QImage(os.path.join(t["carpeta"], "miniatura.png"))
+            self.assertFalse(img.isNull(), ident)
+            self.assertEqual(img.width(), 6 * img.height(), ident)
+
     def test_formatos_antiguos(self):
         t = temas.cargar()["original"]
         for viejo, nuevo in temas.ANTIGUOS.items():
