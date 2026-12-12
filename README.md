@@ -8,6 +8,7 @@ Windows sin cambiar archivos del sistema ni inyectar código: solo la oculta mie
 
 ## Novedades
 
+- **2.0.1**: el buscador de Alt+Espacio queda encima del dock, separado, en vez de taparlo a medias.
 - **2.0.0**: **el dock**.
   - **Un dock en lugar de la barra**: una pieza que flota en el centro, con los iconos grandes que crecen al pasar el
     ratón. En un lado de la pantalla se convierte en una columna, y *Se esconde sola* sigue funcionando.
