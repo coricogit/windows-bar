@@ -403,6 +403,35 @@ class Programas(unittest.TestCase):
         self.assertEqual(programas.agrupar([], [fijo], True, {})[0]["marca"], "")
 
 
+class IconosRecortados(unittest.TestCase):
+    def dibujo(self, x, y, an, al, lado=128):
+        from PySide6.QtGui import QImage, QColor
+        img = QImage(lado, lado, QImage.Format.Format_ARGB32)
+        img.fill(QColor(0, 0, 0, 0))
+        for i in range(x, x + an):
+            for j in range(y, y + al):
+                img.setPixelColor(i, j, QColor(200, 30, 30))
+        return img
+
+    def test_cuadrado_y_centrado(self):
+        from PySide6.QtGui import QGuiApplication
+        app = QGuiApplication.instance() or QGuiApplication([])        # noqa: F841
+        for caja in ((10, 30, 40, 80), (5, 50, 100, 20), (0, 0, 128, 128)):
+            out = iconos.recortar(self.dibujo(*caja))
+            lado = max(caja[2], caja[3])
+            hueco = round(lado * iconos.AIRE)
+            self.assertEqual((out.width(), out.height()), (lado + 2 * hueco,) * 2, caja)
+            self.assertEqual(out.pixelColor(out.width() // 2, out.height() // 2).alpha(), 255, caja)
+            self.assertEqual(out.pixelColor(0, 0).alpha(), 0, caja)          # el margen, igual para todos
+
+    def test_sin_dibujo_tal_cual(self):
+        from PySide6.QtGui import QGuiApplication
+        app = QGuiApplication.instance() or QGuiApplication([])        # noqa: F841
+        vacio = self.dibujo(0, 0, 0, 0)
+        self.assertEqual(iconos.recortar(vacio).size(), vacio.size())
+        self.assertIsNone(iconos.recortar(None))
+
+
 class IconosOcultos(unittest.TestCase):
     def test_clave(self):
         c = programas.clave_bandeja

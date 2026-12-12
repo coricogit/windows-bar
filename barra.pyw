@@ -158,7 +158,7 @@ class Iconos(QQuickImageProvider):
             img = QImage(32, 32, QImage.Format.Format_ARGB32)
             img.fill(Qt.GlobalColor.transparent)
             return img
-        # Se guardan a 64 px: se reducen al tamaño al que se dibujan, con buen filtro.
+        # Se guardan a 128 px: se reducen al tamaño al que se dibujan, con buen filtro.
         lado = max(requested.width(), requested.height()) if requested.isValid() else 0
         if not 0 < lado < max(img.width(), img.height()):
             return img
@@ -190,7 +190,8 @@ def imagen_de_hbitmap(bmp):
     return QImage(datos, an, al, an * 4, formato).copy()
 
 
-TAM_ICONO = 64            # se guardan a 64 px; QML pide cada uno al tamaño al que lo dibuja
+TAM_ICONO = 128           # se guardan a 128 px; QML pide cada uno al tamaño al que lo dibuja (por la escala
+                          # de la pantalla: con la lupa a 150 %, unos 71 px; a 64 se estiraban)
 # Programas que hacen de anfitrión de otros (o que ponen a cada ventana su icono,
 # como las aplicaciones web de los navegadores): ahí manda el icono de la ventana.
 ANFITRIONES = {"python.exe", "pythonw.exe", "py.exe", "pyw.exe", "java.exe", "javaw.exe", "rundll32.exe",
@@ -222,15 +223,18 @@ class Almacen:
     def url(self, nombre):
         return f"image://iconos/{nombre}/{self.rev.get(nombre, 0)}" if nombre in self.imagenes else ""
 
-    def poner(self, nombre, img):
-        self.imagenes[nombre] = img
+    def poner(self, nombre, img, recorte=False):
+        """`recorte`: los de programas, sin su margen y cuadrados (iconos.recortar), para que todos se
+        vean del mismo tamaño; los de la bandeja, no: Windows los da ya a su medida."""
+        self.imagenes[nombre] = iconos.recortar(img) if recorte else img
         self.rev[nombre] = self.rev.get(nombre, 0) + 1
 
     def poner_pixeles(self, nombre, b64):
         if b64 and self._crudo.get(nombre) != b64:
             self._crudo[nombre] = b64
             n = bandeja.ICON
-            self.poner(nombre, QImage(base64.b64decode(b64), n, n, n * 4, QImage.Format.Format_ARGB32).copy())
+            self.poner(nombre, QImage(base64.b64decode(b64), n, n, n * 4, QImage.Format.Format_ARGB32).copy(),
+                       recorte=nombre.startswith("ventana-"))
 
     def de_archivo(self, ruta):
         nombre = "exe-" + ruta.lower().replace("\\", "_").replace(":", "").replace("/", "_").replace(" ", "_")
@@ -244,7 +248,7 @@ class Almacen:
                 if pm.isNull():
                     return ""
                 img = pm.toImage()
-            self.poner(nombre, img)
+            self.poner(nombre, img, recorte=True)
         return nombre
 
     def de_app(self, ident):
@@ -257,7 +261,7 @@ class Almacen:
                 win.gdi32.DeleteObject(bmp)
             if img.isNull():
                 return ""
-            self.poner(nombre, img)
+            self.poner(nombre, img, recorte=True)
         return nombre
 
     def de_fijo(self, f):
@@ -275,12 +279,23 @@ class Almacen:
                 img = imagen_de_hbitmap(bmp)
                 win.gdi32.DeleteObject(bmp)
                 if not img.isNull():
-                    self.poner(nombre, img)
+                    self.poner(nombre, img, recorte=True)
                     return nombre
         if exe and os.path.basename(exe).lower() not in ANFITRIONES:
-            hecho = self.de_archivo(exe)         # el del .exe, a 64 px: el de la ventana suele ser de 32
+            hecho = self.de_archivo(exe)         # el del .exe, a 128 px: el de la ventana suele ser de 32
             if hecho:
                 return hecho
+        # Lo que corre dentro de otro programa (Java, Python, las apps web de Chrome...): su identificador de
+        # aplicación de Windows, si lo pone, da su icono grande; el de la ventana es de 32 px y se vería borroso.
+        if exe and os.path.basename(exe).lower() in ANFITRIONES:
+            ident = win.app_id(hwnd)
+            bmp = win.store_icon(ident, TAM_ICONO) if ident else None
+            if bmp:
+                img = imagen_de_hbitmap(bmp)
+                win.gdi32.DeleteObject(bmp)
+                if not img.isNull():
+                    self.poner(nombre, img, recorte=True)
+                    return nombre
         hicon = win.window_hicon(hwnd)
         if hicon:
             self.poner_pixeles(nombre, bandeja.icon_pixels(hicon))
