@@ -1,0 +1,98 @@
+{
+  "nombre": "Bosque",
+  "orden": 7,
+  "forma": "completa",
+  "alto": 46,
+  "radio": 0,
+  "relleno": 12,
+  "fuente": "Cambria",
+  "tamano": 14,
+  "indicador": "punto",
+  "fondo": "Fondo.qml",
+  "colores": {
+    "fondo": "#F52A341F",
+    "fondo2": "#F540502E",
+    "borde": "#807C9A55",
+    "texto": "#F1EAD4",
+    "tenue": "#C6CCA8",
+    "acento": "#9CCC65",
+    "acento2": "#E0A458",
+    "alerta": "#EF8354",
+    "encima": "#2B9CCC65"
+  },
+  "logo": {
+    "colores": [
+      "#9CCC65",
+      "#7CB342",
+      "#8BC34A",
+      "#E0A458"
+    ],
+    "fuera": 0,
+    "dentro": 0,
+    "lados": 1.5,
+    "hueco": 1
+  },
+  "medidor": "rama",
+  "sombraReloj": true,
+  "momentos": {
+    "noche": {
+      "fondo": "#F70C120E",
+      "fondo2": "#F7151F1A",
+      "tenue": "#93A58C",
+      "acento": "#B5E48C",
+      "acento2": "#F4E285"
+    },
+    "amanecer": {
+      "fondo": "#F5343F2F",
+      "fondo2": "#F54D5946",
+      "tenue": "#D3D8BF",
+      "acento": "#D4E79E",
+      "acento2": "#F2C6A0"
+    },
+    "dia": {},
+    "atardecer": {
+      "fondo": "#F5342318",
+      "fondo2": "#F5573622",
+      "tenue": "#DCC3A6",
+      "acento": "#F0B35A",
+      "acento2": "#E07A5F"
+    }
+  },
+  "cava": "hojas",
+  "clima": "hoja",
+  "paletas": {
+    "claro": {
+      "nombre": "Claro de bosque",
+      "adorno": 0.45,
+      "clara": true,
+      "colores": {
+        "fondo": "#EBE3EDD9",
+        "fondo2": "#EBF2F5E8",
+        "borde": "#80A8B892",
+        "texto": "#22301C",
+        "tenue": "#4F6147",
+        "acento": "#3F7A22",
+        "acento2": "#A9621A",
+        "alerta": "#B5401E",
+        "encima": "#263F7A22"
+      }
+    },
+    "otono": {
+      "nombre": "Otoño",
+      "momento": "atardecer",
+      "adorno": 0.5,
+      "clara": true,
+      "colores": {
+        "fondo": "#EEF6E7D2",
+        "fondo2": "#EEFBF1E2",
+        "borde": "#80D9B98A",
+        "texto": "#3D2A14",
+        "tenue": "#6E5434",
+        "acento": "#B8621B",
+        "acento2": "#7A8F2A",
+        "alerta": "#B03A1E",
+        "encima": "#26B8621B"
+      }
+    }
+  }
+}

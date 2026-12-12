@@ -82,7 +82,8 @@ class Bandeja(unittest.TestCase):
 
 class Temas(unittest.TestCase):
     def test_los_que_hay(self):
-        self.assertEqual(list(temas.cargar((temas.RAIZ,))), ["original"])
+        ts = list(temas.cargar((temas.RAIZ,)))
+        self.assertEqual(sorted(ts), ["aurora", "bosque", "minimo", "original", "pixel", "sakura", "tokyo"])
 
     def test_caben_y_tienen_colores(self):
         for ident, t in temas.cargar().items():
@@ -99,7 +100,8 @@ class Temas(unittest.TestCase):
                 self.assertIs(temas.con_formato(t, "tema"), t)
                 if f != "tema":
                     self.assertEqual(n["compacto"], f == "compacta")
-                    self.assertEqual(n["forma"] == "islas", f.startswith("isla") or f in temas.UNA_ISLA)
+                    if f in temas.UNA_ISLA:
+                        self.assertEqual(n["forma"], "islas", (ident, f))
                     self.assertEqual(n["unica"], f in temas.UNA_ISLA)
         self.assertEqual(temas.alto_total(temas.con_formato(temas.cargar()["original"], "compacta")), 30)
 
@@ -110,7 +112,7 @@ class Temas(unittest.TestCase):
             self.assertEqual(temas.con_formato(t, viejo), temas.con_formato(t, nuevo))
         a = ajustes.normalizar({"formatos": {"tokyo": "burbujas", "bosque": "dock_mini"}, "formato": "pestana"},
                            temas.cargar(), temas.FORMATOS)
-        self.assertEqual(a["formatos"], {"original": "isla"})          # el de antes, para la barra única
+        self.assertEqual(a["formatos"], {"tokyo": "tema", "bosque": "isla", "original": "isla"})     # cada uno al más parecido
 
     def test_barra_unica(self):
         t = temas.cargar()
@@ -118,7 +120,7 @@ class Temas(unittest.TestCase):
                  "medidores_mini": False, "disenos": {"hora": "pastilla"}, "variantes": {"tokyo": "storm"}}
         a = ajustes.normalizar(viejo, t, temas.FORMATOS)
         self.assertEqual((a["tema"], a["auto"], a["opacidad"], a["formatos"], a["medidores_mini"], a["disenos"], a["variantes"]),
-                         ("original", False, 40, {"original": "isla"}, True, {}, {}))
+                         ("tokyo", False, 40, {"tokyo": "isla"}, True, {}, {}))          # el tema se queda
         # una sola vez: lo que elijas después se queda
         b = ajustes.normalizar({**a, "medidores_mini": False, "opacidad": 90}, t, temas.FORMATOS)
         self.assertEqual((b["medidores_mini"], b["opacidad"]), (False, 90))

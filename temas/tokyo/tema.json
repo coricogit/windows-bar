@@ -1,0 +1,97 @@
+{
+  "nombre": "Tokyo Night",
+  "orden": 1,
+  "forma": "islas",
+  "alto": 40,
+  "margen": 4,
+  "radio": 10,
+  "borde": 1,
+  "relleno": 6,
+  "separacion": 8,
+  "fuente": "JetBrainsMono Nerd Font",
+  "tamano": 13,
+  "indicador": "linea",
+  "fecha": "ddd d MMM",
+  "colores": {
+    "isla": "#F21A1B26",
+    "fondo": "#F21A1B26",
+    "fondo2": "#F224283B",
+    "borde": "#FF3B4261",
+    "texto": "#C0CAF5",
+    "tenue": "#929BC6",
+    "acento": "#7AA2F7",
+    "acento2": "#BB9AF7",
+    "alerta": "#F7768E",
+    "encima": "#FF292E42",
+    "medidor1": "#7AA2F7",
+    "medidor2": "#9ECE6A",
+    "medidor3": "#BB9AF7"
+  },
+  "modulos": {
+    "izquierda": [
+      [
+        "inicio"
+      ],
+      [
+        "tareas"
+      ]
+    ]
+  },
+  "logo": {
+    "colores": [
+      "#7AA2F7",
+      "#BB9AF7",
+      "#7DCFFF",
+      "#9ECE6A"
+    ],
+    "fuera": 0.35,
+    "dentro": 0.2,
+    "lados": 0.2,
+    "hueco": 2
+  },
+  "medidor": "onda",
+  "fondo": "Fondo.qml",
+  "cava": "neon",
+  "clima": "neon",
+  "paletas": {
+    "day": {
+      "nombre": "Tokyo Day",
+      "adorno": 0.35,
+      "clara": true,
+      "colores": {
+        "isla": "#F2E1E2E7",
+        "fondo": "#F2E1E2E7",
+        "fondo2": "#F2D0D5E3",
+        "borde": "#FFC4C8DA",
+        "texto": "#3760BF",
+        "tenue": "#6172B0",
+        "acento": "#2E7DE9",
+        "acento2": "#9854F1",
+        "alerta": "#F52A65",
+        "encima": "#FFC4C8DA",
+        "medidor1": "#2E7DE9",
+        "medidor2": "#587539",
+        "medidor3": "#9854F1"
+      }
+    },
+    "storm": {
+      "nombre": "Tokyo Storm",
+      "adorno": 0.6,
+      "colores": {
+        "isla": "#F2414868",
+        "fondo": "#F2414868",
+        "fondo2": "#F24A5175",
+        "borde": "#FF565F89",
+        "texto": "#E1E6FF",
+        "tenue": "#B4BCE3",
+        "acento": "#9ABDF5",
+        "acento2": "#C6A8FA",
+        "alerta": "#FF9CAC",
+        "encima": "#FF565F89",
+        "medidor1": "#9ABDF5",
+        "medidor2": "#B5DA8A",
+        "medidor3": "#C6A8FA"
+      }
+    }
+  }
+}

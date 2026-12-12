@@ -109,12 +109,12 @@ def normalizar(d, temas, formatos):
         f = (d.get("formatos") if isinstance(d.get("formatos"), dict) else {}).get(d.get("tema"))
         f = ANTIGUOS.get(f, f)
         if f in formatos and f != "tema":
-            a["formatos"] = {next(iter(temas)): f}
+            a["formatos"] = {a["tema"]: f}
         a["medidores_mini"] = True
         a["barra_unica"] = True
-    # Lo que era de los temas ya no se elige: un solo diseño, el de Windows.
-    a.update(tema=next(iter(temas)), auto=False, tema_dia=next(iter(temas)), tema_noche=next(iter(temas)),
-             por_programa={}, variantes={}, opacidades={}, siempre_dia=[], disenos={}, iconos="originales",
+    # Los temas se eligen (Barra → Tema); lo demás que era de ellos ya no: ni gamas, ni tema por hora o por
+    # programa, ni opacidad por tema, ni estilos de widgets o iconos.
+    a.update(auto=False, por_programa={}, variantes={}, opacidades={}, siempre_dia=[], disenos={}, iconos="originales",
              integrado=False, acento_fondo=False)
     # Sin los diseños de widgets que ya no existen (Claudito salió de la barra en la 1.0.15).
     a["disenos"] = {k: v for k, v in a["disenos"].items() if isinstance(v, str) and k not in RETIRADOS}

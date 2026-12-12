@@ -2629,6 +2629,10 @@ class Barra(QObject):
                       "opciones": [{"texto": "Pomodoro: {} + {} min".format(*a["pomodoro"]), "cierra": True,
                                     "hacer": lambda: QTimer.singleShot(0, lambda: self.abrir_buscador("pomodoro "))}]}]
         # Barra: primero la forma (posición, formato, opacidad, transparencia, esconderse); lo de menos, al final.
+        tema_ = [{"titulo": "Tema", "tipo": "imagenes", "columnas": 3,
+                  "opciones": [op(x["nombre"], k == el, lambda k=k: self.elegir(k), [["tema", k]], proporcion=6,
+                                  provisional=QUrl.fromLocalFile(os.path.join(x["carpeta"], "miniatura.png")).toString())
+                               for k, x in self.temas.items()]}]
         forma = [x for x in barra_ if x["titulo"] in ("Posición", "Formato", "Opacidad", "Transparencia", "Esconderse")]
         resto = [x for x in barra_ if x not in forma]
         es_isla = formato == "isla"
@@ -2691,7 +2695,7 @@ class Barra(QObject):
             "colores": self._colores_menu(t), "escala": self._escala,
             "radio": {1: 0, 2: 8, 3: 4}.get(self.esquinas_menus(), 8), "maxAlto": g.height() - 24,
             # Tres secciones: la barra (forma, widgets e iconos), la isla y lo demás (espacios y lo general al final).
-            "categorias": [{"titulo": "Barra", "glifo": "\uF0E2", "secciones": forma + widgets + iconos_ + resto},
+            "categorias": [{"titulo": "Barra", "glifo": "\uF0E2", "secciones": tema_ + forma + widgets + iconos_ + resto},
                            {"titulo": "Isla", "glifo": "\uEA8F", "secciones": isla_},
                            {"titulo": "Funciones", "glifo": "\uE945", "secciones": funciones + espacios + general}],
             "rapidos": [{"texto": "Concentración", "marcado": self._concentrado, "hacer": lambda: self.concentrarse(not self._concentrado)},
