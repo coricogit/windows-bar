@@ -479,6 +479,7 @@ class Barra(QObject):
                 self._poner_atajo_buscar()
                 self.animarCambio.connect(self._poner_atajo_buscar)
                 QTimer.singleShot(20_000, self._leer_apps)      # para que la primera vez ya esté
+                QTimer.singleShot(25_000, self._leer_radios)    # y el Wi-Fi y el Bluetooth de los accesos rápidos
             except Exception:
                 registrar("atajo del buscador")
         self._t_raton = QTimer(self, interval=120, timeout=self._vigilar_raton)
@@ -1085,15 +1086,14 @@ class Barra(QObject):
         return self._controles
 
     def _rapidos(self):
-        """Los accesos rápidos del buscador, con su estado. Glifos de Segoe Fluent Icons."""
-        e = self._ctrl()._estado
-        return [{"id": "wifi", "glifo": "\uE701", "nombre": "Wi-Fi", "activo": bool(e["wifi"])},
-                {"id": "bluetooth", "glifo": "\uE702", "nombre": "Bluetooth", "activo": bool(e["bluetooth"])},
-                {"id": "sonido", "glifo": "\uE74F" if e["silencio"] else "\uE767", "nombre": "Sonido",
-                 "activo": not e["silencio"]},
-                {"id": "concentracion", "glifo": "\uE708", "nombre": "Concentración", "activo": bool(self._concentrado)},
-                {"id": "captura", "glifo": "\uE722", "nombre": "Captura", "activo": False, "cierra": True},
-                {"id": "ajustes", "glifo": "\uE713", "nombre": "Ajustes", "activo": False, "cierra": True}]
+        """Los accesos rápidos del buscador, con su estado (buscador.accesos)."""
+        return buscador.accesos(self._ctrl()._estado, self._concentrado)
+
+    def _leer_radios(self):
+        try:
+            self._ctrl().leer_rapido()
+        except Exception:
+            registrar("accesos rápidos: leer al arrancar")
 
     def _rapidos_cambian(self):
         if self._buscador is not None and self._buscador.isVisible():

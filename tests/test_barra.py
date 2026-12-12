@@ -1991,6 +1991,45 @@ class BuscadorDesdeElDock(unittest.TestCase):
         x, y = buscador.junto_al_dock((3, 10, 60, 100), 560, 400, "izquierda", (1920, 0, 1920, 1080))
         self.assertEqual((x, y), (1920, 0))         # el dock fuera de esa pantalla: dentro de ella
 
+    def test_radios_pendientes_hasta_saberlo(self):
+        # Antes de que Windows diga cómo están, ni encendidos ni apagados: un clic los cambiaría al revés.
+        r = {x["id"]: x for x in buscador.accesos({"radios": False, "wifi": True, "bluetooth": False}, False)}
+        self.assertTrue(r["wifi"]["pendiente"] and r["bluetooth"]["pendiente"])
+        self.assertFalse(r["wifi"]["activo"])
+        r = {x["id"]: x for x in buscador.accesos({"radios": True, "wifi": False, "bluetooth": True, "silencio": True}, True)}
+        self.assertEqual((r["wifi"]["activo"], r["bluetooth"]["activo"], r["sonido"]["activo"], r["concentracion"]["activo"]),
+                         (False, True, False, True))
+        self.assertFalse(r["bluetooth"]["pendiente"])
+        r = {x["id"]: x for x in buscador.accesos({"radios": True, "bluetooth": True, "ocupado": "bluetooth"}, False)}
+        self.assertTrue(r["bluetooth"]["pendiente"])          # cambiándose
+
+    def test_el_campo_escucha_mientras_crece(self):
+        # Lo que se escribe justo tras Alt+Espacio no se pierde: el campo está desde el principio,
+        # aunque no se vea hasta la mitad de la animación.
+        from PySide6.QtWidgets import QApplication
+        from PySide6.QtCore import QEvent, Qt
+        from PySide6.QtGui import QKeyEvent
+        app = QApplication.instance()
+        if app is not None and not isinstance(app, QApplication):
+            self.skipTest("ya hay una QGuiApplication")
+        app = app or QApplication([])                          # noqa: F841
+        s = buscador.Buscador(lambda r: None, lambda r: None, lambda i: None)
+        lejos = (-6000, -6000)
+        s.mostrar(lambda an, al: lejos, temas.con_formato(temas.cargar()["original"]), [], {},
+                  dock=(-6000, -6000, 400, 54), animar=True)
+        try:
+            self.assertTrue(s.entrada.isVisibleTo(s))
+            self.assertEqual(s.entrada.placeholderText(), "")       # aún no se ve
+            for ch in "calc":
+                QApplication.sendEvent(s.entrada, QKeyEvent(QEvent.Type.KeyPress, ord(ch.upper()), Qt.KeyboardModifier.NoModifier, ch))
+            self.assertEqual(s.entrada.text(), "calc")
+            s._paso(1.0)
+            self.assertIn("color: #", s.entrada.styleSheet())       # ya se ve, con el color del tema
+            self.assertEqual(s.entrada.text(), "calc")
+        finally:
+            s._anim.stop()
+            s.hide()
+
     def test_casilla_rapida(self):
         # 6 casillas en 560 - 24 px: unos 89 px cada una
         self.assertEqual([buscador.casilla_rapida(x, 6) for x in (0, 11, 12, 101, 102, 547, 548, 600)],

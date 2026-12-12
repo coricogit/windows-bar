@@ -25,6 +25,7 @@ ANCHO, CABEZA, FILA, MAX, MARGEN = 560, 56, 44, 8, 10
 # Una sola rejilla para la cabecera y las filas: la lupa y los iconos en la misma
 # columna, lo que se escribe y los nombres empezando en la misma x.
 COL_ICONO, LADO, COL_TEXTO = 22, 24, 60
+AYUDA = "Buscar aplicaciones, configuración, cuentas…"
 RAPIDOS = 78          # la fila de accesos rápidos (Wi-Fi, sonido...), con el campo vacío
 CRECER = 160          # ms que tarda el dock en hacerse buscador (y en volver)
 
@@ -317,6 +318,22 @@ def junto_al_dock(dock, an, al, lado, pantalla):
     return round(x), round(y)
 
 
+def accesos(estado, concentrado):
+    """Los accesos rápidos, con su estado. `estado`: el de barra/controles.py. Wi-Fi y Bluetooth quedan
+    «pendientes» (ni encendidos ni apagados, y sin hacer nada al pulsarlos) mientras Windows no ha dicho
+    cómo están, o mientras se cambian: si no, el primer clic los cambiaría al revés."""
+    def radio(ident, glifo, nombre):
+        pendiente = not estado.get("radios") or estado.get("ocupado") == ident
+        return {"id": ident, "glifo": glifo, "nombre": nombre, "activo": bool(estado.get(ident)) and not pendiente,
+                "pendiente": pendiente}
+    silencio = bool(estado.get("silencio"))
+    return [radio("wifi", "\uE701", "Wi-Fi"), radio("bluetooth", "\uE702", "Bluetooth"),
+            {"id": "sonido", "glifo": "\uE74F" if silencio else "\uE767", "nombre": "Sonido", "activo": not silencio},
+            {"id": "concentracion", "glifo": "\uE708", "nombre": "Concentración", "activo": bool(concentrado)},
+            {"id": "captura", "glifo": "\uE722", "nombre": "Captura", "activo": False, "cierra": True},
+            {"id": "ajustes", "glifo": "\uE713", "nombre": "Ajustes", "activo": False, "cierra": True}]
+
+
 def casilla_rapida(x, n, ancho=ANCHO, margen=12):
     """Qué acceso rápido hay en esa x (de 0 a n - 1), o -1. Se reparten el ancho a partes iguales."""
     if n <= 0 or not margen <= x < ancho - margen:
@@ -366,7 +383,8 @@ class Buscador(QWidget):
         self._encajados = {}
         self.entrada = QLineEdit(self)
         self.entrada.setFrame(False)
-        self.entrada.setPlaceholderText("Buscar aplicaciones, configuración, cuentas…")
+        self.entrada.setPlaceholderText(AYUDA)
+        self._listo = True                        # ¿se ve ya el campo? (mientras el dock crece, no)
         self.entrada.textChanged.connect(self._buscar)
         self.entrada.installEventFilter(self)
         self.setMouseTracking(True)
@@ -384,7 +402,6 @@ class Buscador(QWidget):
         isla = min(tema["radio"], tema["alto"] / 2)
         self._radios = (isla, min(tema["radio"], 18))
         self._t = 0.0 if dock and animar else 1.0
-        self.entrada.setVisible(self._t >= 0.5)
         self.apps, self.usos, self.ventanas, self.pomodoro = apps, usos, list(ventanas), tuple(pomodoro)
         self.espacios = list(espacios)
         self._col, self._fuente = tema["colores"], tema["fuente"]
@@ -393,8 +410,8 @@ class Buscador(QWidget):
         f = QFont(self._fuente)
         f.setPixelSize(round(17 * self._esc))
         self.entrada.setFont(f)
-        self.entrada.setStyleSheet(f"QLineEdit {{ background: transparent; color: {c['texto']}; "
-                                   f"selection-background-color: {c['acento']}; }}")
+        self._listo = None
+        self._ver_campo(self._t >= 0.5)
         self._poner = poner
         self.entrada.setText(texto)              # dispara la búsqueda si cambia
         self._buscar(texto)
@@ -436,11 +453,19 @@ class Buscador(QWidget):
     def _paso(self, t):
         self._t = float(t)
         self._colocar()
-        listo = self._t >= 0.5                   # el campo, cuando ya hay sitio para él
-        if listo != self.entrada.isVisible():
-            self.entrada.setVisible(listo)
-            if listo:
-                self.entrada.setFocus()
+        self._ver_campo(self._t >= 0.5)          # el campo se ve cuando ya hay sitio para él
+
+    def _ver_campo(self, si):
+        """El campo tiene el foco desde el primer momento, para que no se pierda nada de lo que escribes
+        mientras el dock crece; hasta la mitad, su texto es transparente y sin la ayuda gris."""
+        if si == self._listo:
+            return
+        self._listo = si
+        c = self._col
+        color = c.get("texto", "#FFFFFF") if si else "transparent"
+        self.entrada.setStyleSheet(f"QLineEdit {{ background: transparent; color: {color}; "
+                                   f"selection-background-color: {c.get('acento', '#4CC2FF') if si else 'transparent'}; }}")
+        self.entrada.setPlaceholderText(AYUDA if si else "")
 
     def _acabado(self):
         if self._t <= 0.001:
@@ -474,6 +499,8 @@ class Buscador(QWidget):
         if not (0 <= i < len(self.rapidos)) or self._al_rapido is None:
             return
         r = self.rapidos[i]
+        if r.get("pendiente"):                   # aún no se sabe cómo está: no cambiarlo a ciegas
+            return
         if r.get("cierra"):
             self.hide()
         try:
@@ -665,7 +692,7 @@ class Buscador(QWidget):
                 p.setBrush(Qt.BrushStyle.NoBrush)
                 p.setPen(QPen(c["texto"], 2))
                 p.drawRoundedRect(caja.adjusted(1, 1, -1, -1), 7, 7)
-            p.setPen(sobre if r.get("activo") else c["texto"])
+            p.setPen(sobre if r.get("activo") else c.get("tenue", c["texto"]) if r.get("pendiente") else c["texto"])
             p.setFont(glifo)
             p.drawText(QRectF(caja.left(), caja.top() + 6, caja.width(), 26), Qt.AlignmentFlag.AlignCenter, r["glifo"])
             p.setFont(letra)
