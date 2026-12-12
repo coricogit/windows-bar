@@ -8,7 +8,7 @@ Item {
   id: root
   readonly property var t: barra.tema
   // En la gama pastel el fondo es claro: el dibujo del tema (pensado para fondo oscuro) se ve tenue.
-  readonly property real tenueAdorno: (t.variante === "pastel" ? 0.35 : 1) * (t.adorno === undefined ? 1 : t.adorno)
+  readonly property real tenueAdorno: (t.adorno === undefined ? 1 : t.adorno)
   readonly property var c: t.colores
   readonly property bool v: t.vertical
   readonly property bool islas: t.forma === "islas"
