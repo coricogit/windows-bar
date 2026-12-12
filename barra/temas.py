@@ -272,30 +272,8 @@ def ventanas_de_pantalla(info, modo, primaria, mia):
 
 
 ICONO = {"tema": "Color del tema", "fondo": "Color del fondo"}
-VARIANTES = {"tema": "Original", "pastel": "Pastel", "vivos": "Vivos", "suaves": "Suaves", "oscuro": "Oscuro",
-             "vidrio_claro": "Vidrio claro"}
-VIDRIO_CLARO = 70        # la opacidad del vidrio claro si no eliges otra para el tema
 
 
-def variantes_de(t):
-    """Las variantes de un tema: las de todos y sus paletas propias (tema.json: «paletas»)."""
-    return {**VARIANTES, **{k: p.get("nombre", k) for k, p in (t.get("paletas") or {}).items()}}
-
-
-def momento_de(t, variante, momento, siempre_dia=False):
-    """El momento que se dibuja: el que fije la paleta (Cielo de día, Amanecer...), de día si lo pides
-    («Siempre de día») o el de la hora."""
-    paleta = (t.get("paletas") or {}).get(variante) or {}
-    return paleta.get("momento") or ("dia" if siempre_dia else momento)
-
-
-def sin_momentos_si_paleta(t, variante):
-    """Una paleta propia con sus colores manda a cualquier hora: sin los colores de cada momento
-    (el paisaje sí sigue la hora)."""
-    paleta = (t.get("paletas") or {}).get(variante) or {}
-    return {**t, "momentos": {}} if paleta.get("colores") else t
-_FONDOS = ("fondo", "fondo2", "isla", "fondoBandeja")
-_TONOS = ("acento", "acento2", "alerta", "medidor1", "medidor2", "medidor3", "cava1", "cava2")
 
 
 def _hsl(c):
@@ -423,84 +401,6 @@ def con_widgets(t, disenos, sistema=True):
     t["modulos"] = {lado: [[m for m in g if m not in quitar] for g in grupos] for lado, grupos in t["modulos"].items()}
     t["modulos"] = {lado: [g for g in grupos if g] for lado, grupos in t["modulos"].items()}
     return t
-
-
-def con_variante(t, variante):
-    """El tema con otra gama de colores: pastel, vivos, suaves u oscuro. Sale de sus
-    propios colores (cada tema conserva sus tonos) y deja el texto legible."""
-    propia = (t.get("paletas") or {}).get(variante)
-    if propia:                               # una paleta del propio tema (tema.json: «paletas»)
-        out = {**t, "colores": {**t["colores"], **(propia.get("colores") or {})}, "variante": variante}
-        for k in ("adorno", "clara"):
-            if propia.get(k) is not None:
-                out[k] = propia[k]
-        return out
-    if variante not in VARIANTES or variante == "tema":
-        return t
-    col = dict(t["colores"])
-    acento = _hsl(col.get("acento")) or (0.58, 0.6, 0.6, 1)
-    h = acento[0]
-
-    def cambiar(clave, f):
-        x = _hsl(col.get(clave))
-        if x is not None and x[3] > 0:
-            col[clave] = _de_hsl(*f(*x))
-
-    if variante == "pastel":                 # fondo claro y suave, texto oscuro
-        for k in _FONDOS:
-            luz = {"fondo": 0.87, "fondo2": 0.83, "isla": 0.9, "fondoBandeja": 0.8}[k]
-            cambiar(k, lambda _h, s, l, a, luz=luz: (h, 0.5, luz, a))
-        cambiar("borde", lambda _h, s, l, a: (h, 0.35, 0.7, a))
-        col["texto"], col["tenue"] = _de_hsl(h, 0.3, 0.2), _de_hsl(h, 0.18, 0.4)
-        for k in _TONOS:
-            cambiar(k, lambda th, s, l, a: (th, 0.55, 0.6, a))
-        cambiar("encima", lambda _h, s, l, a: (h, 0.45, 0.5, 0.18))
-    elif variante == "vivos":                # más color en todo: el fondo, de su tono pero intenso
-        for k in _TONOS:
-            cambiar(k, lambda th, s, l, a: (th, min(1.0, s * 1.3 + 0.15), max(0.5, min(0.62, l)), a))
-        for k in _FONDOS:
-            cambiar(k, lambda th, s, l, a: (th if s > 0.08 else h, min(1.0, max(s * 1.6, 0.45)), l, a))
-    elif variante == "suaves":               # apagado, casi gris, sin perder el tono
-        for k in _TONOS:
-            cambiar(k, lambda th, s, l, a: (th, s * 0.45, 0.5 * l + 0.33, a))
-        for k in _FONDOS + ("borde",):
-            cambiar(k, lambda th, s, l, a: (th, s * 0.3, l, a))
-    elif variante == "vidrio_claro":         # esmerilado claro, como el modo claro de Windows 11: translúcido
-        for k in _FONDOS:                    # (VIDRIO_CLARO) y el dibujo del tema, suave
-            cambiar(k, lambda _h, s, l, a: (h, 0.18, 0.96, a))
-        cambiar("borde", lambda _h, s, l, a: (h, 0.2, 0.99, 0.5))
-        col["texto"], col["tenue"] = _de_hsl(h, 0.35, 0.14), _de_hsl(h, 0.2, 0.32)
-        for k in _TONOS:
-            cambiar(k, lambda th, s, l, a: (th, max(s, 0.5), 0.38, a))
-        cambiar("encima", lambda _h, s, l, a: (h, 0.4, 0.4, 0.15))
-    elif variante == "oscuro":               # fondo muy oscuro de su mismo tono, texto claro
-        for k in _FONDOS:
-            cambiar(k, lambda th, s, l, a: (th, min(s, 0.35), min(l * 0.45, 0.1), a))
-        texto = _hsl(col.get("texto"))
-        if texto and texto[2] < 0.6:
-            col["texto"], col["tenue"] = _de_hsl(texto[0], 0.15, 0.92), _de_hsl(texto[0], 0.12, 0.7)
-    logo = dict(t.get("logo") or {})
-    if variante != "oscuro" and isinstance(logo.get("colores"), list):
-        tonos = []
-        for c in logo["colores"]:
-            x = _hsl(c)
-            if x is None:
-                tonos.append(c)
-            elif variante in ("pastel", "vidrio_claro"):
-                tonos.append(_de_hsl(x[0], 0.55, 0.62, x[3]))
-            elif variante == "vivos":
-                tonos.append(_de_hsl(x[0], min(1.0, x[1] * 1.3 + 0.15), max(0.5, min(0.62, x[2])), x[3]))
-            else:
-                tonos.append(_de_hsl(x[0], x[1] * 0.45, 0.5 * x[2] + 0.33, x[3]))
-        logo["colores"] = tonos
-    out = {**t, "colores": col, "logo": logo, "variante": variante}
-    if variante in ("pastel", "vidrio_claro"):
-        out["clara"] = True
-    if variante == "vidrio_claro":
-        out["adorno"] = min(out.get("adorno", 1) if out.get("adorno") is not None else 1, 0.4)
-    elif variante == "oscuro":
-        out["clara"] = False
-    return out
 
 
 ANIMACIONES = {"completas": "Completas", "suaves": "Suaves", "ninguna": "Ninguna"}

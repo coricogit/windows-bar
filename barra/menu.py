@@ -471,7 +471,7 @@ class Menu(QObject):
                     q["id"] = ident
                     q["prueba"] = "cambios" in o
                     q["pegada"] = pegada(o)          # un trozo de la barra: la baldosa, de su color
-                    if sec.get("tipo") in ("imagenes", "temas") and "cambios" in o and not q.get("imagen") \
+                    if sec.get("tipo") == "imagenes" and "cambios" in o and not q.get("imagen") \
                             and not o.get("sin_miniatura"):
                         q["imagen"] = self._miniatura(ident, o) or o.get("provisional", "")
                     ops.append(q)

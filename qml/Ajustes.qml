@@ -439,8 +439,7 @@ FocusScope {
               model: sec.s.opciones
               AjustesPieza {
                 o: modelData
-                forma: ({ imagenes: "baldosa", temas: "baldosa", posicion: "baldosa", colores: "baldosa",
-                          interruptores: "interruptor", botones: "boton", preajustes: "tarjeta" })[sec.s.tipo] || "opcion"
+                forma: ({ imagenes: "baldosa", posicion: "baldosa", interruptores: "interruptor", botones: "boton" })[sec.s.tipo] || "opcion"
                 seccion: sec.s.titulo
                 c: raiz.c; esc: raiz.esc
                 columnas: sec.s.columnas || 4

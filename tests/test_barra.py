@@ -1258,20 +1258,8 @@ class Pantalla(unittest.TestCase):
         self.assertFalse(encaje.en_zona((900, 1420), vertical, area))          # en otra pantalla
         self.assertFalse(encaje.en_zona((900, 1050), (0, 0, 1920, 1080), (0, 0, 1920, 1024)))   # la horizontal, no
 
-    def test_variantes_de_color(self):
-        ts = temas.cargar()
-        for k, t in ts.items():
-            self.assertIs(temas.con_variante(t, "tema"), t)
-            self.assertIs(temas.con_variante(t, "otra"), t)
-            for v in ("pastel", "vivos", "suaves", "oscuro"):
-                x = temas.con_variante(t, v)
-                c = x["colores"]
-                self.assertEqual(x["variante"], v)
-                self.assertGreater(temas.contraste(temas.rgb(c["texto"]), temas.rgb(c["fondo"])), 4.5, (k, v))
-                self.assertNotEqual(c, t["colores"], (k, v))
-            self.assertGreater(temas.luz(temas.rgb(temas.con_variante(t, "pastel")["colores"]["fondo"])), 0.5, k)
-            self.assertLess(temas.luz(temas.rgb(temas.con_variante(t, "oscuro")["colores"]["fondo"])), 0.05, k)
-        self.assertEqual(temas._de_hsl(*temas._hsl("#80FF0000")), "#80FF0000")      # el alfa se conserva
+    def test_hsl_conserva_el_alfa(self):
+        self.assertEqual(temas._de_hsl(*temas._hsl("#80FF0000")), "#80FF0000")
 
     def test_campo_buscar_tras_inicio(self):
         t = {"modulos": {"izquierda": [["inicio", "tareas"]], "derecha": [["reloj"]]}}
@@ -1764,23 +1752,14 @@ class WCAG(unittest.TestCase):
     """WCAG 2.1 AA en todos los temas, gamas, momentos y con «Como Windows»:
     1.4.3 texto 4,5:1 y 1.4.11 gráficos e indicadores 3:1, contra el peor fondo."""
 
-    def test_vidrio_claro(self):
-        from barra.temas import rgb, luz
-        for ident, t in temas.cargar().items():
-            x = temas.con_variante(t, "vidrio_claro")
-            self.assertGreater(luz(rgb(x["colores"]["fondo"])), 0.7, ident)
-            self.assertLess(luz(rgb(x["colores"]["texto"])), 0.1, ident)
-            self.assertTrue(x["clara"], ident)
-            self.assertLessEqual(x["adorno"], 0.4, ident)
-        self.assertTrue(0 < temas.VIDRIO_CLARO < 100)
-
     def test_todos_los_temas_cumplen(self):
         import itertools
         from barra.temas import rgb, contraste
         fallos = []
         for ident, t0 in temas.cargar().items():
-            for var, mom, integ in itertools.product(temas.VARIANTES, cielo.MOMENTOS, (False, True)):
-                t = temas.con_accesible(temas.con_integrado(temas.con_variante(temas.con_momento(t0, mom), var), integ))
+            for mom, integ in itertools.product(cielo.MOMENTOS, (False, True)):
+                var = "tema"
+                t = temas.con_accesible(temas.con_integrado(temas.con_momento(t0, mom), integ))
                 c, fondos = t["colores"], temas.fondos_reales(t["colores"], t["forma"])
                 isla_ = [tuple(rgb(c["fondo"])[:3])]
                 reglas = [("texto", temas.TEXTO, fondos), ("tenue", temas.TEXTO, fondos), ("acento", temas.TEXTO, fondos),

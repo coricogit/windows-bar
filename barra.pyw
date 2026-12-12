@@ -526,8 +526,7 @@ class Barra(QObject):
 
     def _momento_dibujo(self, ident=None):
         ident = ident or self._elegido
-        return temas.momento_de(self.temas[ident], self.ajustes["variantes"].get(ident, "tema"), self._momento,
-                                ident in self.ajustes["siempre_dia"])
+        return "dia" if ident in self.ajustes["siempre_dia"] else self._momento
     # Una hora fija para el reloj ("2026-01-15T13:42:00"), solo en --vista: así las imágenes de cada
     # tema salen iguales en dos pasadas y se pueden comparar (tests/comparar_temas.py).
     horaFija = Property(str, lambda self: getattr(self, "_hora_fija", ""), constant=True)
@@ -613,10 +612,7 @@ class Barra(QObject):
         t = self.temas[self._elegido]
         if t["dinamico"]:
             t = {**t, "colores": {**t["colores"], **self._camaleon}}
-        variante = self.ajustes["variantes"].get(self._elegido, "tema")
-        t = temas.sin_momentos_si_paleta(t, variante)
         t = temas.con_momento(t, self._momento_dibujo())
-        t = temas.con_variante(t, variante)
         t = temas.con_integrado(t, self.ajustes["integrado"])
         op = self._opacidad()
         if op < 100 and not t["translucida"]:      # un tema opaco con su opacidad bajada: vidrio, con su dibujo encima
@@ -2705,7 +2701,7 @@ class Barra(QObject):
                            {"titulo": "Funciones", "glifo": "\uE945", "secciones": funciones + espacios + general}],
             "rapidos": [{"texto": "Concentración", "marcado": self._concentrado, "hacer": lambda: self.concentrarse(not self._concentrado)},
                         {"texto": "Modo juego", "marcado": a["modo_juego"], "hacer": lambda: self._set_juego(not a["modo_juego"])},
-                        {"texto": "Isla dinámica", "marcado": a["isla"], "hacer": lambda: self._set_isla(not a["isla"])},
+                        {"texto": "Avisos de la isla", "marcado": a["isla"], "hacer": lambda: self._set_isla(not a["isla"])},
                         {"texto": "Atajos", "marcado": a["atajos"], "hacer": lambda: self._set_atajos(not a["atajos"])}]}
 
     def _set_isla_duracion(self, d):
