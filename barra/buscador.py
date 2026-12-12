@@ -14,8 +14,8 @@ import time
 import unicodedata
 from ctypes import wintypes as w
 
-from PySide6.QtCore import QRect, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter, QPen
+from PySide6.QtCore import QEasingCurve, QRect, QRectF, Qt, QVariantAnimation
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QLineEdit, QWidget
 
 from . import atencion, modos, registro, win
@@ -24,6 +24,7 @@ ANCHO, CABEZA, FILA, MAX, MARGEN = 560, 56, 44, 8, 10
 # Una sola rejilla para la cabecera y las filas: la lupa y los iconos en la misma
 # columna, lo que se escribe y los nombres empezando en la misma x.
 COL_ICONO, LADO, COL_TEXTO = 22, 24, 60
+CRECER = 160          # ms que tarda el dock en hacerse buscador (y en volver)
 
 # Páginas de Configuración: (nombre, dirección, otras palabras con las que buscarla).
 AJUSTES = [
@@ -297,6 +298,28 @@ class Atajo:
             self.hwnd = None
 
 
+def junto_al_dock(dock, an, al, lado, pantalla):
+    """(x, y) del buscador ya crecido: tapa el dock y crece hacia dentro de la pantalla. Abajo, su borde de
+    abajo es el del dock; arriba, el de arriba; en un lado, el de ese lado y centrado en el dock.
+    `dock` y `pantalla`: (x, y, ancho, alto)."""
+    dx, dy, dan, dal = dock
+    px, py, pan, pal = pantalla
+    if lado in ("izquierda", "derecha"):
+        x = dx if lado == "izquierda" else dx + dan - an
+        y = dy + dal / 2 - al / 2
+    else:
+        x = dx + dan / 2 - an / 2
+        y = dy if lado == "arriba" else dy + dal - al
+    x = max(px, min(x, px + pan - an))
+    y = max(py, min(y, py + pal - al))
+    return round(x), round(y)
+
+
+def entre(a, b, t):
+    """El rectángulo (x, y, ancho, alto) a esa altura del camino de `a` a `b` (t de 0 a 1)."""
+    return tuple(round(i + (j - i) * t) for i, j in zip(a, b))
+
+
 def encajar(img, lado):
     """Quita el borde transparente de `img` y la escala (sin deformar) para que quepa en lado×lado.
 
@@ -317,6 +340,13 @@ class Buscador(QWidget):
     def __init__(self, icono, al_usar):
         """`icono(r)` da la QImage de un resultado (o None); `al_usar(r)` apunta lo que se abre."""
         super().__init__(None, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)       # las esquinas redondeadas del tema
+        # Crece desde el dock (y vuelve a él al cerrarse con Esc o con el atajo): _t va de 0 (el dock) a 1.
+        self._t, self._dock, self._radios, self._fin = 1.0, None, (0, 0), None
+        self._anim = QVariantAnimation(self)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._anim.valueChanged.connect(self._paso)
+        self._anim.finished.connect(self._acabado)
         self._icono, self._al_usar = icono, al_usar
         self.apps, self.usos, self.ventanas, self.pomodoro, self.espacios = [], {}, [], (25, 5), []
         self._res, self._sel, self._encima = [], 0, -1
@@ -331,9 +361,18 @@ class Buscador(QWidget):
         self.setMouseTracking(True)
 
     # ----- abrir y cerrar -----
-    def mostrar(self, poner, tema, apps, usos, ventanas=(), pomodoro=(25, 5), texto="", escala=1.0, espacios=()):
+    def mostrar(self, poner, tema, apps, usos, ventanas=(), pomodoro=(25, 5), texto="", escala=1.0, espacios=(),
+                dock=None, animar=True):
         """`texto`: con qué empieza escrito (el menú abre «pomodoro » para cambiar sus minutos).
-        `escala`: el «Tamaño del texto» de Windows; crece todo junto (WCAG 1.4.4)."""
+        `escala`: el «Tamaño del texto» de Windows; crece todo junto (WCAG 1.4.4).
+        `dock`: (x, y, ancho, alto) del dock en la pantalla: el buscador sale de él, con su forma.
+        Sin él, o con `poner`, va donde diga `poner(ancho, alto)`."""
+        self._anim.stop()
+        self._dock = dock
+        isla = min(tema["radio"], tema["alto"] / 2)
+        self._radios = (isla, min(tema["radio"], 18))
+        self._t = 0.0 if dock and animar else 1.0
+        self.entrada.setVisible(self._t >= 0.5)
         self.apps, self.usos, self.ventanas, self.pomodoro = apps, usos, list(ventanas), tuple(pomodoro)
         self.espacios = list(espacios)
         self._col, self._fuente = tema["colores"], tema["fuente"]
@@ -348,6 +387,11 @@ class Buscador(QWidget):
         self.entrada.setText(texto)              # dispara la búsqueda si cambia
         self._buscar(texto)
         self.show()
+        if self._t < 1:
+            self._anim.setDuration(CRECER)
+            self._anim.setStartValue(0.0)
+            self._anim.setEndValue(1.0)
+            self._anim.start()
         self.raise_()
         atencion.user32.SetForegroundWindow(int(self.winId()))
         self.activateWindow()
@@ -363,7 +407,40 @@ class Buscador(QWidget):
 
     def hideEvent(self, e):
         self.cerrado = time.monotonic()
+        self._anim.stop()
         super().hideEvent(e)
+
+    def cerrar(self, animar=True):
+        """Vuelve al dock y se va (sin dock o sin animaciones, se va sin más)."""
+        if not (self._dock and animar and self.isVisible()):
+            self.hide()
+            return
+        self._anim.stop()
+        self._anim.setDuration(round(CRECER * 0.8))
+        self._anim.setStartValue(self._t)
+        self._anim.setEndValue(0.0)
+        self._anim.start()
+
+    def _paso(self, t):
+        self._t = float(t)
+        self._colocar()
+        listo = self._t >= 0.5                   # el campo, cuando ya hay sitio para él
+        if listo != self.entrada.isVisible():
+            self.entrada.setVisible(listo)
+            if listo:
+                self.entrada.setFocus()
+
+    def _acabado(self):
+        if self._t <= 0.001:
+            self.hide()
+
+    def _colocar(self):
+        """El rectángulo de ahora: el del dock, el final o uno entre los dos mientras crece."""
+        if self._fin is None:
+            return
+        r = entre(self._dock, self._fin, self._t) if self._dock and self._t < 1 else self._fin
+        self.setGeometry(QRect(*r))
+        self.update()
 
     def _alto(self):
         return CABEZA + (len(self._res) * FILA + MARGEN if self._res else 0)
@@ -376,7 +453,8 @@ class Buscador(QWidget):
         esc = getattr(self, "_esc", 1.0)
         an, al = round(ANCHO * esc), round(self._alto() * esc)
         x, y = self._poner(an, al)
-        self.setGeometry(QRect(x, y, an, al))
+        self._fin = (x, y, an, al)
+        self._colocar()
         # QLineEdit deja 2 px por dentro antes del texto.
         self.entrada.setGeometry(round((COL_TEXTO - 2) * esc), 0, round((ANCHO - COL_TEXTO - 16) * esc), round(CABEZA * esc))
         self.update()
@@ -397,7 +475,7 @@ class Buscador(QWidget):
         if obj is self.entrada and e.type() == e.Type.KeyPress:
             k = e.key()
             if k == Qt.Key.Key_Escape:
-                self.hide()
+                self.cerrar()
                 return True
             if k in (Qt.Key.Key_Down, Qt.Key.Key_Tab):
                 self._mover(1)
@@ -448,15 +526,25 @@ class Buscador(QWidget):
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        c = {k: QColor(v) for k, v in self._col.items() if v}
+        # La pieza: el color y la forma del dock, con las esquinas pasando de las suyas a las del buscador.
+        fondo = QColor(c.get("isla") if c.get("isla") and c["isla"].alpha() > 128 else c.get("fondo", QColor("#202020")))
+        fondo.setAlpha(round(255 * min(1.0, 0.35 + 1.6 * self._t)))      # los iconos del dock se funden al crecer
+        r0, r1 = self._radios
+        radio = r0 + (r1 - r0) * self._t
+        forma = QPainterPath()
+        forma.addRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), radio, radio)
+        p.fillPath(forma, fondo)
+        de, a = c.get("borde", c["acento"]), c["acento"]          # el filo del dock se vuelve el del acento
+        p.setPen(QPen(QColor.fromRgbF(*(x + (y - x) * self._t for x, y in zip(de.getRgbF(), a.getRgbF()))), 1))
+        p.drawPath(forma)
+        p.setClipPath(forma)
+        p.setOpacity(max(0.0, (self._t - 0.4) / 0.6))       # lo de dentro aparece al final
+        if p.opacity() <= 0:
+            p.end()
+            return
         esc = getattr(self, "_esc", 1.0)
         p.scale(esc, esc)
-        todo = QRect(0, 0, ANCHO, self._alto())
-        c = {k: QColor(v) for k, v in self._col.items() if v}
-        fondo = QColor(c.get("fondo", QColor("#202020")))
-        fondo.setAlpha(255)
-        p.fillRect(todo, fondo)
-        p.setPen(QPen(c["acento"]))
-        p.drawRect(todo.adjusted(0, 0, -1, -1))
         # La lupa, a la izquierda de lo que se escribe.
         lupa = QFont("Segoe Fluent Icons")
         lupa.setPixelSize(16)

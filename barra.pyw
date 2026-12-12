@@ -1050,7 +1050,7 @@ class Barra(QObject):
         if self._buscador is None:
             self._buscador = buscador.Buscador(self._icono_resultado, self._usado)
         elif not texto and (self._buscador.isVisible() or time.monotonic() - self._buscador.cerrado < 0.3):
-            self._buscador.hide()
+            self._buscador.cerrar(self._animaciones() != "ninguna")          # vuelve al dock
             return
         if not self._apps_lista or time.monotonic() - self._apps_hora > 30:
             self._leer_apps()                    # al momento con la lista vieja; la nueva llega sola
@@ -1059,9 +1059,31 @@ class Barra(QObject):
         x, y, an, al = p.zona_real()
         ventanas = [{"id": str(i["hwnd"]), "nombre": i["nombre"], "titulo": i["titulo"], "icono": i["icono"]}
                     for i in self._ventanas_info]
-        self._buscador.mostrar(self.sitio(x + an / 2, y + al / 2), self._get_tema(), self._apps_lista,
+        # El dock se hace buscador: sale de su rectángulo y crece hacia dentro de la pantalla.
+        dock = self._rect_dock(p)
+        if dock:
+            pantalla = p.pantalla.geometry().getRect()
+            lado = self.ajustes["posicion"]
+            poner = lambda an_, al_: buscador.junto_al_dock(dock, an_, al_, lado, pantalla)
+        else:
+            poner = self.sitio(x + an / 2, y + al / 2)
+        self._buscador.mostrar(poner, self._get_tema(), self._apps_lista,
                                self.ajustes["lanzados"], ventanas, self.ajustes["pomodoro"], texto, self._escala,
-                               [e["nombre"] for e in self.ajustes["espacios"]])
+                               [e["nombre"] for e in self.ajustes["espacios"]], dock=dock,
+                               animar=self._animaciones() != "ninguna")
+
+    def _rect_dock(self, p):
+        """(x, y, ancho, alto) del dock de ese panel en la pantalla (qml/Barra.qml, «islaDock»), o None.
+        Escondido, el de fuera de la pantalla: el buscador sale entonces del borde."""
+        raiz = p.view.rootObject()
+        it = raiz.findChild(QObject, "islaDock") if raiz is not None else None
+        if it is None or p.pantalla is None or it.width() <= 0 or it.height() <= 0:
+            return None
+        g = it.mapToGlobal(0, 0)
+        x, y, an, al = round(g.x()), round(g.y()), round(it.width()), round(it.height())
+        px, py, pan, pal = p.pantalla.geometry().getRect()
+        x, y = max(px, min(x, px + pan - an)), max(py, min(y, py + pal - al))
+        return x, y, an, al
 
     # ----- isla dinámica -----
     def _apuntar_aviso(self, aviso, visto):

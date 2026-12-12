@@ -1960,6 +1960,36 @@ class Actividades(unittest.TestCase):
 
 
 
+class BuscadorDesdeElDock(unittest.TestCase):
+    P = (0, 0, 1920, 1080)
+    DOCK = {"abajo": (660, 1017, 600, 60), "arriba": (660, 3, 600, 60),
+            "izquierda": (3, 300, 60, 480), "derecha": (1857, 300, 60, 480)}
+
+    def test_tapa_el_dock_y_crece_hacia_dentro(self):
+        for lado, d in self.DOCK.items():
+            x, y = buscador.junto_al_dock(d, 560, 400, lado, self.P)
+            if lado == "abajo":
+                self.assertEqual((x + 280, y + 400), (960, d[1] + d[3]))
+            elif lado == "arriba":
+                self.assertEqual((x + 280, y), (960, d[1]))
+            elif lado == "izquierda":
+                self.assertEqual((x, y + 200), (d[0], 540))
+            else:
+                self.assertEqual((x + 560, y + 200), (d[0] + d[2], 540))
+
+    def test_no_se_sale_de_la_pantalla(self):
+        x, y = buscador.junto_al_dock((1800, 1017, 100, 60), 560, 1200, "abajo", self.P)
+        self.assertEqual((x, y), (1920 - 560, 0))
+        x, y = buscador.junto_al_dock((3, 10, 60, 100), 560, 400, "izquierda", (1920, 0, 1920, 1080))
+        self.assertEqual((x, y), (1920, 0))         # el dock fuera de esa pantalla: dentro de ella
+
+    def test_entre(self):
+        a, b = (0, 0, 100, 50), (100, 200, 300, 450)
+        self.assertEqual(buscador.entre(a, b, 0), a)
+        self.assertEqual(buscador.entre(a, b, 1), b)
+        self.assertEqual(buscador.entre(a, b, 0.5), (50, 100, 200, 250))
+
+
 class OrdenesEnElBuscador(unittest.TestCase):
     """«turbo 30», «juego», «vol 50»... en el buscador de la barra (modos.orden y modos.describir)."""
     def primero(self, texto):

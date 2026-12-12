@@ -151,8 +151,9 @@ Item {
     onClicked: function(e) { if (e.button === Qt.RightButton) barra.menu() }
   }
 
-  Rectangle {          // el fondo de "una isla"
+  Rectangle {          // el fondo de "una isla": el dock
     id: isla
+    objectName: "islaDock"          // el buscador (barra/buscador.py) crece desde aquí
     visible: root.unica
     x: root.v ? cuerpo.x : root.inicio - root.aire
     y: root.v ? root.inicio - root.aire : cuerpo.y
