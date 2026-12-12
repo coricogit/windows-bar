@@ -31,6 +31,7 @@ RAPIDOS = 78          # la fila de accesos rápidos (Wi-Fi, sonido...), con el c
 NIVELES = 40          # bajo ella, el volumen y el brillo
 RECIENTES = 3         # archivos recientes con el campo vacío
 CRECER = 160          # ms que tarda el dock en hacerse buscador (y en volver)
+HUECO = 10            # lo que separa el buscador ya crecido del dock
 
 # Páginas de Configuración: (nombre, dirección, otras palabras con las que buscarla).
 AJUSTES = [
@@ -394,17 +395,17 @@ class Atajo:
 
 
 def junto_al_dock(dock, an, al, lado, pantalla):
-    """(x, y) del buscador ya crecido: tapa el dock y crece hacia dentro de la pantalla. Abajo, su borde de
-    abajo es el del dock; arriba, el de arriba; en un lado, el de ese lado y centrado en el dock.
+    """(x, y) del buscador ya crecido: sale del dock y queda junto a él, del lado de dentro de la pantalla y
+    a HUECO px, centrado. No lo tapa: si fuera más estrecho que el dock, este asomaría a los lados.
     `dock` y `pantalla`: (x, y, ancho, alto)."""
     dx, dy, dan, dal = dock
     px, py, pan, pal = pantalla
     if lado in ("izquierda", "derecha"):
-        x = dx if lado == "izquierda" else dx + dan - an
+        x = dx + dan + HUECO if lado == "izquierda" else dx - HUECO - an
         y = dy + dal / 2 - al / 2
     else:
         x = dx + dan / 2 - an / 2
-        y = dy if lado == "arriba" else dy + dal - al
+        y = dy + dal + HUECO if lado == "arriba" else dy - HUECO - al
     x = max(px, min(x, px + pan - an))
     y = max(py, min(y, py + pal - al))
     return round(x), round(y)

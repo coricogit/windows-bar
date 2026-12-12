@@ -2010,17 +2010,21 @@ class BuscadorDesdeElDock(unittest.TestCase):
     DOCK = {"abajo": (660, 1017, 600, 60), "arriba": (660, 3, 600, 60),
             "izquierda": (3, 300, 60, 480), "derecha": (1857, 300, 60, 480)}
 
-    def test_tapa_el_dock_y_crece_hacia_dentro(self):
+    def test_sale_del_dock_y_queda_encima(self):
         for lado, d in self.DOCK.items():
             x, y = buscador.junto_al_dock(d, 560, 400, lado, self.P)
+            # Junto al dock, sin taparlo (el dock, más ancho, asomaba a los lados).
+            h = buscador.HUECO
             if lado == "abajo":
-                self.assertEqual((x + 280, y + 400), (960, d[1] + d[3]))
+                self.assertEqual((x + 280, y + 400), (960, d[1] - h))
             elif lado == "arriba":
-                self.assertEqual((x + 280, y), (960, d[1]))
+                self.assertEqual((x + 280, y), (960, d[1] + d[3] + h))
             elif lado == "izquierda":
-                self.assertEqual((x, y + 200), (d[0], 540))
+                self.assertEqual((x, y + 200), (d[0] + d[2] + h, 540))
             else:
-                self.assertEqual((x + 560, y + 200), (d[0] + d[2], 540))
+                self.assertEqual((x + 560, y + 200), (d[0] - h, 540))
+            dock, busc = (d[0], d[1], d[0] + d[2], d[1] + d[3]), (x, y, x + 560, y + 400)
+            self.assertFalse(busc[0] < dock[2] and dock[0] < busc[2] and busc[1] < dock[3] and dock[1] < busc[3], lado)
 
     def test_no_se_sale_de_la_pantalla(self):
         x, y = buscador.junto_al_dock((1800, 1017, 100, 60), 560, 1200, "abajo", self.P)
