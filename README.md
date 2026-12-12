@@ -13,8 +13,18 @@ Windows sin cambiar archivos del sistema ni inyectar código: solo la oculta mie
     ratón. En un lado de la pantalla se convierte en una columna, y *Se esconde sola* sigue funcionando.
   - **El dock se hace buscador**: con Alt+Espacio la pieza del dock crece hasta ser el buscador, con su color y sus
     esquinas, y con Esc vuelve a encogerse en el dock. Con el campo vacío salen **accesos rápidos**: Wi-Fi,
-    Bluetooth, Sonido, Concentración, Captura y Ajustes. Se manejan con el ratón o con ← → e Intro.
+    Bluetooth, Sonido, Concentración, Captura y Ajustes, y debajo el **volumen y el brillo** (el brillo, en pantallas
+    que lo dejan cambiar). Se manejan con el ratón o con ← → e Intro (RePág y AvPág en los deslizadores).
+  - **El buscador convierte unidades** («10 km a millas», «100 f en c», «2 gb a mb»), sin conexión, y encuentra tus
+    **archivos recientes**; sin texto, los tres últimos salen bajo las apps que más usas.
   - **Los temas**: Windows Bar (como Windows 11), Aurora, Bosque, Mínimo, Píxel, Sakura y Tokyo, en *Barra → Tema*.
+    Cada uno con su **fondo dibujado** dentro del dock: Mica con los colores de tu fondo de pantalla, cintas de
+    aurora, pinos con luna y luciérnagas, una rejilla de puntos, una noche de 8 bits, ramas de cerezo, una ciudad con
+    lluvia. El dibujo va en los extremos y se aparta detrás de los iconos para que se lean.
+  - **Iconos más nítidos**: a 128 px, sin el margen transparente de cada programa (todos del mismo tamaño), y los
+    de las apps que corren dentro de otro programa con su icono grande.
+  - **Estilo**: rayas finas entre grupos, un punto bajo cada programa abierto y una píldora bajo el activo, el estado
+    y la hora en píldoras y una sombra suave (dura en Píxel). *Barra → Lupa*: sin lupa, suave, normal o grande.
   - **Transparencia regulable**, de opaca a transparente, con acrílico que difumina lo de detrás. *Automática*: opaca con
     una ventana maximizada delante y de vidrio sobre el escritorio.
   - **Isla dinámica** dentro del dock: junto a la hora sale lo que está en marcha (micrófono en uso, temporizador o
@@ -166,15 +176,19 @@ Windows pulsada o eligiendo con las flechas, y descansa en modo juego. Con una v
 Alt+Espacio: el dock crece hasta ser el buscador (y con Esc o Alt+Espacio otra vez vuelve a ser el dock; sin
 animaciones, sale sin más). También con la lupa junto a Inicio o con clic central en Inicio. Escribe y pulsa Intro. La lupa
 se quita en *Funciones → Barra de búsqueda junto a Inicio*. Busca en las aplicaciones del menú Inicio (también las de
-la Tienda y los juegos de Steam), en las páginas de Configuración (también por palabras: «volumen» da Sonido) y hace
-cuentas (`2*(3+4)`, `15% de 80`, `sqrt(2)`; Intro copia el resultado). La última fila busca el texto en tus archivos con
+la Tienda y los juegos de Steam), en las páginas de Configuración (también por palabras: «volumen» da Sonido) y en
+tus archivos recientes (los que Windows apunta en la carpeta Reciente), hace cuentas (`2*(3+4)`, `15% de 80`,
+`sqrt(2)`) y convierte unidades sin conexión: largo, peso, datos (de 1024 en 1024, como Windows), volumen, velocidad
+y temperatura («10 km a millas», «5 kg en lb», «100 f a c», «2 gb a mb»). Intro copia el resultado. La última fila busca el texto en tus archivos con
 el Explorador. También lleva a las ventanas abiertas (por programa o por título: «disc» → tu Discord, antes que
 abrir otro) y pone temporizadores: «5 min», «temporizador 10», «1h 30m», «pomodoro» (25 min y 5 de descanso; con otros minutos:
 «pomodoro 50» o «pomodoro 50/10», y se quedan para la próxima vez; también en *Funciones → Pomodoro*). El que
 está en marcha sale junto al reloj y al acabar avisa con un sonido y en la isla. Y entiende órdenes, las mismas que la
 pestaña Buscar del centro de mando: «turbo 30» (o «turbo off»), «foco 45» (un pomodoro de 45 min), «juego», «llamada»,
 «relax» o «normal» (los modos), «vol 50» y «parar» (el temporizador); salen primero y se hacen con Intro. Sin texto enseña las que más abres y, encima, los accesos rápidos: Wi-Fi, Bluetooth, Sonido
-(silencio), Concentración, Captura (recorte de pantalla) y Ajustes de la barra; ← → e Intro con el teclado. Todo es local. Flechas o Tab para moverse, Esc para cerrar.
+(silencio), Concentración, Captura (recorte de pantalla) y Ajustes de la barra; ← → e Intro con el teclado. Debajo,
+el volumen y el brillo (el brillo solo si la pantalla deja cambiarlo): se arrastran, o con ← → hasta ellos y RePág,
+AvPág o Ctrl+← →. Los tres archivos recientes salen al final de la lista. Todo es local. Flechas o Tab para moverse, Esc para cerrar.
 El atajo es `RegisterHotKey` (sin gancho de teclado), se suelta en modo juego y se quita en *Funciones → Buscador*.
 
 ## Programas que piden atención
@@ -245,7 +259,7 @@ primero el título, la música, los widgets y los medidores. Los programas van c
 Clic derecho en el reloj: el menú de ajustes. A la izquierda, un buscador (o escribe sin más: «opacidad», «reloj»), las
 tres secciones y lo rápido (Concentración, Modo juego, Avisos de la isla, Atajos):
 
-- **Barra**: tema, posición, opacidad y transparencia, esconderse, widgets (tiempo, medidores, campo de búsqueda,
+- **Barra**: tema, posición, opacidad y transparencia, lupa (cuánto crecen los iconos), esconderse, widgets (tiempo, medidores, campo de búsqueda,
   vista de tareas), iconos y bandeja, animaciones y menús.
 - **Isla**: los avisos y cuánto duran, y el anillo del temporizador en la hora.
 - **Funciones**: buscador, pomodoro, lo que se ve en los botones (Prisma, progreso, marcas, pilas, la raya que se

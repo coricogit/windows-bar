@@ -613,7 +613,7 @@ class Barra(QObject):
                  repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"],
                        self._opacidad(), a["disenos"], a["sistema"], a["iconos"], a["icono"],
                        a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"], a["siempre_dia"],
-                       a["prisma"], a["reloj_vivo"], a["capsulas"]]))
+                       a["prisma"], a["reloj_vivo"], a["capsulas"], a["lupa"]]))
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
         t = self._calcular_tema()
@@ -632,6 +632,7 @@ class Barra(QObject):
         detras = temas.brillo_de_lado(self._pix_fondo, self.ajustes["posicion"]) if t["translucida"] else 0
         t = temas.con_windows_y_opacidad(t, self._apariencia, "dock", op, detras)
         t = temas.con_posicion(t, self.ajustes["posicion"])
+        t = temas.con_lupa(t, self.ajustes["lupa"])
         # Lo elegido en Widgets manda sobre el formato y la posición.
         t = temas.con_widgets(t, self.ajustes["disenos"], self.ajustes["sistema"])
         t = temas.con_concentracion(t, self._concentrado)
@@ -1023,6 +1024,11 @@ class Barra(QObject):
         if r["tipo"] == "ventana":               # image://iconos/<nombre>/<revisión>
             partes = r.get("icono", "").split("/")
             return self.almacen.get(partes[3]) if len(partes) > 3 else None
+        if r["tipo"] == "reciente":              # el icono del archivo (o de su programa)
+            if r["id"] not in self._iconos_apps:
+                nombre = self.almacen.de_archivo(r["id"])
+                self._iconos_apps[r["id"]] = self.almacen.get(nombre) if nombre else None
+            return self._iconos_apps[r["id"]]
         if r["tipo"] != "app":
             return None
         if r["id"] not in self._iconos_apps:
@@ -1067,7 +1073,7 @@ class Barra(QObject):
         if self.vista or not self.paneles:
             return
         if self._buscador is None:
-            self._buscador = buscador.Buscador(self._icono_resultado, self._usado, self._hacer_rapido)
+            self._buscador = buscador.Buscador(self._icono_resultado, self._usado, self._hacer_rapido, self._poner_nivel)
         elif not texto and (self._buscador.isVisible() or time.monotonic() - self._buscador.cerrado < 0.3):
             self._buscador.cerrar(self._animaciones() != "ninguna")          # vuelve al dock
             return
@@ -1089,7 +1095,8 @@ class Barra(QObject):
         self._buscador.mostrar(poner, self._get_tema(), self._apps_lista,
                                self.ajustes["lanzados"], ventanas, self.ajustes["pomodoro"], texto, self._escala,
                                [e["nombre"] for e in self.ajustes["espacios"]], dock=dock,
-                               animar=self._animaciones() != "ninguna", rapidos=self._rapidos())
+                               animar=self._animaciones() != "ninguna", rapidos=self._rapidos(),
+                               niveles=buscador.niveles(self._ctrl()._estado), archivos=buscador.recientes())
         try:
             self._ctrl().leer_rapido()          # el estado real llega enseguida (las radios, en un hilo)
         except Exception:
@@ -1114,7 +1121,7 @@ class Barra(QObject):
 
     def _rapidos_cambian(self):
         if self._buscador is not None and self._buscador.isVisible():
-            self._buscador.poner_rapidos(self._rapidos())
+            self._buscador.poner_rapidos(self._rapidos(), buscador.niveles(self._ctrl()._estado))
 
     def _hacer_rapido(self, ident):
         c = self._ctrl()
@@ -1131,6 +1138,13 @@ class Barra(QObject):
         elif ident == "ajustes":
             QTimer.singleShot(150, self.menu)
         self._rapidos_cambian()
+
+    def _poner_nivel(self, ident, valor):
+        """Un deslizador del buscador: el volumen o el brillo."""
+        if ident == "volumen":
+            self._ctrl().poner_volumen(valor)
+        elif ident == "brillo":
+            self._ctrl().poner_brillo(valor)
 
     def _rect_dock(self, p):
         """(x, y, ancho, alto) del dock de ese panel en la pantalla (qml/Barra.qml, «islaDock»), o None.
@@ -2616,6 +2630,9 @@ class Barra(QObject):
                    "opciones": [marca("Automática: opaca con una ventana maximizada delante", a["transparencia_auto"],
                                       lambda v: self._set_retoque("transparencia_auto", v)),
                                 marca("Difuminar lo de detrás (acrílico)", a["acrilico"], lambda v: self._set_retoque("acrilico", v))]},
+                  {"titulo": "Lupa", "tipo": "opciones",
+                   "ayuda": "Cuánto crecen los iconos del dock al pasar el ratón.",
+                   "opciones": chips(temas.LUPAS, a["lupa"], lambda k: self._set_retoque("lupa", k))},
                   {"titulo": "Animaciones", "tipo": "opciones",
                    "ayuda": "" if self._anima_windows else "Windows tiene apagados los efectos de animación: la barra no anima nada.",
                    "opciones": chips(temas.ANIMACIONES, a["animaciones"], self._set_animaciones)},

@@ -401,6 +401,14 @@ def con_widgets(t, disenos, sistema=True):
 
 
 ANIMACIONES = {"completas": "Completas", "suaves": "Suaves", "ninguna": "Ninguna"}
+# Cuánto crecen los iconos del dock bajo el ratón (Barra → Lupa). «Grande» llega casi al alto del dock.
+LUPAS = {"no": "Sin lupa", "suave": "Suave", "normal": "Normal", "grande": "Grande"}
+LUPA_VALOR = {"no": 0.0, "suave": 0.2, "normal": 0.38, "grande": 0.5}
+
+
+def con_lupa(t, lupa):
+    """El dock con la lupa elegida."""
+    return {**t, "lupa": LUPA_VALOR.get(lupa, LUPA_VALOR["normal"])} if t.get("dock") else t
 RITMO = {"completas": 100, "suaves": 200, "ninguna": 1000}       # ms entre fotogramas de los fondos
 
 

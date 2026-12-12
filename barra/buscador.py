@@ -1,8 +1,9 @@
 """El buscador: Alt+Espacio (o clic central en Inicio) y escribir.
 
 Busca en las aplicaciones del menú Inicio (barra/apps.py), en páginas de
-Configuración y hace cuentas. Lo que no encuentra se puede buscar en los
-archivos con el Explorador. Todo es local: no se conecta a nada.
+Configuración y en los archivos recientes, hace cuentas y convierte unidades.
+Lo que no encuentra se puede buscar en los archivos con el Explorador. Todo es
+local: no se conecta a nada.
 """
 import ast
 import ctypes
@@ -27,6 +28,8 @@ ANCHO, CABEZA, FILA, MAX, MARGEN = 560, 56, 44, 8, 10
 COL_ICONO, LADO, COL_TEXTO = 22, 24, 60
 AYUDA = "Buscar aplicaciones, configuración, cuentas…"
 RAPIDOS = 78          # la fila de accesos rápidos (Wi-Fi, sonido...), con el campo vacío
+NIVELES = 40          # bajo ella, el volumen y el brillo
+RECIENTES = 3         # archivos recientes con el campo vacío
 CRECER = 160          # ms que tarda el dock en hacerse buscador (y en volver)
 
 # Páginas de Configuración: (nombre, dirección, otras palabras con las que buscarla).
@@ -185,10 +188,89 @@ def calcular(texto):
     return f"{r:,}".replace(",", " ") if isinstance(r, int) else f"{r:.10g}"
 
 
-def resultados(texto, apps, usos=None, ventanas=(), pomodoro=(25, 5), espacios=()):
+# Unidades: magnitud y cuánto vale una en la unidad base de esa magnitud (metro, gramo, byte, litro, m/s).
+# Los datos van de 1024 en 1024, como los cuenta Windows. Las temperaturas, aparte.
+_MEDIDAS = {}
+for _nombres, _mag, _vale in (
+        ("mm milimetro milimetros", "largo", 0.001), ("cm centimetro centimetros", "largo", 0.01),
+        ("m metro metros", "largo", 1), ("km kilometro kilometros", "largo", 1000),
+        ("in pulgada pulgadas", "largo", 0.0254), ("ft pie pies", "largo", 0.3048),
+        ("yd yarda yardas", "largo", 0.9144), ("mi milla millas", "largo", 1609.344),
+        ("mg miligramo miligramos", "peso", 0.001), ("g gramo gramos", "peso", 1),
+        ("kg kilo kilos kilogramo kilogramos", "peso", 1000), ("t tonelada toneladas", "peso", 1e6),
+        ("oz onza onzas", "peso", 28.349523125), ("lb lbs libra libras", "peso", 453.59237),
+        ("b byte bytes", "datos", 1), ("kb", "datos", 1024), ("mb", "datos", 1024 ** 2),
+        ("gb", "datos", 1024 ** 3), ("tb", "datos", 1024 ** 4),
+        ("ml mililitro mililitros", "volumen", 0.001), ("l litro litros", "volumen", 1),
+        ("gal galon galones", "volumen", 3.785411784),
+        ("km/h kmh", "velocidad", 1 / 3.6), ("m/s", "velocidad", 1), ("mph", "velocidad", 0.44704)):
+    for _n in _nombres.split():
+        _MEDIDAS[_n] = (_mag, _vale)
+_GRADOS = {"c": "c", "°c": "c", "ºc": "c", "celsius": "c", "centigrados": "c",
+           "f": "f", "°f": "f", "ºf": "f", "fahrenheit": "f", "k": "k", "kelvin": "k"}
+_CONVERTIR = re.compile(r"^\s*(-?\d+(?:[.,]\d+)?)\s*([^\s\d]+(?:\s(?:c|f))?)\s+(?:a|en|to|in|->|→)\s+(\S+(?:\s(?:c|f))?)\s*$")
+
+
+def _unidad(u):
+    u = normalizar(u).replace("grados ", "").replace("grado ", "")
+    return u
+
+
+def numero(r):
+    """Un resultado de unas 6 cifras, con espacios entre los miles: 6.21371, 1 048 576."""
+    if r == 0:
+        return "0"
+    dec = max(0, min(10, 5 - math.floor(math.log10(abs(r)))))
+    r = round(r, dec)
+    if float(r).is_integer() and abs(r) < 1e15:
+        return f"{int(r):,}".replace(",", " ")
+    texto = f"{r:,.{dec}f}"
+    if "." in texto:                             # sin ceros de sobra tras el punto (y solo ahí)
+        texto = texto.rstrip("0").rstrip(".")
+    return texto.replace(",", " ")
+
+
+def convertir(texto):
+    """«10 km a millas», «100 f en c», «2 gb a mb»: (resultado, unidad), o None si no es una conversión."""
+    m = _CONVERTIR.match(texto.lower())
+    if not m:
+        return None
+    n, de, a = float(m.group(1).replace(",", ".")), _unidad(m.group(2)), _unidad(m.group(3))
+    if de in _GRADOS and a in _GRADOS:
+        de, a = _GRADOS[de], _GRADOS[a]
+        kelvin = {"c": n + 273.15, "f": (n - 32) * 5 / 9 + 273.15, "k": n}[de]
+        if kelvin < 0:
+            return None
+        r = {"c": kelvin - 273.15, "f": (kelvin - 273.15) * 9 / 5 + 32, "k": kelvin}[a]
+        return numero(r), {"c": "°C", "f": "°F", "k": "K"}[a]
+    if de in _MEDIDAS and a in _MEDIDAS and _MEDIDAS[de][0] == _MEDIDAS[a][0] and de != a:
+        return numero(n * _MEDIDAS[de][1] / _MEDIDAS[a][1]), m.group(3).strip()
+    return None
+
+
+def recientes(carpeta=None, n=40):
+    """Los archivos abiertos hace poco, según Windows: [{"nombre", "ruta"}] (la ruta es el acceso directo
+    de la carpeta Reciente: abrirlo abre el archivo), lo último primero. Sin carpetas."""
+    carpeta = carpeta or os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows", "Recent")
+    try:
+        con = [(e.stat().st_mtime, e) for e in os.scandir(carpeta) if e.name.lower().endswith(".lnk") and e.is_file()]
+    except OSError:
+        return []
+    out = []
+    for _, e in sorted(con, key=lambda x: -x[0]):
+        nombre = e.name[:-4]
+        if "." not in nombre:                    # sin extensión: casi siempre una carpeta
+            continue
+        out.append({"nombre": nombre, "ruta": e.path})
+        if len(out) >= n:
+            break
+    return out
+
+
+def resultados(texto, apps, usos=None, ventanas=(), pomodoro=(25, 5), espacios=(), archivos=()):
     """Lo que se enseña para `texto`: [{"tipo", "nombre", "detalle", ...}], lo mejor primero.
     `ventanas`: las abiertas, [{"id" (hwnd), "nombre" (el programa), "titulo", "icono"}];
-    `espacios`: los nombres de los espacios guardados."""
+    `espacios`: los nombres de los espacios guardados; `archivos`: los recientes (recientes())."""
     usos = usos or {}
     consulta = normalizar(texto.strip())
     out = []
@@ -219,9 +301,15 @@ def resultados(texto, apps, usos=None, ventanas=(), pomodoro=(25, 5), espacios=(
     cuenta = calcular(texto)
     if cuenta is not None:
         out.append({"tipo": "cuenta", "nombre": "= " + cuenta, "detalle": "Intro: copiar", "valor": cuenta.replace(" ", "")})
+    cambio = convertir(texto)
+    if cambio is not None:
+        out.append({"tipo": "cuenta", "nombre": f"= {cambio[0]} {cambio[1]}", "detalle": "Intro: copiar",
+                    "valor": cambio[0].replace(" ", "")})
     if not consulta:
-        recientes = sorted((a for a in apps if usos.get(a["id"])), key=lambda a: -usos[a["id"]])[:MAX]
-        return [{"tipo": "app", **a, "detalle": "Usada a menudo"} for a in recientes]
+        ultimos = [{"tipo": "reciente", "id": f["ruta"], "nombre": f["nombre"], "detalle": "Abierto hace poco"}
+                   for f in archivos[:RECIENTES]]
+        usadas = sorted((a for a in apps if usos.get(a["id"])), key=lambda a: -usos[a["id"]])[:MAX - len(ultimos)]
+        return [{"tipo": "app", **a, "detalle": "Usada a menudo"} for a in usadas] + ultimos
     puestos = []
     for a in apps:
         p = puntuar(consulta, a["nombre"])
@@ -236,6 +324,10 @@ def resultados(texto, apps, usos=None, ventanas=(), pomodoro=(25, 5), espacios=(
         p = puntuar(consulta, nombre, extra)
         if p:
             puestos.append((p - 5, {"tipo": "ajuste", "nombre": nombre, "id": uri, "detalle": "Configuración"}))
+    for f in archivos:
+        p = puntuar(consulta, f["nombre"])
+        if p >= 50:                              # solo los que se parecen de verdad
+            puestos.append((p - 8, {"tipo": "reciente", "id": f["ruta"], "nombre": f["nombre"], "detalle": "Archivo reciente"}))
     if sum(1 for p, _ in puestos if p >= 50) >= 3:          # con bastantes de verdad, sin las de letras sueltas
         puestos = [x for x in puestos if x[0] >= 50]
     puestos.sort(key=lambda x: (-x[0], len(x[1]["nombre"]), x[1]["nombre"]))
@@ -253,7 +345,7 @@ def abrir(r):
         win.activate(int(r["id"]))
     elif r["tipo"] == "app":
         os.startfile("shell:AppsFolder\\" + r["id"])
-    elif r["tipo"] == "ajuste":
+    elif r["tipo"] in ("ajuste", "reciente"):
         os.startfile(r["id"])
     elif r["tipo"] == "archivos":
         carpeta = os.path.expanduser("~")
@@ -341,6 +433,33 @@ def casilla_rapida(x, n, ancho=ANCHO, margen=12):
     return min(n - 1, int((x - margen) // ((ancho - 2 * margen) / n)))
 
 
+def niveles(estado):
+    """El volumen y, si la pantalla deja, el brillo: [{"id", "glifo", "nombre", "valor"}] (0-100)."""
+    silencio = bool(estado.get("silencio"))
+    out = [{"id": "volumen", "glifo": "\uE74F" if silencio else "\uE767", "nombre": "Volumen",
+            "valor": int(estado.get("volumen") or 0), "apagado": silencio}]
+    if estado.get("conBrillo") and (estado.get("brillo") or 0) >= 0:
+        out.append({"id": "brillo", "glifo": "\uE706", "nombre": "Brillo", "valor": int(estado["brillo"])})
+    return out
+
+
+def pista(i, n, ancho=ANCHO, margen=12):
+    """Dónde va la raya del deslizador i de n: (x0, x1). Cada uno en su parte del ancho, con su glifo
+    delante (30 px) y su número detrás (40 px)."""
+    trozo = (ancho - 2 * margen) / max(1, n)
+    x = margen + i * trozo
+    return x + 36, x + trozo - 46
+
+
+def nivel_en(x, n, ancho=ANCHO, margen=12):
+    """(deslizador, valor de 0 a 100) en esa x, o (-1, 0) si no hay ninguno."""
+    if n <= 0 or not margen <= x < ancho - margen:
+        return -1, 0
+    i = min(n - 1, int((x - margen) // ((ancho - 2 * margen) / n)))
+    x0, x1 = pista(i, n, ancho, margen)
+    return i, round(max(0.0, min(1.0, (x - x0) / (x1 - x0))) * 100)
+
+
 def entre(a, b, t):
     """El rectángulo (x, y, ancho, alto) a esa altura del camino de `a` a `b` (t de 0 a 1)."""
     return tuple(round(i + (j - i) * t) for i, j in zip(a, b))
@@ -363,9 +482,9 @@ def encajar(img, lado):
 
 
 class Buscador(QWidget):
-    def __init__(self, icono, al_usar, al_rapido=None):
+    def __init__(self, icono, al_usar, al_rapido=None, al_nivel=None):
         """`icono(r)` da la QImage de un resultado (o None); `al_usar(r)` apunta lo que se abre;
-        `al_rapido(id)` hace lo de un acceso rápido."""
+        `al_rapido(id)` hace lo de un acceso rápido; `al_nivel(id, valor)` pone el volumen o el brillo."""
         super().__init__(None, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)       # las esquinas redondeadas del tema
         # Crece desde el dock (y vuelve a él al cerrarse con Esc o con el atajo): _t va de 0 (el dock) a 1.
@@ -374,8 +493,10 @@ class Buscador(QWidget):
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._anim.valueChanged.connect(self._paso)
         self._anim.finished.connect(self._acabado)
-        self._icono, self._al_usar, self._al_rapido = icono, al_usar, al_rapido
+        self._icono, self._al_usar, self._al_rapido, self._al_nivel = icono, al_usar, al_rapido, al_nivel
         self.rapidos, self._rap = [], -1          # [{"id", "glifo", "nombre", "activo", "cierra"}]; el elegido con ← →
+        self.niveles, self._arrastra = [], -1     # el volumen y el brillo (niveles()); el que se arrastra
+        self.archivos = []                        # los recientes (recientes())
         self.apps, self.usos, self.ventanas, self.pomodoro, self.espacios = [], {}, [], (25, 5), []
         self._res, self._sel, self._encima = [], 0, -1
         self._col, self._fuente = {}, "Segoe UI"
@@ -391,7 +512,7 @@ class Buscador(QWidget):
 
     # ----- abrir y cerrar -----
     def mostrar(self, poner, tema, apps, usos, ventanas=(), pomodoro=(25, 5), texto="", escala=1.0, espacios=(),
-                dock=None, animar=True, rapidos=()):
+                dock=None, animar=True, rapidos=(), niveles=(), archivos=()):
         """`texto`: con qué empieza escrito (el menú abre «pomodoro » para cambiar sus minutos).
         `escala`: el «Tamaño del texto» de Windows; crece todo junto (WCAG 1.4.4).
         `dock`: (x, y, ancho, alto) del dock en la pantalla: el buscador sale de él, con su forma.
@@ -399,6 +520,7 @@ class Buscador(QWidget):
         self._anim.stop()
         self._dock = dock
         self.rapidos, self._rap = list(rapidos), -1
+        self.niveles, self._arrastra, self.archivos = list(niveles), -1, list(archivos)
         isla = min(tema["radio"], tema["alto"] / 2)
         self._radios = (isla, min(tema["radio"], 18))
         self._t = 0.0 if dock and animar else 1.0
@@ -484,16 +606,36 @@ class Buscador(QWidget):
 
     def _arriba(self):
         """Donde empiezan los resultados: bajo el campo y, si se ven, los accesos rápidos."""
-        return CABEZA + (RAPIDOS if self._con_rapidos() else 0)
+        return CABEZA + (RAPIDOS + (NIVELES if self.niveles else 0) if self._con_rapidos() else 0)
 
     def _alto(self):
         return self._arriba() + (len(self._res) * FILA + MARGEN if self._res else 0)
 
-    def poner_rapidos(self, rapidos):
-        """Su estado ha cambiado (el Wi-Fi tarda un momento en encenderse)."""
-        if list(rapidos) != self.rapidos:
-            self.rapidos = list(rapidos)
+    def poner_rapidos(self, rapidos, niveles=None):
+        """Su estado ha cambiado (el Wi-Fi tarda un momento en encenderse). Mientras se arrastra un
+        deslizador, el suyo manda: lo que llega de Windows va por detrás."""
+        cambia = list(rapidos) != self.rapidos
+        self.rapidos = list(rapidos)
+        if niveles is not None and self._arrastra < 0 and list(niveles) != self.niveles:
+            antes = len(self.niveles)
+            self.niveles, cambia = list(niveles), True
+            if len(self.niveles) != antes and self.isVisible():
+                self._buscar(self.entrada.text())       # aparece o se va el brillo: otro alto
+        if cambia:
             self.update()
+
+    def _poner_nivel(self, i, valor):
+        if not (0 <= i < len(self.niveles)) or self._al_nivel is None:
+            return
+        valor = max(0, min(100, int(valor)))
+        if self.niveles[i]["valor"] == valor:
+            return
+        self.niveles[i] = {**self.niveles[i], "valor": valor}
+        self.update()
+        try:
+            self._al_nivel(self.niveles[i]["id"], valor)
+        except Exception:
+            registro.fallo("buscador: poner " + self.niveles[i]["id"])
 
     def _usar_rapido(self, i):
         if not (0 <= i < len(self.rapidos)) or self._al_rapido is None:
@@ -509,7 +651,8 @@ class Buscador(QWidget):
             registro.fallo("buscador: acceso rápido " + r["id"])
 
     def _buscar(self, texto):
-        self._res = resultados(texto, self.apps, self.usos, self.ventanas, self.pomodoro, self.espacios) if (texto.strip() or self.usos) else []
+        self._res = (resultados(texto, self.apps, self.usos, self.ventanas, self.pomodoro, self.espacios, self.archivos)
+                     if (texto.strip() or self.usos or self.archivos) else [])
         if not texto.strip() and not self.apps:
             self._res = [{"tipo": "nada", "nombre": "Leyendo las aplicaciones…", "detalle": ""}]
         self._sel, self._encima, self._rap = 0, -1, -1
@@ -540,10 +683,19 @@ class Buscador(QWidget):
             if k == Qt.Key.Key_Escape:
                 self.cerrar()
                 return True
-            # Con el campo vacío, ← → recorren los accesos rápidos (WCAG 2.1.1).
-            if k in (Qt.Key.Key_Left, Qt.Key.Key_Right) and self._con_rapidos():
+            # Con el campo vacío, ← → recorren los accesos rápidos y los deslizadores; en un deslizador,
+            # RePág y AvPág (o Ctrl+← →) lo mueven (WCAG 2.1.1).
+            n = len(self.rapidos) + len(self.niveles)
+            deslizador = self._rap - len(self.rapidos) if self._con_rapidos() and self._rap >= len(self.rapidos) else -1
+            ctrl = bool(e.modifiers() & Qt.KeyboardModifier.ControlModifier)
+            if deslizador >= 0 and (k in (Qt.Key.Key_PageUp, Qt.Key.Key_PageDown)
+                                    or ctrl and k in (Qt.Key.Key_Left, Qt.Key.Key_Right)):
+                paso = {Qt.Key.Key_PageUp: 10, Qt.Key.Key_PageDown: -10, Qt.Key.Key_Right: 5, Qt.Key.Key_Left: -5}[k]
+                self._poner_nivel(deslizador, self.niveles[deslizador]["valor"] + paso)
+                return True
+            if k in (Qt.Key.Key_Left, Qt.Key.Key_Right) and self._con_rapidos() and n:
                 paso = 1 if k == Qt.Key.Key_Right else -1
-                self._rap = (self._rap + paso) % len(self.rapidos) if self._rap >= 0 else (0 if paso > 0 else len(self.rapidos) - 1)
+                self._rap = (self._rap + paso) % n if self._rap >= 0 else (0 if paso > 0 else n - 1)
                 self.update()
                 return True
             if k in (Qt.Key.Key_Down, Qt.Key.Key_Tab):
@@ -555,7 +707,9 @@ class Buscador(QWidget):
                 self._mover(-1)
                 return True
             if k in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-                if self._rap >= 0 and self._con_rapidos():
+                if self._rap >= len(self.rapidos) and self._con_rapidos():
+                    pass                                 # un deslizador: nada que pulsar
+                elif self._rap >= 0 and self._con_rapidos():
                     self._usar_rapido(self._rap)
                 else:
                     self._usar(self._sel)
@@ -573,6 +727,12 @@ class Buscador(QWidget):
         return i if 0 <= i < len(self._res) else -1
 
     def mouseMoveEvent(self, e):
+        if self._arrastra >= 0 and e.buttons() & Qt.MouseButton.LeftButton:
+            esc = getattr(self, "_esc", 1.0)
+            x0, x1 = pista(self._arrastra, len(self.niveles))
+            x = e.position().x() / esc
+            self._poner_nivel(self._arrastra, round(max(0.0, min(1.0, (x - x0) / (x1 - x0))) * 100))
+            return
         i = self._fila(e.position())
         if i != self._encima:
             self._encima = i
@@ -589,9 +749,19 @@ class Buscador(QWidget):
         if self._con_rapidos() and CABEZA <= y < CABEZA + RAPIDOS and e.button() == Qt.MouseButton.LeftButton:
             self._usar_rapido(casilla_rapida(e.position().x() / esc, len(self.rapidos)))
             return
+        if (self._con_rapidos() and self.niveles and CABEZA + RAPIDOS <= y < CABEZA + RAPIDOS + NIVELES
+                and e.button() == Qt.MouseButton.LeftButton):
+            i, valor = nivel_en(e.position().x() / esc, len(self.niveles))
+            if i >= 0:
+                self._arrastra = i
+                self._poner_nivel(i, valor)
+            return
         i = self._fila(e.position())
         if i >= 0 and e.button() == Qt.MouseButton.LeftButton:
             self._usar(i)
+
+    def mouseReleaseEvent(self, e):
+        self._arrastra = -1
 
     # ----- dibujo -----
     def _encajado(self, r):
@@ -638,6 +808,8 @@ class Buscador(QWidget):
         peq.setPixelSize(11)
         if self._con_rapidos():
             self._pintar_rapidos(p, c, peq)
+            if self.niveles:
+                self._pintar_niveles(p, c, peq)
         for i, r in enumerate(self._res):
             y = self._arriba() + i * FILA + MARGEN / 2
             caja = QRectF(6, y, ANCHO - 12, FILA - 4)
@@ -659,7 +831,7 @@ class Buscador(QWidget):
                 p.setFont(g)
                 p.setPen(c["acento"])
                 p.drawText(icono, Qt.AlignmentFlag.AlignCenter,
-                           {"temporizador": "", "orden": "", "cuenta": "", "ajuste": "", "archivos": "", "ventana": ""}.get(r["tipo"], {"concentracion": "", "ajustes_barra": "", "espacio": "", "guardar_espacio": ""}.get(r["tipo"], "")))
+                           {"temporizador": "", "orden": "", "cuenta": "", "ajuste": "", "archivos": "", "ventana": "", "reciente": ""}.get(r["tipo"], {"concentracion": "", "ajustes_barra": "", "espacio": "", "guardar_espacio": ""}.get(r["tipo"], "")))
             texto = QRectF(COL_TEXTO, caja.top(), caja.right() - 140 - COL_TEXTO, caja.height())
             p.setFont(f)
             p.setPen(c["texto"])
@@ -671,6 +843,36 @@ class Buscador(QWidget):
                 p.drawText(QRectF(caja.right() - 130, caja.top(), 118, caja.height()),
                            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, r["detalle"])
         p.end()
+
+    def _pintar_niveles(self, p, c, letra):
+        """El volumen y el brillo: su glifo, la raya rellena hasta su valor con un tirador, y el número."""
+        n, y = len(self.niveles), CABEZA + RAPIDOS
+        glifo = QFont("Segoe Fluent Icons")
+        glifo.setPixelSize(16)
+        for i, r in enumerate(self.niveles):
+            x0, x1 = pista(i, n)
+            medio = y + NIVELES / 2 - 4
+            elegido = self._rap == len(self.rapidos) + i
+            tenue = c.get("tenue", c["texto"])
+            p.setFont(glifo)
+            p.setPen(tenue if r.get("apagado") else c["texto"])
+            p.drawText(QRectF(x0 - 32, medio - 13, 26, 26), Qt.AlignmentFlag.AlignCenter, r["glifo"])
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(c.get("encima", c["acento"])))
+            p.drawRoundedRect(QRectF(x0, medio - 2, x1 - x0, 4), 2, 2)
+            lleno = x0 + (x1 - x0) * r["valor"] / 100
+            p.setBrush(tenue if r.get("apagado") else c["acento"])
+            p.drawRoundedRect(QRectF(x0, medio - 2, lleno - x0, 4), 2, 2)
+            p.setBrush(c["texto"] if elegido else tenue if r.get("apagado") else c["acento"])
+            p.drawEllipse(QRectF(lleno - 7, medio - 7, 14, 14))
+            if elegido:                              # el elegido con el teclado
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.setPen(QPen(c["texto"], 2))
+                p.drawRoundedRect(QRectF(x0 - 36, medio - 15, x1 - x0 + 80, 30), 7, 7)
+            p.setFont(letra)
+            p.setPen(tenue)
+            p.drawText(QRectF(x1 + 8, medio - 10, 34, 20), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
+                       f"{r['valor']}")
 
     def _pintar_rapidos(self, p, c, letra):
         """Una fila de casillas: el glifo y su nombre; encendidas, del color del acento."""

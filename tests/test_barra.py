@@ -2160,3 +2160,99 @@ class FondosDeLosTemas(unittest.TestCase):
                     for x0 in (30, 900 - 230):
                         hay = any(img.pixelColor(x, y).lightness() > 12 for x in range(x0, x0 + 200, 3) for y in range(4, 50, 3))
                         self.assertTrue(hay, (clave, momento, x0))
+
+
+class FuncionesDelRediseno(unittest.TestCase):
+    def test_convertir(self):
+        c = buscador.convertir
+        self.assertEqual(c("10 km a millas"), ("6.21371", "millas"))
+        self.assertEqual(c("100 f en c"), ("37.7778", "°C"))
+        self.assertEqual(c("0 c a k"), ("273.15", "K"))
+        self.assertEqual(c("-40 c a f"), ("-40", "°F"))
+        self.assertEqual(c("2 gb a mb"), ("2 048", "mb"))
+        self.assertEqual(c("1 tb en kb"), ("1 073 741 824", "kb"))
+        self.assertEqual(c("5,5 kg a lb"), ("12.1254", "lb"))
+        self.assertEqual(c("1 m to cm"), ("100", "cm"))
+        self.assertEqual(c("100 km/h a mph"), ("62.1371", "mph"))
+        for nada in ("10 km a kg", "10 km a km", "hola", "10 km", "-500 c a f", "5 manzanas a peras"):
+            self.assertIsNone(c(nada), nada)
+        r = buscador.resultados("10 km a millas", [])
+        self.assertEqual((r[0]["tipo"], r[0]["nombre"], r[0]["valor"]), ("cuenta", "= 6.21371 millas", "6.21371"))
+
+    def test_numero(self):
+        self.assertEqual([buscador.numero(x) for x in (0, 1048576, 0.0001234567, 2.5, 1e20)],
+                         ["0", "1 048 576", "0.000123457", "2.5", "100 000 000 000 000 000 000"])
+
+    def test_recientes(self):
+        with tempfile.TemporaryDirectory() as d:
+            for i, n in enumerate(("viejo.docx.lnk", "Descargas.lnk", "nuevo.pdf.lnk", "nota.txt")):
+                ruta = os.path.join(d, n)
+                open(ruta, "w").close()
+                os.utime(ruta, (1000 + i, 1000 + i))
+            r = buscador.recientes(d)
+            self.assertEqual([x["nombre"] for x in r], ["nuevo.pdf", "viejo.docx"])     # sin carpetas ni otros
+            self.assertTrue(r[0]["ruta"].endswith("nuevo.pdf.lnk"))
+        self.assertEqual(buscador.recientes(os.path.join(tempfile.gettempdir(), "no-existe-xyz")), [])
+        archivos = [{"nombre": "presupuesto.xlsx", "ruta": "C:/r/presupuesto.xlsx.lnk"}, {"nombre": "foto.png", "ruta": "C:/r/f.lnk"}]
+        hay = buscador.resultados("presu", [], archivos=archivos)
+        self.assertIn(("reciente", "presupuesto.xlsx"), [(x["tipo"], x["nombre"]) for x in hay])
+        self.assertNotIn("foto.png", [x["nombre"] for x in hay])
+        vacio = buscador.resultados("", [{"id": "a", "nombre": "App"}], {"a": 3}, archivos=archivos * 3)
+        self.assertEqual([x["tipo"] for x in vacio], ["app"] + ["reciente"] * buscador.RECIENTES)
+
+    def test_niveles(self):
+        n = buscador.niveles({"volumen": 40, "silencio": False, "brillo": 70, "conBrillo": True})
+        self.assertEqual([(x["id"], x["valor"]) for x in n], [("volumen", 40), ("brillo", 70)])
+        n = buscador.niveles({"volumen": 40, "silencio": True, "brillo": -1, "conBrillo": False})
+        self.assertEqual([x["id"] for x in n], ["volumen"])           # sin brillo en un monitor de sobremesa
+        self.assertTrue(n[0]["apagado"])
+        x0, x1 = buscador.pista(0, 2)
+        self.assertEqual(buscador.nivel_en(x0, 2), (0, 0))
+        self.assertEqual(buscador.nivel_en(x1 + 10, 2), (0, 100))
+        self.assertEqual(buscador.nivel_en((x0 + x1) / 2, 2), (0, 50))
+        self.assertEqual(buscador.nivel_en(buscador.pista(1, 2)[1], 2), (1, 100))
+        self.assertEqual(buscador.nivel_en(3, 2), (-1, 0))
+
+    def test_deslizador_con_teclado(self):
+        from PySide6.QtWidgets import QApplication
+        from PySide6.QtCore import QEvent, Qt
+        from PySide6.QtGui import QKeyEvent
+        app = QApplication.instance()
+        if app is not None and not isinstance(app, QApplication):
+            self.skipTest("ya hay una QGuiApplication")
+        app = app or QApplication([])                          # noqa: F841
+        puestos = []
+        s = buscador.Buscador(lambda r: None, lambda r: None, lambda i: None, lambda i, v: puestos.append((i, v)))
+        rapidos = buscador.accesos({"radios": True}, False)
+        s.mostrar(lambda an, al: (-6000, -6000), temas.con_formato(temas.cargar()["original"]), [], {},
+                  animar=False, rapidos=rapidos, niveles=buscador.niveles({"volumen": 50}))
+
+        def tecla(k, mods=Qt.KeyboardModifier.NoModifier):
+            QApplication.sendEvent(s.entrada, QKeyEvent(QEvent.Type.KeyPress, k, mods))
+        try:
+            self.assertEqual(s._arriba(), buscador.CABEZA + buscador.RAPIDOS + buscador.NIVELES)
+            tecla(Qt.Key.Key_Left)                                 # de la primera casilla hacia atrás: el deslizador
+            self.assertEqual(s._rap, len(rapidos))
+            tecla(Qt.Key.Key_PageUp)
+            tecla(Qt.Key.Key_Right, Qt.KeyboardModifier.ControlModifier)
+            self.assertEqual(puestos, [("volumen", 60), ("volumen", 65)])
+            tecla(Qt.Key.Key_Return)                               # en un deslizador, Intro no hace nada
+            self.assertEqual(len(puestos), 2)
+            # Lo que llega de Windows mientras se arrastra no lo mueve.
+            s._arrastra = 0
+            s.poner_rapidos(rapidos, buscador.niveles({"volumen": 10}))
+            self.assertEqual(s.niveles[0]["valor"], 65)
+            s._arrastra = -1
+            s.poner_rapidos(rapidos, buscador.niveles({"volumen": 10}))
+            self.assertEqual(s.niveles[0]["valor"], 10)
+        finally:
+            s.hide()
+
+    def test_lupa(self):
+        t = temas.con_formato(temas.cargar()["original"])
+        self.assertEqual([temas.con_lupa(t, k)["lupa"] for k in temas.LUPAS], [0.0, 0.2, 0.38, 0.5])
+        self.assertEqual(temas.con_lupa(t, "rara")["lupa"], 0.38)
+        # «Grande» no se sale del dock
+        self.assertLessEqual(t["icono"] * (1 + temas.LUPA_VALOR["grande"]), t["alto"])
+        a = ajustes.normalizar({"lupa": "enorme"}, temas.cargar(), temas.FORMATOS)
+        self.assertEqual(a["lupa"], "normal")

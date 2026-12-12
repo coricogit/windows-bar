@@ -36,7 +36,7 @@ DEFECTO = {"tema": "original", "formatos": {}, "auto": False, "tema_dia": "origi
            "modos": {},
            # Barra única: sin temas. Cápsulas opcionales, opaca sola con una ventana maximizada
            # (transparencia «Automática») y el paso único desde las versiones con temas.
-           "capsulas": True, "transparencia_auto": True, "barra_unica": True, "dock_estilo": True}
+           "capsulas": True, "transparencia_auto": True, "barra_unica": True, "dock_estilo": True, "lupa": "normal"}
 
 
 RETIRADOS = ("claudito",)
@@ -85,7 +85,7 @@ def normalizar(d, temas, formatos):
     a["medidores"] = [m for m in ("cpu", "ram", "gpu") if m in a["medidores"]]
     a["espacios"] = [e for e in a["espacios"] if espacio_valido(e)][:MAX_ESPACIOS]
     for k, validos in (("panel", ("tarjetas", "lista", "windows")), ("calendario", ("tarjeta", "hoy", "hora")),
-                       ("inicio", ("windows", "barra"))):
+                       ("inicio", ("windows", "barra")), ("lupa", ("no", "suave", "normal", "grande"))):
         if a[k] not in validos:
             a[k] = DEFECTO[k]
     if isinstance(d, dict) and d and not d.get("funciones_1_1"):
