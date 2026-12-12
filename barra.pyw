@@ -597,7 +597,7 @@ class Barra(QObject):
                  repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"], a["formatos"].get(self._elegido),
                        self._opacidad(), a["disenos"], a["sistema"], a["iconos"], a["icono"],
                        a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"], a["siempre_dia"],
-                       a["prisma"], a["reloj_vivo"]]))
+                       a["prisma"], a["reloj_vivo"], a["capsulas"]]))
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
         t = self._calcular_tema()
@@ -656,7 +656,7 @@ class Barra(QObject):
         return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, op / 60) if acrilico else 0.0,
                 "separar": bool(a["separar"] and t["unica"]), "anilloReloj": bool(a["anillo_reloj"]), "pilas": bool(a["pilas"]),
                 "marcaDesliza": bool(a["marca_desliza"]), "prisma": bool(a["prisma"] and not self._contraste),
-                "relojVivo": bool(a["reloj_vivo"])}
+                "relojVivo": bool(a["reloj_vivo"]), "capsulas": bool(a["capsulas"])}
 
     def _set_retoque(self, k, si):
         self.ajustes[k] = si
@@ -2553,8 +2553,6 @@ class Barra(QObject):
                   "ayuda": "" if self.temas[el]["translucida"] else "Por debajo de «Opaca», la barra pasa a vidrio: "
                                                                      "tu escritorio difuminado detrás y el dibujo del tema encima.",
                   "opciones": chips(temas.OPACIDADES, self._opacidad(), self._set_opacidad, "opacidades." + el)},
-                 *([{"titulo": "Vidrio", "tipo": "opciones",
-                     "opciones": chips(vidrio.NOMBRES, a["vidrio"], self._set_vidrio)}] if t["vidrio"] else []),
                  {"titulo": "Animaciones", "tipo": "opciones",
                   "ayuda": "" if self._anima_windows else "Windows tiene apagados los efectos de animación: la barra no anima nada.",
                   "opciones": chips(temas.ANIMACIONES, a["animaciones"], self._set_animaciones)},
@@ -2566,7 +2564,9 @@ class Barra(QObject):
                   "opciones": [marca("Como Windows (los temas, solo en el color y un paisaje suave)", a["integrado"], self._set_integrado),
                                *([marca("Difuminar lo de detrás (acrílico)", a["acrilico"], lambda v: self._set_retoque("acrilico", v))]
                                  if t["translucida"] else []),
-                               marca("Separar zonas con una raya (dock e isla)", a["separar"], lambda v: self._set_retoque("separar", v))]},
+                               marca("Separar zonas con una raya (dock e isla)", a["separar"], lambda v: self._set_retoque("separar", v)),
+                               marca("Cápsulas: widgets, sistema y hora en píldoras", a["capsulas"],
+                                     lambda v: self._set_retoque("capsulas", v))]},
                  {"titulo": "Para todos los temas", "tipo": "botones",
                   "opciones": [{"texto": "Usar este formato en todos", "hacer": self._formato_para_todos,
                                 "confirmar": para_todos("formatos", temas.FORMATOS, formato, "su formato")},
@@ -3457,8 +3457,8 @@ def preparar_vista(app, todo=False):
     for e in panel.errores:
         print("QML:", e)
     casos = [(t, f, a, "dia", p) for p in ("arriba", "izquierda", "derecha") for t in barra.temas
-             for f in ("tema", "islas_compactas", "completa", "isla") for a in ("centro", "izquierda")] if todo else []
-    casos += [(t, f, a, m, "abajo") for t in barra.temas for f in ("tema", "islas_compactas", "isla", "isla_compacta", "flotante", "pestana", "dock", "dock_pegado", "dock_mini", "esquinas", "burbujas")
+             for f in ("tema", "compacta", "completa", "isla") for a in ("centro", "izquierda")] if todo else []
+    casos += [(t, f, a, m, "abajo") for t in barra.temas for f in ("tema", "islas", "isla", "flotante", "compacta", "dock")
               for a in ("izquierda", "centro")
              for m in (cielo.MOMENTOS if barra.temas[t]["momentos"] and (f, a) == ("tema", "centro") else ("dia",))]
     return barra, panel, casos

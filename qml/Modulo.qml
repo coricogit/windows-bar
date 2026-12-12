@@ -22,22 +22,13 @@ Loader {
       id: botonInicio
       alto: mod.alto
       colores: mod.c
-      ancho: mod.tema.burbujas ? mod.alto : mod.tema.compacto ? 30 : 38
+      ancho: mod.tema.compacto ? 30 : 38
       ayuda: "Inicio · Clic central: buscar · Rueda: cambiar de tema (" + mod.tema.nombre + ")"
       onPulsado: function(b) {
         if (b === Qt.LeftButton) { var p = botonInicio.mapToGlobal(width / 2, height / 2); barra.abrir_inicio(p.x, p.y) }
         else barra.accion(b === Qt.RightButton ? "menu_inicio" : "buscador")
       }
       onRueda: function(p) { barra.girar_tema(-p) }
-      Rectangle {        // Burbujas: también en su círculo, como los programas
-        visible: mod.tema.burbujas
-        anchors.centerIn: parent
-        width: Math.min(parent.width, parent.height) - 2; height: width
-        radius: mod.tema.pixelado ? 0 : width / 2
-        color: botonInicio.encima ? Qt.lighter(mod.c.isla, 1.25) : mod.c.isla
-        border.width: 1
-        border.color: mod.c.borde
-      }
       Logo { anchors.centerIn: parent; tema: mod.tema; encima: botonInicio.encima }
     }
   }
@@ -52,7 +43,7 @@ Loader {
       readonly property bool varios: barra.escritorio.total > 1
       // El de Windows 11 se dibuja (IconoVista); con el número al lado, el glifo de reserva.
       readonly property bool win11: mod.tema.icono_vista === "windows" && !(numero === "texto" && varios)
-      ancho: numero === "texto" && varios ? natural : mod.tema.burbujas ? mod.alto : mod.tema.compacto ? 30 : 38
+      ancho: numero === "texto" && varios ? natural : mod.tema.compacto ? 30 : 38
       fuente: numero === "texto" && varios ? mod.tema.fuente : "Segoe Fluent Icons"
       tam: numero === "texto" && varios ? mod.tema.tamano : 16
       glifo: numero === "texto" && varios ? (mod.tema.glifoVista || "\uE7C4") : ""
@@ -61,16 +52,6 @@ Loader {
              + " · Rueda: cambiar de escritorio · Clic central: escritorio nuevo"
       onPulsado: function(b) { barra.accion(b === Qt.MiddleButton ? "escritorio_nuevo" : "vista") }
       onRueda: function(p) { barra.accion(p > 0 ? "escritorio_ant" : "escritorio_sig") }
-      Rectangle {        // Burbujas: también en su círculo
-        visible: mod.tema.burbujas
-        z: -1
-        anchors.centerIn: parent
-        width: Math.min(parent.width, parent.height) - 2; height: width
-        radius: mod.tema.pixelado ? 0 : width / 2
-        color: botonVista.encima ? Qt.lighter(mod.c.isla, 1.25) : mod.c.isla
-        border.width: 1
-        border.color: mod.c.borde
-      }
       IconoVista {
         visible: botonVista.win11
         anchors.centerIn: parent
@@ -118,11 +99,11 @@ Loader {
       Accessible.description: "Buscar aplicaciones, configuración y archivos (Alt+Espacio)"
       Accessible.focusable: true
       Accessible.onPressAction: barra.accion("buscador")
-      // Automática: en barras estrechas (compacta, dock, burbujas) solo la lupa, como hace Windows.
+      // Automática: en barras estrechas (compacta, dock) solo la lupa, como hace Windows.
       // Una forma elegida se respeta en cualquier formato; en vertical no cabe más que la lupa.
       readonly property string elegida: mod.tema.busqueda || "auto"
       readonly property bool corto: mod.v || elegida === "lupa"
-                                    || (elegida === "auto" && (mod.tema.compacto || mod.tema.dock || mod.tema.burbujas))
+                                    || (elegida === "auto" && (mod.tema.compacto || mod.tema.dock))
       readonly property string forma: elegida === "auto" ? "campo" : elegida
       readonly property bool win11: forma === "windows"
       readonly property real f: Math.max(0.8, Math.min(1.4, mod.alto / 46))
@@ -131,16 +112,16 @@ Loader {
       readonly property color colorTexto: mod.c.texto
       readonly property bool oscuro: colorTexto.hslLightness > 0.5
       readonly property string lupa: mod.tema.lupaWindows ? (mod.tema.lupaWindows[oscuro ? "oscuro" : "claro"] || "") : ""
-      width: mod.v ? mod.alto : corto ? (mod.tema.burbujas ? mod.alto : mod.tema.compacto ? 30 : 38)
+      width: mod.v ? mod.alto : corto ? (mod.tema.compacto ? 30 : 38)
              : Math.round((win11 ? 214 : 200) * f)
       height: mod.v ? 38 : mod.alto
       Rectangle {
         id: caja
         anchors.centerIn: parent
-        width: campo.corto ? Math.min(parent.width, parent.height) - (mod.tema.burbujas ? 2 : 8) : parent.width - 6
+        width: campo.corto ? Math.min(parent.width, parent.height) - 8 : parent.width - 6
         height: campo.corto ? width : campo.win11 ? Math.round(Math.min(36, mod.alto * 0.72)) : Math.round(mod.alto * 0.66)
         radius: mod.tema.pixelado && !campo.win11 ? 0
-                : campo.corto ? (mod.tema.burbujas ? width / 2 : Math.min(Math.max(mod.tema.radio, mod.tema.radioBoton), 8))
+                : campo.corto ? Math.min(Math.max(mod.tema.radio, mod.tema.radioBoton), 8)
                 : campo.forma === "pastilla" || campo.win11 ? height / 2 : Math.min(height / 2, Math.max(mod.tema.radio, 6))
         // Como Windows 11: los rellenos y bordes de sus controles (Fluent), en claro y en oscuro.
         color: campo.win11 && !campo.corto
@@ -824,7 +805,8 @@ Loader {
         anchors.centerIn: parent
         width: parent.width - 4; height: Math.min(parent.height - 10, 32)
         radius: mod.tema.pixelado ? 0 : height / 2
-        color: zv.containsMouse ? mod.c.encima : mod.velo(0.08)
+        // Dentro de una cápsula ya hay velo: sin otro debajo, salvo al pasar el ratón.
+        color: zv.containsMouse ? mod.c.encima : mod.tema.capsulas && mod.tema.forma !== "islas" ? "transparent" : mod.velo(0.08)
         border.width: vivo.conAviso ? 1 : 0
         border.color: vivo.marca
         Behavior on border.color { ColorAnimation { duration: 200 } }
@@ -1020,18 +1002,16 @@ Loader {
       nombre: Qt.formatTime(ahora, "H:mm") + ", " + ahora.toLocaleDateString(Qt.locale(), Locale.LongFormat)
       // El estilo de la hora (Menú → Widgets → Hora y fecha); «tema» deja el de cada tema.
       readonly property string estilo: mod.tema.hora || "tema"
-      readonly property bool doble: estilo === "windows" || estilo === "digital"
+      readonly property bool doble: estilo === "windows"
                                     || ((estilo === "tema" || estilo === "segundos") && mod.tema.relojDoble && !mod.tema.compacto)
-      readonly property bool conFecha: !!mod.tema.fecha && estilo !== "grande"
+      readonly property bool conFecha: !!mod.tema.fecha
       readonly property string formatoHora: estilo === "windows" ? "H:mm"
                                             : estilo === "segundos" ? mod.tema.reloj.replace(/mm$/, "mm:ss") : mod.tema.reloj
-      readonly property string formatoFecha: ({ windows: "dd/MM/yyyy", una_linea: "ddd d MMM", pastilla: "ddd d",
-                                                digital: "ddd dd.MM", agujas: "ddd d" })[estilo] || mod.tema.fecha
-      readonly property string letra: estilo === "windows" ? "Segoe UI Variable Text"
-                                      : estilo === "digital" ? "Cascadia Mono" : mod.tema.fuente
+      readonly property string formatoFecha: ({ windows: "dd/MM/yyyy", una_linea: "ddd d MMM", pastilla: "ddd d" })[estilo]
+                                             || mod.tema.fecha
+      readonly property string letra: estilo === "windows" ? "Segoe UI Variable Text" : mod.tema.fuente
       readonly property color acento: mod.c.acento
-      readonly property color tinta: estilo === "digital" ? mod.c.acento
-                                     : estilo === "pastilla" ? (acento.hslLightness > 0.6 ? "#000000" : "#FFFFFF") : mod.c.texto
+      readonly property color tinta: estilo === "pastilla" ? (acento.hslLightness > 0.6 ? "#000000" : "#FFFFFF") : mod.c.texto
       // En vertical, un texto de dos líneas; en horizontal, la hora grande y en negrita
       // y la fecha debajo (o al lado), las dos a la medida del alto de la barra.
       readonly property real f: Math.max(0.8, Math.min(1.4, mod.alto / 46))
@@ -1116,47 +1096,10 @@ Loader {
           if (queda > 0) trazo(x, ts, total * (1 - queda), total)
         }
       }
-      Row {              // la esfera (si es de agujas) y la hora con la fecha, centradas
+      Row {              // la hora con la fecha, centradas
         id: cara
         visible: !mod.v
         anchors.centerIn: parent
-        spacing: esferaAgujas.visible ? 8 : 0
-      Canvas {           // De agujas: una esfera pequeña; se repinta al cambiar el minuto
-        id: esferaAgujas
-        visible: hora.estilo === "agujas" && !mod.v
-        width: visible ? Math.round(Math.min(30, mod.alto * 0.62)) : 0
-        height: width
-        anchors.verticalCenter: parent.verticalCenter
-        renderStrategy: Canvas.Cooperative
-        property int minuto: hora.ahora.getHours() * 60 + hora.ahora.getMinutes()
-        onMinutoChanged: requestPaint()
-        onVisibleChanged: requestPaint()
-        onPaint: {
-          var x = getContext("2d"), r = width / 2, h = hora.ahora.getHours() % 12, m = hora.ahora.getMinutes()
-          x.reset()
-          if (r < 6) return
-          x.translate(r, r)
-          x.lineCap = "round"
-          x.strokeStyle = mod.c.texto
-          x.globalAlpha = 0.9
-          x.lineWidth = 1.2
-          x.beginPath(); x.arc(0, 0, r - 1, 0, 2 * Math.PI); x.stroke()
-          x.globalAlpha = 0.5
-          for (var i = 0; i < 12; i += 3) {
-            var a = i / 12 * 2 * Math.PI
-            x.beginPath(); x.moveTo(Math.sin(a) * (r - 3), -Math.cos(a) * (r - 3)); x.lineTo(Math.sin(a) * (r - 5), -Math.cos(a) * (r - 5)); x.stroke()
-          }
-          x.globalAlpha = 1
-          var ah = (h + m / 60) / 12 * 2 * Math.PI, am = m / 60 * 2 * Math.PI
-          x.lineWidth = 2
-          x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.sin(ah) * r * 0.5, -Math.cos(ah) * r * 0.5); x.stroke()
-          x.strokeStyle = mod.c.acento
-          x.lineWidth = 1.5
-          x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.sin(am) * r * 0.75, -Math.cos(am) * r * 0.75); x.stroke()
-          x.fillStyle = mod.c.acento
-          x.beginPath(); x.arc(0, 0, 1.6, 0, 2 * Math.PI); x.fill()
-        }
-      }
       Grid {
         id: esfera
         anchors.verticalCenter: parent.verticalCenter
@@ -1170,29 +1113,26 @@ Loader {
           color: hora.tinta
           font.family: hora.letra
           font.bold: hora.estilo !== "windows"
-          font.letterSpacing: hora.estilo === "digital" ? 1 : 0
           // En temas con un fondo muy dibujado (bosque), una sombra suave para que se lea.
           style: mod.tema.sombraReloj && hora.estilo !== "pastilla" ? Text.Raised : Text.Normal
           styleColor: "#B0000000"
           // Nunca menos de 14 px (en los formatos compactos bajaba a 11): se lee de un vistazo.
           font.pixelSize: Math.max(hora.doble ? 13 : 14, Math.round((hora.estilo === "windows" ? 12
-                                      : hora.estilo === "grande" ? Math.max(20, mod.tema.tamano + 8)
                                       : hora.estilo === "una_linea" || hora.estilo === "pastilla" ? Math.max(14, mod.tema.tamano + 1)
                                       : hora.doble ? Math.max(16, mod.tema.tamano + 3) : Math.max(15, mod.tema.tamano + 2)) * hora.f))
         }
         Texto {
           visible: hora.conFecha
           text: (hora.estilo === "una_linea" ? "·  " : "")
-                + (hora.estilo === "digital" ? hora.ahora.toLocaleDateString(Qt.locale(), hora.formatoFecha).toUpperCase()
-                                             : hora.ahora.toLocaleDateString(Qt.locale(), hora.formatoFecha))
-          color: hora.estilo === "una_linea" || hora.estilo === "digital" ? mod.c.tenue : hora.tinta
+                + hora.ahora.toLocaleDateString(Qt.locale(), hora.formatoFecha)
+          color: hora.estilo === "una_linea" ? mod.c.tenue : hora.tinta
           opacity: mod.tema.sombraReloj || hora.estilo === "windows" || hora.estilo === "pastilla" ? 1 : 0.88
           style: mod.tema.sombraReloj && hora.estilo !== "pastilla" ? Text.Raised : Text.Normal
           styleColor: "#B0000000"
           font.family: hora.letra
           font.bold: false
           // La fecha, al menos 12 px (bajaba a 10).
-          font.pixelSize: Math.max(hora.doble ? 11 : 12, Math.round((hora.estilo === "windows" ? 12 : hora.estilo === "digital" ? 10
+          font.pixelSize: Math.max(hora.doble ? 11 : 12, Math.round((hora.estilo === "windows" ? 12
                                       : Math.max(13, mod.tema.tamano)) * hora.f))
         }
       }

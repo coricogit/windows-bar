@@ -152,68 +152,9 @@ Item {
     onWheel: function(e) { barra.girar_tema(e.angleDelta.y > 0 ? -1 : 1) }
   }
 
-  // ---------- Esquinas: una pieza por zona; las de los lados, en las esquinas ----------
-  component Pieza: Rectangle {
-    id: pieza
-    property Item zona
-    property string cual          // "ini", "cen" o "fin"
-    readonly property real aire: root.aire
-    readonly property string ini: root.v ? "arriba" : "izquierda"
-    readonly property string fin: root.v ? "abajo" : "derecha"
-    // Sin redondear lo que toca el borde de la pantalla.
-    function recta(a, b) {
-      var l = [a, b]
-      return l.indexOf(root.t.lado) >= 0 || (cual === "ini" && l.indexOf(ini) >= 0) || (cual === "fin" && l.indexOf(fin) >= 0)
-    }
-    readonly property real r: Math.min(root.t.radio, root.t.alto / 2)
-    visible: root.t.esquinas && zona.mio > 0
-    readonly property real desde: cual === "ini" ? 0 : (root.v ? zona.y : zona.x) - aire
-    readonly property real hasta: cual === "fin" ? root.largo : (root.v ? zona.y + zona.height : zona.x + zona.width) + aire
-    x: root.v ? cuerpo.x : desde
-    y: root.v ? desde : cuerpo.y
-    width: root.v ? cuerpo.width : hasta - desde
-    height: root.v ? hasta - desde : cuerpo.height
-    color: root.t.acrilico ? "transparent" : root.c.isla      // con acrílico, lo pinta él
-    border.width: root.t.borde
-    border.color: root.c.borde
-    topLeftRadius: recta("arriba", "izquierda") ? 0 : r
-    topRightRadius: recta("arriba", "derecha") ? 0 : r
-    bottomLeftRadius: recta("abajo", "izquierda") ? 0 : r
-    bottomRightRadius: recta("abajo", "derecha") ? 0 : r
-    Behavior on color { ColorAnimation { duration: 350 } }
-    Acrilico {
-      visible: !!root.t.acrilico && pieza.visible
-      anchors { fill: parent; margins: root.t.borde }
-      tinte: root.c.isla
-      fuerza: root.t.acrilicoFuerza || 0
-      radios: [pieza.topLeftRadius, pieza.topRightRadius, pieza.bottomRightRadius, pieza.bottomLeftRadius]
-    }
-    Loader {
-      anchors { fill: parent; margins: root.t.borde }
-      active: pieza.visible && root.t.fondoUrl !== "" && pieza.width > 20
-      source: active ? root.t.fondoUrl : ""
-      opacity: root.tenueAdorno
-      onLoaded: {
-        item.radio = Qt.binding(function() { return Math.max(0, pieza.r - root.t.borde) })
-        item.desde = Qt.binding(function() { return pieza.desde })
-        item.total = Qt.binding(function() { return root.largo })
-      }
-    }
-  }
-  Pieza { zona: izquierda; cual: "ini" }
-  Pieza { zona: centro; cual: "cen" }
-  Pieza { zona: derecha; cual: "fin" }
-
   Rectangle {          // el fondo de "una isla"
     id: isla
     visible: root.unica
-    // Pegada al borde: sin redondear por ese lado.
-    readonly property real r: Math.min(root.t.radio, root.t.alto / 2)
-    readonly property string pegado: root.t.pegada ? root.t.lado : ""
-    topLeftRadius: pegado === "arriba" || pegado === "izquierda" ? 0 : r
-    topRightRadius: pegado === "arriba" || pegado === "derecha" ? 0 : r
-    bottomLeftRadius: pegado === "abajo" || pegado === "izquierda" ? 0 : r
-    bottomRightRadius: pegado === "abajo" || pegado === "derecha" ? 0 : r
     x: root.v ? cuerpo.x : root.inicio - root.aire
     y: root.v ? root.inicio - root.aire : cuerpo.y
     width: root.v ? cuerpo.width : root.anchoIsla + 2 * root.aire
@@ -228,7 +169,7 @@ Item {
       anchors { fill: parent; margins: root.t.borde }
       tinte: root.c.isla
       fuerza: root.t.acrilicoFuerza || 0
-      radios: [isla.topLeftRadius, isla.topRightRadius, isla.bottomRightRadius, isla.bottomLeftRadius]
+      radios: [isla.radius, isla.radius, isla.radius, isla.radius]
     }
 
     // Prisma: el filo de la isla se tiñe con el color del programa activo.
@@ -236,8 +177,7 @@ Item {
       anchors.fill: parent
       z: 2               // sobre el acrílico y el paisaje
       color: "transparent"
-      topLeftRadius: isla.topLeftRadius; topRightRadius: isla.topRightRadius
-      bottomLeftRadius: isla.bottomLeftRadius; bottomRightRadius: isla.bottomRightRadius
+      radius: isla.radius
       border.width: Math.max(1, root.t.borde)
       border.color: barra.tonoActivo || "transparent"
       visible: opacity > 0
@@ -251,10 +191,6 @@ Item {
       visible: root.t.fondoUrl !== "" && root.t.dentro
       anchors { fill: parent; margins: root.t.borde }
       radius: Math.max(0, parent.radius - root.t.borde)
-      topLeftRadius: Math.max(0, isla.topLeftRadius - root.t.borde)
-      topRightRadius: Math.max(0, isla.topRightRadius - root.t.borde)
-      bottomLeftRadius: Math.max(0, isla.bottomLeftRadius - root.t.borde)
-      bottomRightRadius: Math.max(0, isla.bottomRightRadius - root.t.borde)
       gradient: Gradient {
         GradientStop { position: 0; color: root.c.fondo2 }
         GradientStop { position: 1; color: root.c.fondo }

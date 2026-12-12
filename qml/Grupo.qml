@@ -12,9 +12,14 @@ Rectangle {
   property real total: 0
   property bool linea: false         // «Separar zonas»: una raya fina antes del grupo
   property real hueco: 8             // lo que lo separa del anterior
-  // Sin pieza propia: con una isla para todo, en Esquinas (la pone la zona) y,
-  // en Burbujas, la de los programas (cada uno lleva su círculo).
-  readonly property bool isla: tema.forma === "islas" && !tema.unica && !tema.esquinas && !(tema.burbujas && conTareas)
+  // Sin pieza propia con una isla para todo.
+  readonly property bool isla: tema.forma === "islas" && !tema.unica
+  // Cápsulas (2.0): fuera de las islas, los widgets, el sistema y la hora van cada grupo en su píldora.
+  // Inicio, el buscador y los programas no: ya tienen su forma.
+  readonly property bool capsula: !!tema.capsulas && !isla && !tema.unica && !vacio && !v
+                                  && modulos.indexOf("tareas") < 0 && modulos.indexOf("inicio") < 0
+                                  && modulos.indexOf("buscar") < 0 && modulos.indexOf("vista") < 0
+  readonly property real relleno: isla ? 12 : capsula ? 10 : 0
   readonly property int llenos: {        // columnas justas, como en Zona
     var n = piezas * 0
     for (var i = 0; i < rep.count; i++) { var m = rep.itemAt(i); if (m && m.width > 0) n++ }
@@ -34,10 +39,10 @@ Rectangle {
       var m = rep.itemAt(i)
       if (m && m.nombre !== "tareas") s += (v ? m.height : m.width) + fila.spacing
     }
-    return vacio ? 0 : s + (isla && (s > 0 || conTareas) ? 12 : 0)
+    return vacio ? 0 : s + ((isla || capsula) && (s > 0 || conTareas) ? relleno : 0)
   }
-  // Sobre un fondo claro, el vidrio usa los colores oscuros del tema.
-  readonly property bool clara: vidrio.item ? vidrio.item.clara : tema.clara
+  // Sobre un fondo claro, los colores oscuros del tema.
+  readonly property bool clara: !!tema.clara
   readonly property var temaPieza: clara ? Object.assign({}, tema, { colores: Object.assign({}, tema.colores, tema.coloresClaros),
     logo: Object.assign({}, tema.logo, { colores: tema.logoClaros }) }) : tema
 
@@ -46,7 +51,7 @@ Rectangle {
   property bool oculto: false
   readonly property bool conTareas: modulos.indexOf("tareas") >= 0
   readonly property bool vacio: modulos.length === 0
-  readonly property real natural: vacio ? 0 : (v ? fila.height : fila.width) + (isla ? 12 : 0)
+  readonly property real natural: vacio ? 0 : (v ? fila.height : fila.width) + relleno
   readonly property int rango: {        // lo de menos rango se esconde antes
     var orden = { titulo: 0, musica: 1, widgets: 2, sistema: 3, temas: 5 }, r = 0
     for (var i = 0; i < modulos.length; i++) r = Math.max(r, modulos[i] in orden ? orden[modulos[i]] : 99)
@@ -57,30 +62,37 @@ Rectangle {
   opacity: oculto || vacio ? 0 : 1
   enabled: opacity > 0
   radius: Math.min(tema.radio, alto / 2)
-  color: isla && !(tema.acrilico && !tema.vidrio) ? tema.colores.isla : "transparent"      // con acrílico, lo pinta él
+  color: isla && !tema.acrilico ? tema.colores.isla : "transparent"      // con acrílico, lo pinta él
   border.width: isla ? tema.borde : 0
   border.color: tema.colores.borde
   Behavior on color { ColorAnimation { duration: 350 } }
 
   // Translúcida: lo de detrás, muy difuminado (barra/vidrio.py, Acrilico).
   Acrilico {
-    visible: !!grupo.tema.acrilico && grupo.isla && !grupo.tema.vidrio && grupo.width > 0
+    visible: !!grupo.tema.acrilico && grupo.isla && grupo.width > 0
     anchors { fill: parent; margins: grupo.border.width }
     tinte: grupo.tema.colores.isla
     fuerza: grupo.tema.acrilicoFuerza || 0
     radios: { var r = Math.max(0, grupo.radius - grupo.border.width); return [r, r, r, r] }
   }
 
-  // Vidrio de verdad (barra/vidrio.py), con un destello que sigue al ratón.
-  HoverHandler { id: raton; enabled: grupo.isla && grupo.tema.vidrio }
-  Loader {
-    id: vidrio
-    anchors.fill: parent
-    active: grupo.isla && (grupo.tema.vidrio || grupo.tema.adapta)
-    sourceComponent: Vidrio {
-      pintar: grupo.tema.vidrio
-      radio: grupo.radius
-      luzX: raton.hovered ? raton.point.position.x : -1
+  // La cápsula: un velo del color del texto, con un filo algo más claro arriba (luz que cae).
+  Rectangle {
+    id: capsulaFondo
+    visible: grupo.capsula && grupo.width > 0
+    readonly property color tinta: grupo.temaPieza.colores.texto
+    anchors.centerIn: parent
+    width: parent.width
+    height: Math.min(parent.height - (grupo.tema.compacto ? 4 : 8), grupo.tema.compacto ? 26 : 34)
+    radius: grupo.tema.pixelado ? 0 : height / 2
+    color: Qt.rgba(tinta.r, tinta.g, tinta.b, grupo.temaPieza.clara ? 0.06 : 0.075)
+    border.width: 1
+    border.color: Qt.rgba(tinta.r, tinta.g, tinta.b, 0.07)
+    Rectangle {
+      visible: !grupo.tema.pixelado
+      x: parent.radius; width: parent.width - 2 * parent.radius
+      y: 1; height: 1
+      color: Qt.rgba(1, 1, 1, grupo.temaPieza.clara ? 0.5 : 0.06)
     }
   }
 
@@ -115,11 +127,10 @@ Rectangle {
   Grid {
     id: fila
     anchors.centerIn: parent
-    columns: grupo.v ? 1 : Math.max(1, grupo.llenos + (grupo.tema.corchetes ? 2 : 0))
+    columns: grupo.v ? 1 : Math.max(1, grupo.llenos)
     spacing: 2 + grupo.tema.aire
     horizontalItemAlignment: Grid.AlignHCenter
     verticalItemAlignment: Grid.AlignVCenter
-    Texto { text: "["; height: grupo.alto; color: grupo.tema.colores.tenue; visible: grupo.tema.corchetes && !grupo.v }
     Repeater {
       id: rep
       onItemAdded: grupo.piezas++
@@ -127,6 +138,5 @@ Rectangle {
       model: grupo.modulos
       Modulo { nombre: modelData; tema: grupo.temaPieza; alto: grupo.alto; limite: grupo.limite }
     }
-    Texto { text: "]"; height: grupo.alto; color: grupo.tema.colores.tenue; visible: grupo.tema.corchetes && !grupo.v }
   }
 }

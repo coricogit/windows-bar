@@ -4,9 +4,10 @@ import json
 import os
 
 from . import tiempo
+from .temas import ANTIGUOS
 from .win import sin_version
 
-DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque", "tema_noche": "tokyo",
+DEFECTO = {"tema": "aurora", "formatos": {}, "auto": False, "tema_dia": "bosque", "tema_noche": "tokyo",
            "dia": 8, "noche": 19, "por_programa": {}, "modo_juego": True,
            "fijados": [], "quitados": [], "alineacion": "windows", "vidrio": "normal", "animaciones": "suaves", "icono": "tema", "agrupar": True,
            "orden": [], "posicion": "abajo", "opacidad": 85, "ocultos": [],
@@ -14,7 +15,7 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
            "iconos": "originales", "esconder": False, "isla": True,
            "buscador": True, "barra_busqueda": True, "pomodoro": [25, 5], "variantes": {}, "lanzados": {}, "arranque": "",
            "pantallas": "suya", "vista_tareas": True, "integrado": False,
-           "sistema": True, "medidores": ["cpu", "ram", "gpu"], "medidores_mini": False, "concentrar_pomodoro": True, "isla_duracion": "normal", "disenos": {},
+           "sistema": True, "medidores": ["cpu", "ram", "gpu"], "medidores_mini": True, "concentrar_pomodoro": True, "isla_duracion": "normal", "disenos": {},
            "menus": "barra", "acrilico": True, "separar": True,
            "progreso": True, "anillo_reloj": True, "acento_fondo": True, "pilas": True,
            "marca_desliza": True, "marcas": True,
@@ -35,7 +36,9 @@ DEFECTO = {"tema": "tokyo", "formatos": {}, "auto": False, "tema_dia": "bosque",
            "opacidades": {},
            "siempre_dia": [],         # temas que se quedan con sus colores de día también de noche         # por tema; sin ella, la general («opacidad») en los translúcidos y opaca en los demás
            # Modos, Turbo y alerta de temperatura (barra/modos.py normaliza lo de dentro).
-           "modos": {}}
+           "modos": {},
+           # 2.0: widgets, sistema y hora en cápsulas (fuera de las islas), y el paso único al diseño nuevo.
+           "capsulas": True, "rediseno_2_0": True}
 
 
 RETIRADOS = ("claudito",)
@@ -68,8 +71,11 @@ def normalizar(d, temas, formatos):
             a[k] = DEFECTO[k] if DEFECTO[k] in temas else next(iter(temas))
     # Antes el formato era uno para todos: pasa a ser el del tema elegido.
     viejo = d.get("formato") if isinstance(d, dict) else None
+    viejo = ANTIGUOS.get(viejo, viejo)
     if viejo in formatos and viejo != "tema":
         a["formatos"].setdefault(a["tema"], viejo)
+    # Los formatos quitados en la 2.0 pasan al que más se les parece.
+    a["formatos"] = {t: ANTIGUOS.get(f, f) for t, f in a["formatos"].items() if isinstance(f, str)}
     a["formatos"] = {t: f for t, f in a["formatos"].items() if t in temas and f in formatos}
     a["fijados"] = [f for f in a["fijados"] if isinstance(f, dict) and f.get("clave") and f.get("exe")]
     for f in a["fijados"]:
@@ -94,6 +100,12 @@ def normalizar(d, temas, formatos):
         for k in FUNCIONES_1_1:
             a[k] = True
         a["funciones_1_1"] = True
+    # 2.0: una vez, el diseño nuevo (Aurora, cápsulas y medidores pequeños); luego manda lo que elijas.
+    if isinstance(d, dict) and d and not d.get("rediseno_2_0"):
+        if "aurora" in temas and not a["auto"]:
+            a["tema"] = "aurora"
+        a["capsulas"] = a["medidores_mini"] = True
+        a["rediseno_2_0"] = True
     # Sin los diseños de widgets que ya no existen (Claudito salió de la barra en la 1.0.15).
     a["disenos"] = {k: v for k, v in a["disenos"].items() if isinstance(v, str) and k not in RETIRADOS}
     return a

@@ -15,10 +15,10 @@ BASE = {
     "separacion": 8, "fuente": "Segoe UI", "tamano": 13, "negrita": False, "borde": 0, "indicador": "linea",
     "reloj": "HH:mm", "fecha": "ddd d MMM", "fondo": "", "pixelado": False,
     "corchetes": False, "dinamico": False, "icono": 24, "estiloIconos": "", "estiloBandeja": "", "vidrio": False,
-    "compacto": False, "dock": False, "lupa": 0.38, "pegada": False, "esquinas": False, "burbujas": False, "centrado": False, "vertical": False, "lado": "abajo", "coloresClaros": {}, "adapta": False,
+    "compacto": False, "dock": False, "lupa": 0.38, "centrado": False, "vertical": False, "lado": "abajo", "coloresClaros": {}, "adapta": False,
     "medidor": "texto", "momentos": {}, "paletas": {}, "logoClaros": [], "unica": False, "radioBoton": 0, "relojDoble": True, "sombraReloj": False, "variante": "tema", "dentro": False,
     "glifos": False, "acentoWindows": True, "fondoActiva": True, "pastillaSoloOriginales": False, "translucida": False, "opacidad": 100, "aire": 0, "clima": "emoji", "windows": False, "claro": {}, "clara": False, "contorno": False, "adorno": 1,
-    "altoContraste": False,
+    "altoContraste": False, "capsulas": False,
     "busqueda": "auto", "icono_busqueda": "windows", "vista": "insignia", "icono_vista": "windows", "glifoBusqueda": "\uE721", "glifoVista": "\uE7C4",
     "hora": "tema", "lupaWindows": {},
     "logo": {"colores": ["acento"], "fuera": 0, "dentro": 0, "lados": 0, "hueco": 2, "opacidad": 1, "contorno": False,
@@ -55,11 +55,12 @@ def cargar(raices=(RAIZ, PROPIOS)):
     return dict(sorted(out.items(), key=lambda kv: (kv[1]["orden"], kv[0])))
 
 
-FORMATOS = {"tema": "El del tema", "completa": "Completa", "flotante": "Flotante", "islas": "Islas", "compacta": "Compacta",
-            "islas_compactas": "Islas compactas", "isla": "Una isla", "isla_compacta": "Una isla compacta",
-            "pestana": "Pestaña", "dock": "Dock", "dock_pegado": "Dock pegado", "dock_mini": "Dock pequeño",
-            "esquinas": "Esquinas", "burbujas": "Burbujas"}
-UNA_ISLA = ("isla", "isla_compacta", "pestana", "dock", "dock_pegado", "dock_mini")
+FORMATOS = {"tema": "El del tema", "completa": "Completa", "flotante": "Flotante", "compacta": "Compacta",
+            "islas": "Islas", "isla": "Una isla", "dock": "Dock"}
+UNA_ISLA = ("isla", "dock")
+# Los formatos quitados en la 2.0, y el que más se les parece.
+ANTIGUOS = {"islas_compactas": "islas", "isla_compacta": "isla", "pestana": "isla", "dock_pegado": "dock",
+            "dock_mini": "dock", "esquinas": "islas", "burbujas": "islas"}
 NORMAL = 48        # lo que reserva la barra de Windows
 
 
@@ -71,42 +72,27 @@ def con_momento(t, momento):
 
 def con_formato(t, formato):
     """El tema con otra forma o tamaño."""
+    formato = ANTIGUOS.get(formato, formato)
     if formato not in FORMATOS or formato == "tema":
         return t
-    t = {**t, "compacto": "compacta" in formato}
+    t = {**t, "compacto": formato == "compacta"}
     col = dict(t["colores"])
+    recto = t["pixelado"] or t["corchetes"]
     if formato in UNA_ISLA:       # todo junto, en el centro
         if t["forma"] != "islas" or rgb(col["isla"])[3] < 0.5:
             col["isla"] = col["fondo"]
-        t.update(forma="islas", unica=True, dentro=True, vidrio=False, adapta=False,
-                 separacion=10 if t["compacto"] else 16, aire=4 if t["compacto"] else 6, relleno=8,
-                 borde=2 if t["pixelado"] else 1, alto=42, margen=3)
-        t["radio"] = 0 if t["pixelado"] or t["corchetes"] else max(t["radio"], 14)
-        if formato == "pestana":          # pegada al borde, redondeada solo por dentro
-            t.update(pegada=True, alto=46, margen=0)
-        if formato.startswith("dock"):     # iconos grandes que crecen bajo el ratón; algo más alta
+        t.update(forma="islas", unica=True, dentro=True, vidrio=False, adapta=False, separacion=16, aire=6,
+                 relleno=8, borde=2 if t["pixelado"] else 1, alto=42, margen=3)
+        t["radio"] = 0 if recto else max(t["radio"], 14)
+        if formato == "dock":      # iconos grandes que crecen bajo el ratón; algo más alta
             t.update(dock=True, alto=54, margen=3, icono=34, relleno=10, lupa=0.38)
-            if formato == "dock_pegado":
-                t.update(alto=56, margen=0, pegada=True)
-            elif formato == "dock_mini":      # cabe en lo que reserva Windows
-                t.update(alto=44, margen=2, icono=28, relleno=8, lupa=0.25)
             if t["indicador"] in ("linea", "relleno"):
                 t["indicador"] = "punto"
-            t["radio"] = 0 if t["pixelado"] or t["corchetes"] else max(t["radio"], 18)
-    elif formato in ("esquinas", "burbujas"):
-        if t["forma"] != "islas" or rgb(col["isla"])[3] < 0.5:
-            col["isla"] = col["fondo"]
-        t.update(forma="islas", dentro=True, borde=2 if t["pixelado"] else 1)
-        if formato == "esquinas":       # tres piezas: los lados encajados en las esquinas
-            t.update(esquinas=True, alto=44, margen=0, relleno=12, separacion=10)
-            t["radio"] = 0 if t["pixelado"] or t["corchetes"] else max(t["radio"], 14)
-        else:                           # cada botón en su círculo; el resto, en píldoras
-            t.update(burbujas=True, alto=40, margen=4, relleno=8, separacion=10, aire=4, indicador="burbuja")
-            t["radio"] = 0 if t["pixelado"] or t["corchetes"] else 20
-    elif formato.startswith("islas"):
+            t["radio"] = 0 if recto else max(t["radio"], 18)
+    elif formato == "islas":
         if t["forma"] != "islas":
             t.update(forma="islas", dentro=True, separacion=8, relleno=8, borde=2 if t["pixelado"] else 1)
-            t["radio"] = 0 if t["pixelado"] or t["corchetes"] else max(t["radio"], 12)
+            t["radio"] = 0 if recto else max(t["radio"], 12)
             col["isla"] = col["fondo"]
         t.update(alto=42, margen=3)
     else:
@@ -116,9 +102,9 @@ def con_formato(t, formato):
         t.update(alto=46, margen=0)
         if formato == "flotante":          # separada del borde, como una píldora
             t.update(alto=38, margen=5, borde=2 if t["pixelado"] else 1)
-            t["radio"] = 0 if t["pixelado"] or t["corchetes"] else 19
+            t["radio"] = 0 if recto else 19
     if t["compacto"]:
-        t.update(alto=30, margen=3 if t["forma"] == "islas" else 0, tamano=min(t["tamano"], 12), icono=18)
+        t.update(alto=30, margen=0, tamano=min(t["tamano"], 12), icono=18)
     t["colores"] = col
     return t
 
@@ -400,8 +386,8 @@ DISENOS = {
     "icono_vista": {"windows": "Windows 11", "ventanas": "Ventanas", "cuadricula": "Cuadrícula", "mosaico": "Mosaico",
                     "copias": "Capas", "pantalla": "Pantalla", "paneles": "Paneles"},
     # La hora y la fecha (qml/Modulo.qml, componente reloj).
-    "hora": {"tema": "Del tema", "windows": "Como Windows 11", "una_linea": "En una línea", "grande": "Solo la hora, grande",
-             "segundos": "Con segundos", "pastilla": "En pastilla", "digital": "Digital", "agujas": "De agujas"},
+    "hora": {"tema": "Del tema", "windows": "Como Windows 11", "una_linea": "En una línea", "segundos": "Con segundos",
+             "pastilla": "En pastilla"},
 }
 # Los de Segoe Fluent Icons (comprobados a ojo: se ven en Windows 11).
 # Los \u00ABwindows\u00BB se dibujan (vista) o se cargan del sistema (lupa); el glifo es su reserva.

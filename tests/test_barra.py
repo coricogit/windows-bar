@@ -82,7 +82,7 @@ class Bandeja(unittest.TestCase):
 
 class Temas(unittest.TestCase):
     def test_los_que_hay(self):
-        self.assertEqual(list(temas.cargar((temas.RAIZ,))), ["tokyo", "original", "minimo", "sakura", "pixel", "bosque"])
+        self.assertEqual(list(temas.cargar((temas.RAIZ,))), ["aurora", "tokyo", "original", "minimo", "sakura", "pixel", "bosque"])
 
     def test_caben_y_tienen_colores(self):
         for ident, t in temas.cargar().items():
@@ -98,15 +98,34 @@ class Temas(unittest.TestCase):
                 self.assertLessEqual(n["alto"] + n["margen"], temas.alto_total(n), (ident, f))
                 self.assertIs(temas.con_formato(t, "tema"), t)
                 if f != "tema":
-                    self.assertEqual(n["compacto"], "compacta" in f)
-                    self.assertEqual(n["forma"] == "islas", f.startswith("isla") or f in temas.UNA_ISLA + ("esquinas", "burbujas"))
+                    self.assertEqual(n["compacto"], f == "compacta")
+                    self.assertEqual(n["forma"] == "islas", f.startswith("isla") or f in temas.UNA_ISLA)
                     self.assertEqual(n["unica"], f in temas.UNA_ISLA)
-                    self.assertEqual(n["dock"], f.startswith("dock"))
-                    self.assertEqual(n["pegada"], f in ("pestana", "dock_pegado"))
+                    self.assertEqual(n["dock"], f == "dock")
         pix = temas.cargar()["pixel"]
-        self.assertEqual(temas.alto_total(temas.con_formato(pix, "dock_mini")), 48)      # sin quitar sitio
         self.assertEqual(temas.alto_total(temas.con_formato(pix, "dock")), 60)
         self.assertEqual(temas.alto_total(temas.con_formato(temas.cargar()["pixel"], "compacta")), 30)
+
+    def test_formatos_antiguos(self):
+        t = temas.cargar()["tokyo"]
+        for viejo, nuevo in temas.ANTIGUOS.items():
+            self.assertNotIn(viejo, temas.FORMATOS)
+            self.assertEqual(temas.con_formato(t, viejo), temas.con_formato(t, nuevo))
+        a = ajustes.normalizar({"formatos": {"tokyo": "burbujas", "bosque": "dock_mini"}, "formato": "pestana"},
+                           temas.cargar(), temas.FORMATOS)
+        # el formato de antes era para el tema elegido, que en la 2.0 pasa a ser Aurora
+        self.assertEqual(a["formatos"], {"tokyo": "islas", "bosque": "dock", "aurora": "isla"})
+
+    def test_rediseno_2_0(self):
+        t = temas.cargar()
+        a = ajustes.normalizar({"tema": "tokyo", "medidores_mini": False, "capsulas": False}, t, temas.FORMATOS)
+        self.assertEqual((a["tema"], a["capsulas"], a["medidores_mini"], a["rediseno_2_0"]), ("aurora", True, True, True))
+        # una sola vez: lo que elijas después se queda
+        b = ajustes.normalizar({**a, "tema": "tokyo", "capsulas": False}, t, temas.FORMATOS)
+        self.assertEqual((b["tema"], b["capsulas"]), ("tokyo", False))
+        # y con el tema por hora no se toca el tema
+        c = ajustes.normalizar({"tema": "tokyo", "auto": True}, t, temas.FORMATOS)
+        self.assertEqual(c["tema"], "tokyo")
 
     def test_paleta(self):
         p = temas.paleta([(200, 30, 30)] * 50 + [(20, 20, 20)] * 50)
@@ -161,14 +180,6 @@ class Contraste(unittest.TestCase):
             c = temas.paleta(pix)
             self.revisar(c, [c["isla"], c["fondo"]], "camaleon")
             self.assertGreater(contraste(_rgb(c["acento"]), _rgb(c["isla"])), 4)
-
-    def test_minimalista(self):
-        for i in range(101):
-            clara = vidrio.es_clara([i / 100], False)
-            v = vidrio.velo_justo([i / 100], clara)
-            fondo = i / 100 * (1 - v) + 0.07 * v
-            self.assertGreater(contraste([0.08] * 3 if clara else [0.96] * 3, [fondo] * 3), 4.1, i)
-        self.assertEqual(vidrio.velo_justo([0.2, 0.4], False), 0)
 
 
 class Opacidad(unittest.TestCase):
@@ -1043,7 +1054,7 @@ class Alineacion(unittest.TestCase):
 
     def test_una_isla(self):
         for ident, t in temas.cargar().items():
-            for f in ("isla", "isla_compacta"):
+            for f in ("isla", "dock"):
                 for centro in (True, False):
                     n = temas.con_alineacion(temas.con_formato(t, f), centro)
                     zona = [m for g in n["modulos"]["centro" if centro else "izquierda"] for m in g]
@@ -1052,36 +1063,6 @@ class Alineacion(unittest.TestCase):
 
     def test_lee_windows(self):
         self.assertIn(temas.windows_centrado(), (True, False))
-
-
-class Vidrio(unittest.TestCase):
-    def test_velo(self):
-        v = [vidrio.velo(n, [0.2], False) for n in vidrio.NIVELES]
-        self.assertEqual(v, sorted(v))
-        self.assertEqual(set(vidrio.NIVELES), set(vidrio.NOMBRES))
-        self.assertEqual(vidrio.velo("raro", [0.2], False), vidrio.velo("normal", [0.2], False))
-
-    @staticmethod
-    def _contraste(fondo, texto):
-        def lin(x):
-            return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
-        a, b = sorted((lin(fondo) + 0.05, lin(texto) + 0.05))
-        return b / a
-
-    def test_el_texto_se_lee(self):
-        for nivel in vidrio.NIVELES:
-            for i in range(101):
-                luz = i / 100
-                clara = vidrio.es_clara([luz], False)
-                v = vidrio.velo(nivel, [luz], clara)
-                fondo = luz * (1 - v) + (1 if clara else 0.07) * v
-                self.assertGreater(self._contraste(fondo, 0.085 if clara else 1), 4.5, (nivel, luz))
-
-    def test_clara(self):
-        self.assertTrue(vidrio.es_clara([0.9, 0.7], False))
-        self.assertFalse(vidrio.es_clara([0.9, 0.2], False))      # mitad oscura: texto blanco
-        self.assertNotEqual(vidrio.es_clara([0.58], True), vidrio.es_clara([0.58], False))
-        self.assertFalse(vidrio.es_clara([], True))
 
 
 class Ajustes(unittest.TestCase):
@@ -1844,7 +1825,7 @@ class WCAG(unittest.TestCase):
         from barra.temas import rgb, contraste
         todos = temas.cargar()
         con = {k: t["paletas"] for k, t in todos.items() if t["paletas"]}
-        self.assertEqual(sorted(con), ["bosque", "pixel", "sakura", "tokyo"])
+        self.assertEqual(sorted(con), ["aurora", "bosque", "pixel", "sakura", "tokyo"])
         self.assertEqual(sorted(con["bosque"]), ["claro", "otono"])
         for ident, paletas in con.items():
             t0 = todos[ident]

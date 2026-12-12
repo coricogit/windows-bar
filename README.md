@@ -1,10 +1,21 @@
 # Barra de temas
 
-Barra de tareas para Windows 11 con 6 temas. Reemplaza a la de Windows sin cambiar archivos del
+Barra de tareas para Windows 11 con 7 temas. Reemplaza a la de Windows sin cambiar archivos del
 sistema ni inyectar código: solo la oculta mientras está abierta.
 
 ## Novedades
 
+- **2.0.0**: **rediseño**.
+  - **Aurora**, el tema nuevo (y el de fábrica): flotante y translúcida, con un filo de luz arriba y un resplandor que
+    toma el color del programa activo. También en *Aurora de día*.
+  - **Cápsulas**: fuera de las islas, el tiempo y los medidores, la bandeja con el sonido y la hora van cada uno en su
+    píldora (*Forma → Más*).
+  - **Medidores pequeños** de fábrica: tres barritas que se abren al pasar el ratón o cuando la carga sube.
+  - Al actualizar se pasa una vez a Aurora, con cápsulas y medidores pequeños (si no cambias de tema por hora); los
+    demás temas siguen en el menú.
+  - **Fuera**: los 15 temas retirados (y el vidrio líquido que solo usaban ellos), los formatos Islas compactas, Una isla
+    compacta, Pestaña, Dock pegado, Dock pequeño, Esquinas y Burbujas (pasan solos al que más se parece) y los estilos
+    de hora De agujas, Digital y Solo la hora.
 - **1.2.1**: **clave de firma nueva** para las actualizaciones (la anterior se perdió). Las copias con 1.2.0 o anteriores
   no se actualizan solas a esta: instálala a mano una vez con `Windows-Bar-Setup-1.2.1.exe`. Desde ahí vuelven a
   actualizarse solas.
@@ -143,7 +154,7 @@ Windows pulsada o eligiendo con las flechas, y descansa en modo juego. Con una v
 ## Buscador
 
 El campo «Buscar» junto a Inicio, Alt+Espacio o clic central en Inicio: escribe y pulsa Intro. En las barras estrechas
-(compacta, vertical, dock, burbujas) el campo es solo una lupa; se quita en *Funciones → Barra de búsqueda junto a Inicio*. Busca en las aplicaciones del menú Inicio (también las de
+(compacta, vertical, dock) el campo es solo una lupa; se quita en *Funciones → Barra de búsqueda junto a Inicio*. Busca en las aplicaciones del menú Inicio (también las de
 la Tienda y los juegos de Steam), en las páginas de Configuración (también por palabras: «volumen» da Sonido) y hace
 cuentas (`2*(3+4)`, `15% de 80`, `sqrt(2)`; Intro copia el resultado). La última fila busca el texto en tus archivos con
 el Explorador. También lleva a las ventanas abiertas (por programa o por título: «disc» → tu Discord, antes que
@@ -186,10 +197,8 @@ captura el sonido: lo lee de la sesión multimedia de Windows.
 ## Formatos
 
 En el menú (pestaña *Forma*), el formato cambia la forma de cada tema por separado: completa, flotante (píldora separada
-del borde), compacta (30 px), islas, islas compactas (36 px), una isla (todo junto en el centro), una isla compacta,
-pestaña (una isla pegada al borde), dock (iconos grandes que crecen bajo el ratón; 60 px), dock pegado (56 px), dock
-pequeño (cabe en los 48 px de Windows), esquinas (tres piezas pegadas al borde, las de los lados en las esquinas) o
-burbujas (cada programa en su círculo y el resto en píldoras).
+del borde), compacta (30 px), islas, una isla (todo junto en el centro) o dock (iconos grandes que crecen bajo el ratón;
+60 px). Fuera de las islas, *Cápsulas* (*Forma → Más*) pone cada grupo de la derecha en su píldora.
 *Esconderse → Se esconde sola* deja una rayita en el borde: la barra sale al llevar el ratón allí, y las ventanas
 maximizadas ocupan toda la pantalla.
 Las compactas agrandan el área de trabajo, y las ventanas maximizadas ganan ese espacio; al cerrar vuelve a su sitio.
@@ -265,8 +274,6 @@ Copia una carpeta de `temas` en `%LOCALAPPDATA%\barra-temas\temas`, cámbiale el
 `Fondo.qml` es opcional y debe tener `radio`, `desde` y `total`: en los formatos de islas se dibuja dentro de
 cada pieza (`barra.tema.dentro`), con esas esquinas y desde ese punto de la barra. Para verlos todos sin tocar nada: `py barra.pyw --vista CARPETA`.
 
-Para recuperar un tema quitado, muévelo de `temas-retirados` a `temas`.
-
 El icono de Windows sale de `logo` en `tema.json`: colores, redondez de cada esquina (`fuera`, `dentro`, `lados`) y `hueco`.
 
 ## Piezas
@@ -286,8 +293,7 @@ El icono de Windows sale de `logo` en `tema.json`: colores, redondez de cada esq
 - `barra/bandeja.py`: proceso aparte que recibe los iconos de la bandeja y los reenvía a Explorer.
 - `barra/vigilante.py`: proceso aparte que devuelve la barra de Windows si esta se cierra o se cuelga.
 - `barra/vista.py`: vista previa de las ventanas (miniaturas de DWM).
-- `barra/vidrio.py`: lectura del fondo de escritorio para los temas con `vidrio` o `adapta` (Liquid Glass y Camaleón
-  están en `temas-retirados`).
+- `barra/vidrio.py`: lectura del fondo de escritorio y el acrílico de los temas translúcidos.
 - `barra/iconos.py`: iconos adaptados al tema.
 - `barra/saltos.py`: listas de saltos (IApplicationResolver, IApplicationDocumentLists y CustomDestinations).
 - `barra/red.py`: Wi-Fi, conexión y batería. `qml/Calendario.qml`: el calendario. `barra/isla.py`: la isla dinámica.

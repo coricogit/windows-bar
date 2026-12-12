@@ -46,7 +46,7 @@ Item {
   // pasarlos a color no tienen .r .g .b (el velo salía negro).
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property string estilo: tema.indicador
-  readonly property real paso: tema.dock ? tema.icono + 16 : tema.burbujas ? alto : tema.compacto ? 32 : 42
+  readonly property real paso: tema.dock ? tema.icono + 16 : tema.compacto ? 32 : 42
   // Dock: los iconos crecen cuanto más cerca está el ratón, hacia dentro de la pantalla.
   readonly property real lupa: {
     if (!tema.dock || !lista || lista.ratonX < -500) return 1
@@ -58,20 +58,7 @@ Item {
   width: v ? alto : paso
   height: v ? paso : alto
 
-  // Burbujas: un círculo por botón; la activa, con aro del color de acento.
   Rectangle {
-    visible: tarea.tema.burbujas
-    anchors.centerIn: parent
-    width: Math.min(tarea.width, tarea.height) - 2; height: width
-    radius: tarea.tema.pixelado ? 0 : width / 2
-    color: raton.containsMouse || suelta.containsDrag ? Qt.lighter(tarea.c.isla, 1.25) : tarea.c.isla
-    border.width: tarea.activa ? 2 : 1
-    border.color: tarea.activa ? tarea.c.acento : tarea.abierta ? tarea.c.tenue : tarea.c.borde
-    opacity: tarea.abierta || raton.containsMouse ? 1 : 0.8
-    Behavior on color { ColorAnimation { duration: 140 } }
-  }
-  Rectangle {
-    visible: !tarea.tema.burbujas
     anchors { fill: parent; margins: tarea.tema.compacto ? 1 : 3 }
     radius: Math.min(Math.max(tema.radio, tema.radioBoton), 10)
     // Sin fondo oscuro detrás de los iconos: la ventana activa se ve por su raya, y al pasar el ratón
@@ -87,8 +74,8 @@ Item {
   Rectangle {
     id: llama
     visible: tarea.atencion && !tarea.activa
-    anchors { fill: parent; margins: tarea.tema.burbujas ? 1 : tarea.tema.compacto ? 1 : 3 }
-    radius: tarea.tema.burbujas ? (tarea.tema.pixelado ? 0 : width / 2) : Math.min(Math.max(tarea.tema.radio, tarea.tema.radioBoton), 10)
+    anchors { fill: parent; margins: tarea.tema.compacto ? 1 : 3 }
+    radius: Math.min(Math.max(tarea.tema.radio, tarea.tema.radioBoton), 10)
     color: tarea.c.atencion || "#E8912D"
     opacity: 0.55
     SequentialAnimation on opacity {

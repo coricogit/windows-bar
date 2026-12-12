@@ -11,7 +11,7 @@ CLAVES = ("tema", "auto", "formatos", "widgets", "sistema", "esconder", "animaci
 
 PREAJUSTES = {
     "sereno": {"nombre": "Sereno", "detalle": "Mínimo y sin widgets",
-               "tema": "minimo", "formato": "isla_compacta", "widgets": False, "sistema": False,
+               "tema": "minimo", "formato": "isla", "widgets": False, "sistema": False,
                "animaciones": "suaves", "prisma": False, "reloj_vivo": False, "anillo_reloj": False, "esconder": False},
     "productivo": {"nombre": "Productivo", "detalle": "Medidores y avisos en la hora",
                    "tema": "tokyo", "formato": "tema", "widgets": True, "sistema": True,
