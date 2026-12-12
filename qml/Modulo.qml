@@ -266,6 +266,27 @@ Loader {
         y: a ? a.y + a.height - (mod.tema.compacto ? 0 : 2) - height : 0
         radius: mod.tema.pixelado ? 0 : height / 2
         color: (mod.c.acento_grafico || mod.c.acento)          // una marca, no texto: basta 3:1
+        // La luz: un halo del mismo color alrededor de la raya (dos capas que se apagan hacia fuera).
+        // Late despacio mientras algún programa pide atención; si no, se queda quieto.
+        Item {
+          id: halo
+          z: -1
+          anchors.centerIn: parent
+          width: parent.width; height: parent.height
+          visible: !mod.tema.pixelado && !mod.tema.altoContraste
+          opacity: 1
+          Rectangle { anchors.centerIn: parent; width: parent.width + 6; height: parent.height + 4; radius: height / 2
+                      color: marca.color; opacity: 0.28 }
+          Rectangle { anchors.centerIn: parent; width: parent.width + 14; height: parent.height + 8; radius: height / 2
+                      color: marca.color; opacity: 0.10 }
+          SequentialAnimation on opacity {
+            running: barra.piden && barra.mover && marca.visible
+            loops: Animation.Infinite
+            onRunningChanged: if (!running) halo.opacity = 1
+            NumberAnimation { to: 0.25; duration: 900; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine }
+          }
+        }
       }
       property real ratonX: -1000          // en el dock: dónde está el ratón, para la lupa
       Item {

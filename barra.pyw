@@ -339,6 +339,7 @@ class Barra(QObject):
     seleccionCambio = Signal()
     tiempoCambio = Signal()
     actividadesCambio = Signal()
+    pidenCambio = Signal()
     _atajo = Signal(object)
     _tiempo = Signal(object)
     _ciudad = Signal(object)
@@ -439,6 +440,7 @@ class Barra(QObject):
         self.modos = modos.Modos(self, os.path.join(DATOS, "hoy.json"))
         # Isla dinámica (formato Isla): lo que está pasando, ordenado (barra/actividades.py), y su panel.
         self._actividades, self._panel_isla = [], None
+        self._piden = False             # algún programa pide atención: la línea de acento late
         for s in (self.cuentaCambio, self.musicaCambio, self.datosCambio, self.progresoCambio, self.concentracionCambio,
                   self.temaCambio, self.modos.cambio):
             s.connect(self._recalcular_actividades)
@@ -1239,6 +1241,7 @@ class Barra(QObject):
             self.actividadesCambio.emit()
 
     actividades = Property("QVariantList", lambda self: self._actividades, notify=actividadesCambio)
+    piden = Property(bool, lambda self: self._piden, notify=pidenCambio)
 
     @Slot(float, float)
     def abrir_isla(self, x, y):
@@ -1400,6 +1403,10 @@ class Barra(QObject):
                          "minimizada": bool(win.user32.IsIconic(h)), "pantalla": win.monitor_of(h), "atencion": h in piden,
                          "progreso": progreso.get(h), "marca": marcas.get(h, ""), "icono": self.almacen.url(self.almacen.de_ventana(h, exe))})
         self._ventanas_info = info
+        piden = any(i["atencion"] for i in info)
+        if piden != self._piden:
+            self._piden = piden
+            self.pidenCambio.emit()
         self._poner_progreso_reloj(info)
         tono = self.almacen.tono(next((i["icono"] for i in info if i["activa"]), "")) if self.ajustes["prisma"] else ""
         if tono != self._tono_activo:
