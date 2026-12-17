@@ -1991,6 +1991,11 @@ class Actividades(unittest.TestCase):
             self.assertEqual(set(a), {"id", "icono", "imagen", "texto", "titulo", "detalle", "parte", "tono"})
 
     def test_detalles(self):
+        mudo = actividades.juntar(microfono=["Discord"], micro_mudo=True)[0]
+        self.assertEqual((mudo["id"], mudo["tono"], mudo["texto"]), ("microfono", "alerta", "Micro silenciado · Discord"))
+        self.assertTrue(mudo["mudo"])
+        self.assertEqual(actividades.juntar(micro_mudo=True), [])          # silenciado sin nadie grabando: nada
+        self.assertNotIn("mudo", actividades.juntar(microfono=["Discord"])[0])
         mic = actividades.juntar(microfono=["Teams", "Discord", ""])[0]
         self.assertEqual((mic["texto"], mic["detalle"]), ("Micrófono · 2", "Teams, Discord"))
         sin = actividades.juntar(progreso={"estado": "indeterminado", "valor": 0, "nombre": "Copiar"})[0]

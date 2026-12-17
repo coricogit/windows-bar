@@ -12,6 +12,7 @@ panel con todas. Cada actividad es un diccionario que QML lee tal cual:
 """
 
 ORDEN = ("microfono", "cuenta", "foco", "descarga", "turbo", "modo", "musica")
+MIC_MUDO = "\uF781"
 MIC, RELOJ, LUNA, DESCARGA, RAYO, NOTA = "", "", "", "", "", ""
 
 
@@ -20,14 +21,20 @@ def _minutos(segundos):
     return f"{m // 60} h {m % 60:02d} min" if m >= 60 else f"{m} min"
 
 
-def juntar(microfono=(), cuenta=None, concentrado=False, progreso=None, modos=None, cancion=None):
+def juntar(microfono=(), cuenta=None, concentrado=False, progreso=None, modos=None, cancion=None, micro_mudo=False):
     """Las actividades que hay, en el orden de ORDEN.
 
     `microfono`: nombres de los programas que graban; `cuenta`: barra.cuenta; `progreso`: barra.progresoReloj;
-    `modos`: modos.estado; `cancion`: barra.cancion. Cualquiera puede faltar o venir vacío."""
+    `modos`: modos.estado; `cancion`: barra.cancion; `micro_mudo`: el micrófono está silenciado en Windows (o a 0)
+    mientras alguien graba: nadie te oye. Cualquiera puede faltar o venir vacío."""
     hay = []
     quien = [n for n in microfono or () if n]
-    if quien:
+    if quien and micro_mudo:
+        hay.append({"id": "microfono", "icono": MIC_MUDO, "imagen": "", "mudo": True,
+                    "texto": f"Micro silenciado · {quien[0]}" if len(quien) == 1 else "Micro silenciado",
+                    "titulo": "Micrófono silenciado", "detalle": ", ".join(quien) + (" lo usa" if len(quien) == 1 else " lo usan")
+                    + ", pero no te oye", "parte": -1, "tono": "alerta"})
+    elif quien:
         hay.append({"id": "microfono", "icono": MIC, "imagen": "", "texto": f"Micrófono · {quien[0]}" if len(quien) == 1 else f"Micrófono · {len(quien)}",
                     "titulo": "Micrófono en uso", "detalle": ", ".join(quien), "parte": -1, "tono": "aviso"})
     c = cuenta or {}

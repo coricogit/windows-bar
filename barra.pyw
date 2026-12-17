@@ -427,6 +427,7 @@ class Barra(QObject):
         self._buscador = self.atajo_buscar = None
         self._ventanas_info = []                 # las abiertas, para el buscador
         self._mic_antes = []                     # quién usaba el micrófono en la vuelta anterior
+        self._mic_mudo = False                   # y si, mientras, está silenciado en Windows (nadie te oye)
         self._cuenta, self._t_cuenta = None, None    # el temporizador
         self._apps_lista, self._apps_hora, self._apps_hilo, self._iconos_apps = [], 0.0, None, {}
         self._orden = {}            # cuándo se vio cada programa
@@ -783,7 +784,7 @@ class Barra(QObject):
             except Exception:
                 registrar("red")
         self._vuelta_red += 1
-        self._set_datos({**uso, "microfono": self._microfono(), "historia": dict(self._historia) if self.temas[self._elegido]["medidor"] == "onda" else {},
+        self._set_datos({**uso, "microfono": self._microfono(), "microMudo": self._mic_mudo, "historia": dict(self._historia) if self.temas[self._elegido]["medidor"] == "onda" else {},
                          "volumen": v[0] if v else 0, "silencio": v[1] if v else True, **self._red})
 
     def _microfono(self):
@@ -799,12 +800,42 @@ class Barra(QObject):
             p = programas.principal(e)
             quien.append(nombres.get(p.lower()) or os.path.splitext(os.path.basename(p))[0])
         quien = list(dict.fromkeys(quien))
+        self._mic_mudo = bool(quien) and self._micro_silenciado()
         for n in quien:
             if n not in self._mic_antes:
-                self._avisar({"icono": "", "tipo": "aviso", "importante": True, "titulo": "Micrófono en uso", "detalle": n,
-                              "hacer": lambda: os.startfile("ms-settings:privacy-microphone")})
+                if self._mic_mudo:           # empieza a grabar con el micro silenciado: no te oiría
+                    self._avisar({"icono": actividades.MIC_MUDO, "tipo": "error", "importante": True,
+                                  "titulo": "Micrófono silenciado", "detalle": f"{n} lo está usando, pero no te oye · Clic: activarlo",
+                                  "hacer": self.activar_micro})
+                else:
+                    self._avisar({"icono": actividades.MIC, "tipo": "aviso", "importante": True, "titulo": "Micrófono en uso", "detalle": n,
+                                  "hacer": lambda: os.startfile("ms-settings:privacy-microphone")})
         self._mic_antes = quien
         return quien
+
+    @staticmethod
+    def _micro_silenciado():
+        """El micrófono predeterminado, silenciado o con el volumen a 0."""
+        try:
+            n = control.nivel(control.ENTRADA)
+        except Exception:
+            registrar("micrófono silenciado")
+            return False
+        return bool(n) and (n[1] or n[0] == 0)
+
+    @Slot()
+    def activar_micro(self):
+        """Quita el silencio del micrófono (y, si estaba a 0, lo sube a la mitad); se ve al momento."""
+        try:
+            control.silenciar(False, control.ENTRADA)
+            n = control.nivel(control.ENTRADA)
+            if n and n[0] == 0:
+                control.poner_nivel(50, control.ENTRADA)
+        except Exception:
+            registrar("activar el micrófono")
+        self._mic_mudo = False
+        self._set_datos({**self._datos, "microMudo": False})
+        self._recalcular_actividades()
 
     @staticmethod
     def _texto_red(r):
@@ -1288,7 +1319,8 @@ class Barra(QObject):
         hay = []
         if self._es_isla():
             try:
-                hay = actividades.juntar(microfono=self._datos.get("microfono") or (), cuenta=self._get_cuenta(),
+                hay = actividades.juntar(microfono=self._datos.get("microfono") or (), micro_mudo=bool(self._datos.get("microMudo")),
+                                         cuenta=self._get_cuenta(),
                                          concentrado=self._concentrado, progreso=self._progreso_reloj,
                                          modos=self.modos._estado(), cancion=self._cancion)
             except Exception:
@@ -1321,7 +1353,10 @@ class Barra(QObject):
         elif ident == "descarga":
             self.ir_al_progreso()
         elif ident == "microfono":
-            os.startfile("ms-settings:privacy-microphone")
+            if que == "activar":
+                self.activar_micro()
+            else:
+                os.startfile("ms-settings:privacy-microphone")
         elif ident == "turbo":
             self.modos.turbo(False)
         elif ident == "modo":
