@@ -41,6 +41,8 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **2.1.7**: **Ajustes revisado**. «Restablecer» se ve en modo claro, «Color del botón Inicio» ya no se confunde
+  con «Botón Inicio», y las miniaturas de los temas se rehacen con la letra y los iconos nuevos.
 - **2.1.6**: **iconos nítidos y modo claro**. Todos los iconos se cargan al tamaño exacto al que se ven, y el menú
   de iconos ocultos muestra el icono de cada programa, grande y nítido. En modo claro, el micro, Juego, Turbo y
   Relax se leen. Los menús usan la letra de Windows con el corte de cada tamaño.
