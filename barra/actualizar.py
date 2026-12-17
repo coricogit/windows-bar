@@ -150,7 +150,9 @@ def preparar(ruta, suma):
     shutil.rmtree(nueva, ignore_errors=True)
     with zipfile.ZipFile(ruta) as z:
         for n in z.namelist():
-            if os.path.isabs(n) or ".." in n.replace("\\", "/").split("/") or ":" in n:
+            limpio = n.replace("\\", "/")
+            # desde Python 3.13, isabs("/x") es False en Windows: la barra inicial se mira aparte
+            if os.path.isabs(n) or limpio.startswith("/") or ".." in limpio.split("/") or ":" in n:
                 raise ValueError(f"nombre sospechoso: {n}")
         z.extractall(nueva)
     return nueva

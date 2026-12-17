@@ -288,6 +288,14 @@ FocusScope {
   readonly property var salida: { for (var i = 0; i < e.salidas.length; i++) if (e.salidas[i].predeterminado) return e.salidas[i]; return null }
   readonly property var entrada: { for (var i = 0; i < e.entradas.length; i++) if (e.entradas[i].predeterminado) return e.entradas[i]; return null }
   function corto(n) { var i = n.indexOf(" ("); return i > 0 ? n.substring(0, i) : n }
+  // El nombre que distingue un dispositivo: «Micrófono (HyperX Cloud)» → «HyperX Cloud», que «Micrófono»
+  // ya lo dice la sección; los demás, como corto().
+  function distintivo(n) {
+    var c = corto(n), i = n.indexOf(" (")
+    if (i > 0 && /^(micr[oó]fono|microphone|altavoces|speakers|auriculares|headphones)$/i.test(c))
+      return n.substring(i + 2).replace(/\)$/, "")
+    return c
+  }
   function tiempo(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2) }
 
   // Un modo: su icono y su nombre; el activo, lleno de su color.
@@ -298,17 +306,23 @@ FocusScope {
     property color marca: raiz.acento
     property bool activo
     property bool tenue: false
+    // Un interruptor (los automáticos): encendido, se tiñe de su color con una marca, sin llenarse,
+    // para no confundirse con el modo que está puesto.
+    property bool suave: false
+    readonly property bool lleno: activo && !suave
     signal pulsar()
     signal derecho()
     width: chF.implicitWidth + 20; height: 30
     radius: raiz.t.pixelado ? 0 : 15
-    color: activo ? marca : zch.containsMouse || activeFocus ? raiz.velo(0.14) : raiz.velo(0.07)
-    border.width: activeFocus ? 2 : activo ? 0 : 1
-    border.color: activeFocus ? raiz.c.texto : Qt.rgba(marca.r, marca.g, marca.b, tenue ? 0.25 : 0.55)
+    color: lleno ? marca : activo ? Qt.rgba(marca.r, marca.g, marca.b, zch.containsMouse ? 0.28 : 0.2)
+         : zch.containsMouse || activeFocus ? raiz.velo(0.14) : raiz.velo(0.07)
+    border.width: activeFocus ? 2 : lleno ? 0 : 1
+    border.color: activeFocus ? raiz.c.texto : Qt.rgba(marca.r, marca.g, marca.b, tenue ? 0.25 : activo ? 0.9 : 0.55)
     readonly property color sobre: Qt.lighter(marca, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
     activeFocusOnTab: true
-    Accessible.role: Accessible.Button
-    Accessible.name: texto + (activo ? ", activo" : "")
+    Accessible.role: suave ? Accessible.CheckBox : Accessible.Button
+    Accessible.checked: suave && activo
+    Accessible.name: texto + (activo && !suave ? ", activo" : "")
     Keys.onReturnPressed: ch.pulsar()
     Keys.onSpacePressed: ch.pulsar()
     Keys.onMenuPressed: ch.derecho()
@@ -316,8 +330,9 @@ FocusScope {
       id: chF
       anchors.centerIn: parent
       spacing: 6
-      Glifo { visible: ch.glifo !== ""; text: ch.glifo; font.pixelSize: 12; color: ch.activo ? ch.sobre : ch.marca; anchors.verticalCenter: parent.verticalCenter }
-      Texto { text: ch.texto; font.pixelSize: 12; font.bold: ch.activo; color: ch.activo ? ch.sobre : raiz.c.texto; anchors.verticalCenter: parent.verticalCenter }
+      Glifo { visible: ch.glifo !== ""; text: ch.glifo; font.pixelSize: 12; color: ch.lleno ? ch.sobre : ch.marca; anchors.verticalCenter: parent.verticalCenter }
+      Texto { text: ch.texto; font.pixelSize: 12; font.bold: ch.activo; color: ch.lleno ? ch.sobre : raiz.c.texto; anchors.verticalCenter: parent.verticalCenter }
+      Glifo { visible: ch.suave && ch.activo; text: "\uE73E"; font.pixelSize: 11; color: ch.marca; anchors.verticalCenter: parent.verticalCenter }
     }
     MouseArea {
       id: zch; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -502,10 +517,17 @@ FocusScope {
       Item {
         x: 14; y: 10; width: parent.width - 28; height: 18
         Texto { anchors.verticalCenter: parent.verticalCenter; text: raiz.e.silencio ? "Volumen · silenciado" : "Volumen"; font.bold: true }
+        // La salida ya va en la fila de debajo: aquí, silenciar o devolver el sonido de un clic.
         Texto {
           anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-          width: parent.width - 150; horizontalAlignment: Text.AlignRight
-          text: raiz.salida ? raiz.corto(raiz.salida.nombre) : "Sin salida de sonido"; color: raiz.c.tenue; font.pixelSize: 11
+          text: !raiz.salida ? "Sin salida de sonido" : raiz.e.silencio ? "Activar sonido" : "Silenciar"
+          color: raiz.salida ? raiz.acento : raiz.c.tenue; font.pixelSize: 11
+          Accessible.role: raiz.salida ? Accessible.Button : Accessible.StaticText; Accessible.name: text
+          MouseArea {
+            enabled: !!raiz.salida
+            anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
+            onClicked: control.silenciar()
+          }
         }
       }
       Deslizador {
@@ -520,7 +542,7 @@ FocusScope {
     }
     Fila {
       visible: raiz.enSonido
-      glifo: "\uE7F5"; texto: raiz.salida ? raiz.corto(raiz.salida.nombre) : "Elegir la salida"
+      glifo: "\uE7F5"; texto: raiz.salida ? raiz.distintivo(raiz.salida.nombre) : "Elegir la salida"
       derecha: (raiz.e.salidas.length > 1 ? raiz.e.salidas.length + " salidas" : "") + "  ›"
       onPulsar: control.pagina("sonido")
     }
@@ -574,7 +596,7 @@ FocusScope {
       Texto {
         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
         width: parent.width - 110; horizontalAlignment: Text.AlignRight
-        text: raiz.entrada ? raiz.corto(raiz.entrada.nombre) : ""; font.pixelSize: 11; color: raiz.c.tenue
+        text: raiz.entrada ? raiz.distintivo(raiz.entrada.nombre) : ""; font.pixelSize: 11; color: raiz.c.tenue; elide: Text.ElideRight
       }
     }
     Deslizador {
@@ -751,9 +773,9 @@ FocusScope {
       visible: raiz.portada
       width: parent.width
       spacing: 6
-      Chip { glifo: "\uE7FC"; texto: "Juego al abrir uno"; marca: raiz.colorModo("juego"); activo: raiz.m.auto.juego; onPulsar: modos.poner_auto("juego", !raiz.m.auto.juego) }
-      Chip { glifo: "\uE717"; texto: "Llamada con el micro"; marca: raiz.colorModo("llamada"); activo: raiz.m.auto.llamada; onPulsar: modos.poner_auto("llamada", !raiz.m.auto.llamada) }
-      Chip { glifo: "\uE708"; texto: "Relax de 22 a 6"; marca: raiz.colorModo("relax"); activo: raiz.m.auto.relax; onPulsar: modos.poner_auto("relax", !raiz.m.auto.relax) }
+      Chip { glifo: "\uE7FC"; texto: "Juego al abrir uno"; marca: raiz.colorModo("juego"); suave: true; activo: raiz.m.auto.juego; onPulsar: modos.poner_auto("juego", !raiz.m.auto.juego) }
+      Chip { glifo: "\uE717"; texto: "Llamada con el micro"; marca: raiz.colorModo("llamada"); suave: true; activo: raiz.m.auto.llamada; onPulsar: modos.poner_auto("llamada", !raiz.m.auto.llamada) }
+      Chip { glifo: "\uE708"; texto: "Relax de 22 a 6"; marca: raiz.colorModo("relax"); suave: true; activo: raiz.m.auto.relax; onPulsar: modos.poner_auto("relax", !raiz.m.auto.relax) }
       Chip {
         glifo: "\uE7BA"; tenue: true; marca: raiz.c.tenue
         texto: raiz.m.temperatura > 0 ? "Aviso GPU a " + raiz.m.temperatura + " °C" : "Sin aviso de temperatura"
