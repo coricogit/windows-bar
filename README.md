@@ -41,6 +41,15 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **2.1.2**: **más limpia y un aviso de micro silenciado**.
+  - **Micro silenciado**: si un programa (Discord, Teams...) usa el micrófono mientras está silenciado en Windows, el
+    icono de la bandeja se pone rojo y tachado, la isla lo dice y sale un aviso; un clic lo activa.
+  - **Dock**: sin rayas entre cápsulas, una sola señal de música en la isla, el micro del tamaño de los demás iconos,
+    la fecha no repite el día del anillo y el globo de avisos va a la altura de la hora.
+  - **Menús**: los automáticos de Modos son interruptores, Sonido no repite la salida y trae «Silenciar», Foco más
+    compacto, el Inicio con tu nombre en mayúscula y los anclados en dos líneas, y la luna del paisaje bien a la vista.
+    Con letras anchas (Tokyo), el texto de las tarjetas ya no se corta.
+  - **Actualizador**: rechaza también los archivos con rutas que empiezan por «/».
 - **2.1.1**: clave de firma nueva para las actualizaciones. Si tienes una versión anterior, reinstálala una vez con el
   comando de PowerShell; desde ahí se actualiza sola.
 - **2.1.0**: **un dock más sólido y menús nuevos**.
