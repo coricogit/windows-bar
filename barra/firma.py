@@ -17,9 +17,12 @@ import hashlib
 # clave: la nueva se añade en una versión firmada con la vieja.
 # La segunda llegó en 1.2.1 sin esa firma: la privada de la primera se perdió,
 # así que las copias anteriores a 1.2.1 se reinstalan a mano una vez.
+# La tercera llegó en 2.1.1, también sin esa firma: la privada de la segunda no estaba en el
+# equipo de publicar. Las copias anteriores a 2.1.1 se reinstalan a mano una vez (instalar.ps1).
 CLAVES = (
     "26cfea1f4cc24ab7585543d5fc8cb3f20c8f0c86877e416c15ee98f30250bf95",
     "af8f705b5a656505b63d4c7a3cf465a9e71c3b398b314e33e2d18e84e9d8579e",
+    "d795a251c9b0c7d46885c203297a683d14c91df8923f6923af77989219023901",
 )
 
 P = 2 ** 255 - 19
