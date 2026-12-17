@@ -266,7 +266,12 @@ Loader {
         height: mod.tema.compacto ? 3 : 4
         y: a ? a.y + a.height - (mod.tema.compacto ? 0 : 2) - height : 0
         radius: mod.tema.pixelado ? 0 : height / 2
-        color: (mod.c.acento_grafico || mod.c.acento)          // una marca, no texto: basta 3:1
+        // Con Prisma, del color del programa activo (el mismo que su halo): un solo color por programa,
+        // en vez del halo de su icono con la raya del acento de Windows encima. En los temas claros,
+        // más oscuro para que se distinga (una marca, no texto: basta 3:1).
+        readonly property string tono: mod.tema.prisma ? barra.tonoActivo : ""
+        color: tono === "" ? (mod.c.acento_grafico || mod.c.acento) : mod.tema.clara ? Qt.darker(tono, 1.7) : tono
+        Behavior on color { ColorAnimation { duration: 220 } }
         // La luz: un halo del mismo color alrededor de la raya (dos capas que se apagan hacia fuera).
         // Late despacio mientras algún programa pide atención; si no, se queda quieto.
         Item {

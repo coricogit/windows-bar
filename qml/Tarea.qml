@@ -86,35 +86,8 @@ Item {
       onFinished: llama.opacity = 0.55
     }
   }
-  // Prisma: la activa enciende un halo con el color de su icono, desde el borde de la pantalla. Seis
-  // óvalos superpuestos, cada vez más grandes y tenues, hacen de degradado (sin QtQuick.Shapes, que la
-  // copia instalada no lleva); recortados por el botón, solo asoma la mitad que da hacia dentro.
-  Item {
-    id: halo
-    readonly property bool encendido: !!tarea.tema.prisma && tarea.activa && tarea.abierta && tarea.tono !== ""
-    anchors.fill: parent
-    clip: true
-    visible: opacity > 0
-    opacity: encendido ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-    readonly property real ancho: (tarea.v ? tarea.height : tarea.width) * 1.1
-    readonly property real largo: (tarea.v ? tarea.width : tarea.height) * 1.15
-    readonly property real cx: !tarea.v ? tarea.width / 2 : tarea.tema.lado === "izquierda" ? 0 : tarea.width
-    readonly property real cy: tarea.v ? tarea.height / 2 : tarea.tema.lado === "arriba" ? 0 : tarea.height
-    Repeater {
-      model: [1.0, 0.84, 0.68, 0.52, 0.38, 0.24]
-      Rectangle {
-        readonly property real k: modelData
-        width: (tarea.v ? halo.largo : halo.ancho) * k
-        height: (tarea.v ? halo.ancho : halo.largo) * k
-        x: halo.cx - width / 2
-        y: halo.cy - height / 2
-        radius: Math.min(width, height) / 2
-        color: tarea.tono || "transparent"
-        opacity: 0.15
-      }
-    }
-  }
+  // Prisma (2.1.4): sin halo. El color del programa va solo en la raya de la activa (abajo y en la
+  // marca que se desliza, Modulo.qml): el halo de su icono con la raya encima eran dos manchas.
   readonly property bool elegida: esPrimaria && barra.seleccion === "t:" + clave
   onElegidaChanged: {
     if (!elegida) { barra.soltar(clave); return }
@@ -220,7 +193,11 @@ Item {
       width: tarea.tema.dock ? (indicador.resaltada ? 16 : 4) : (indicador.resaltada ? 24 : 6)
       height: tarea.tema.dock ? 4 : (tarea.tema.compacto ? 2 : 3) + (indicador.resaltada ? 1 : 0)
       radius: tarea.tema.pixelado ? 0 : height / 2
-      color: indicador.resaltada ? (tarea.c.acento_grafico || tarea.c.acento) : tarea.c.tenue      // una marca, no texto: basta 3:1 (temas.con_accesible)
+      // Con Prisma, la activa del color de su icono (más oscuro en los temas claros).
+      readonly property string tono: tarea.tema.prisma ? tarea.tono : ""
+      color: !indicador.resaltada ? tarea.c.tenue
+             : tono !== "" ? (tarea.tema.clara ? Qt.darker(tono, 1.7) : tono)
+             : (tarea.c.acento_grafico || tarea.c.acento)      // una marca, no texto: basta 3:1 (temas.con_accesible)
       Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
       Behavior on color { ColorAnimation { duration: 140 } }
     }

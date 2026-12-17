@@ -2722,7 +2722,7 @@ class Barra(QObject):
                       "opciones": [marca("Concentrarse durante el pomodoro", a["concentrar_pomodoro"], self._set_concentrar_pomodoro)]},
                      {"titulo": "En los botones", "tipo": "interruptores",
                       "ayuda": "Pasa el ratón por cada una para verla en la barra de arriba, con un ejemplo.",
-                      "opciones": [visible("Prisma: la ventana activa brilla con el color de su icono", "prisma", self._set_prisma),
+                      "opciones": [visible("Prisma: la raya de la ventana activa, del color de su icono", "prisma", self._set_prisma),
                                    visible("Progreso de descargas y copias", "progreso", self._set_progreso),
                                    visible("Marcas de los programas sobre su icono (mensajes sin leer…)", "marcas", self._set_marcas),
                                    visible("Pilas de ventanas: el icono se apila si hay varias", "pilas"),
