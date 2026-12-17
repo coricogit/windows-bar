@@ -41,6 +41,9 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **2.1.6**: **iconos nítidos y modo claro**. Todos los iconos se cargan al tamaño exacto al que se ven, y el menú
+  de iconos ocultos muestra el icono de cada programa, grande y nítido. En modo claro, el micro, Juego, Turbo y
+  Relax se leen. Los menús usan la letra de Windows con el corte de cada tamaño.
 - **2.1.5**: **la letra de Windows, como la usa Windows**. Todos los temas escriben en Segoe UI Variable a 12 px,
   en su corte «Small» (el de la barra de Windows; antes salía más delgada), y el volumen es el altavoz de Windows en
   todos. En el panel Modos, la descripción de Turbo ya no sale cortada.
