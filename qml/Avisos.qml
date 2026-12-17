@@ -25,11 +25,11 @@ FocusScope {
   Item {
     id: cabeza
     x: 16; y: 12; width: parent.width - 32; height: 28
-    Text { anchors.verticalCenter: parent.verticalCenter; text: "AVISOS"; color: raiz.c.tenue; font.family: raiz.t.fuente; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1 }
+    Text { anchors.verticalCenter: parent.verticalCenter; text: "AVISOS"; color: raiz.c.tenue; font.family: raiz.t.fuente; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true; font.letterSpacing: 1 }
     Text {
       visible: barra.historial.todos.length > 0
       anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-      text: "Quitar todos"; color: raiz.acento; font.family: raiz.t.fuente; font.pixelSize: 12
+      text: "Quitar todos"; color: raiz.acento; font.family: raiz.t.fuente; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
       MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: barra.historial.vaciar("") }
     }
   }

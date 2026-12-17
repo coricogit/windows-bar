@@ -86,7 +86,7 @@ Loader {
           id: num
           anchors.centerIn: parent
           text: barra.escritorio.n
-          font.pixelSize: 9
+          font.pixelSize: 9; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
           font.bold: true
           color: mod.c.acento.hslLightness > 0.55 ? "#000000" : "#FFFFFF"
         }
@@ -164,7 +164,7 @@ Loader {
             visible: campo.lupa === ""
             text: mod.tema.glifoBusqueda || ""
             font.family: "Segoe Fluent Icons"
-            font.pixelSize: Math.round(15 * campo.f)
+            font.pixelSize: Math.round(15 * campo.f); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
             font.bold: false
             color: campo.corto ? mod.c.texto : mod.c.tenue
           }
@@ -174,7 +174,7 @@ Loader {
             text: "Buscar"
             color: campo.win11 ? (campo.oscuro ? "#C5FFFFFF" : "#9E000000") : mod.c.tenue
             font.family: campo.win11 ? "Segoe UI Variable Text" : mod.tema.fuente
-            font.pixelSize: Math.round((campo.win11 ? 14 : mod.tema.tamano) * campo.f)
+            font.pixelSize: Math.round((campo.win11 ? 14 : mod.tema.tamano) * campo.f); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
             font.bold: false
           }
         }
@@ -220,7 +220,7 @@ Loader {
           id: mas
           anchors.centerIn: parent
           text: (lista.alFinal ? "−" : "+") + lista.sobran
-          font.pixelSize: 10
+          font.pixelSize: 10; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
           font.bold: true
           color: "#000000"
         }
@@ -515,7 +515,7 @@ Loader {
         Texto {
           anchors.centerIn: parent
           font.family: "Segoe Fluent Icons"
-          font.pixelSize: 14
+          font.pixelSize: 14; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
           font.bold: false
           color: mod.c.texto
           text: ""
@@ -530,7 +530,7 @@ Loader {
             id: cuantas
             anchors.centerIn: parent
             text: estanteBoton.e.n || 0
-            font.pixelSize: 9
+            font.pixelSize: 9; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
             font.bold: true
             color: Qt.lighter(parent.color, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
           }
@@ -581,7 +581,7 @@ Loader {
         Texto {
           anchors.centerIn: parent
           font.family: "Segoe Fluent Icons"
-          font.pixelSize: 13
+          font.pixelSize: 13; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
           font.bold: false
           color: mic.mudo ? (mod.c.alerta || mod.rojo) : mod.tema.clara ? mod.naranja : "#FFB14A"
           text: mic.mudo ? "\uF781" : "\uE720"
@@ -615,7 +615,7 @@ Loader {
         Texto {
           anchors.centerIn: parent
           font.family: "Segoe Fluent Icons"
-          font.pixelSize: 11
+          font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
           font.bold: false
           color: mod.c.texto
           text: mod.v ? (barra.bandejaAbierta ? "\uE70E" : "\uE70D") : (barra.bandejaAbierta ? "\uE70D" : "\uE70E")
@@ -730,7 +730,7 @@ Loader {
           anchors.centerIn: parent
           text: ""
           font.family: "Segoe Fluent Icons"
-          font.pixelSize: 13
+          font.pixelSize: 13; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
           font.bold: false
           color: mod.c.acento
         }
@@ -772,8 +772,8 @@ Loader {
           id: cronoFila
           anchors.centerIn: parent
           spacing: 4
-          Texto { visible: !mod.v; text: crono.c.pomodoro ? (crono.c.fase === "descanso" ? "☕" : "🍅") : "⏱"; font.pixelSize: 11; font.bold: false }
-          Texto { text: crono.c.texto || ""; font.pixelSize: mod.v ? 10 : 12; color: crono.c.hecho ? "#FFFFFF" : mod.c.texto }
+          Texto { visible: !mod.v; text: crono.c.pomodoro ? (crono.c.fase === "descanso" ? "☕" : "🍅") : "⏱"; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: false }
+          Texto { text: crono.c.texto || ""; font.pixelSize: mod.v ? 10 : 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); color: crono.c.hecho ? "#FFFFFF" : mod.c.texto }
         }
       }
       Aviso { texto: (crono.c.hecho ? "Hecho" : crono.c.fase === "descanso" ? "Descanso" : "Temporizador") + " · Clic: quitar"; fuente: zc }
@@ -890,7 +890,7 @@ Loader {
           anchors.verticalCenter: parent.verticalCenter
           text: vivo.a.icono || ""
           font.family: "Segoe Fluent Icons"
-          font.pixelSize: 15
+          font.pixelSize: 15; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
           font.bold: false
           color: vivo.marca
         }
@@ -900,7 +900,7 @@ Loader {
             text: vivo.a.titulo || ""
             width: Math.min(implicitWidth, 220)
             elide: Text.ElideRight
-            font.pixelSize: 12
+            font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
             font.bold: true
           }
           Texto {
@@ -908,7 +908,7 @@ Loader {
             text: vivo.a.detalle || ""
             width: Math.min(implicitWidth, 220)
             elide: Text.ElideRight
-            font.pixelSize: 11
+            font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
             font.bold: false
             color: mod.c.tenue
           }
@@ -927,7 +927,7 @@ Loader {
               id: textoAccion
               anchors.centerIn: parent
               text: modelData
-              font.pixelSize: 11
+              font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
               font.bold: true
               color: index === 0 ? (Qt.lighter(vivo.marca, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF") : mod.c.texto
             }
@@ -973,12 +973,12 @@ Loader {
           anchors.verticalCenter: parent.verticalCenter
           width: Math.min(170, Math.max(tituloM.implicitWidth, artistaM.implicitWidth, 90))
           spacing: 1
-          Texto { id: tituloM; width: parent.width; elide: Text.ElideRight; text: barra.cancion.titulo || ""; font.pixelSize: 12; font.bold: true }
+          Texto { id: tituloM; width: parent.width; elide: Text.ElideRight; text: barra.cancion.titulo || ""; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true }
           Item {
             width: parent.width; height: 12
             Texto { id: artistaM; anchors.left: parent.left; width: parent.width - tiempoM.implicitWidth - 6; elide: Text.ElideRight
-                    text: barra.cancion.artista || ""; font.pixelSize: 10; font.bold: false; color: mod.c.tenue }
-            Texto { id: tiempoM; anchors.right: parent.right; visible: vivo.duracion > 0; font.pixelSize: 10; font.bold: false; color: mod.c.tenue
+                    text: barra.cancion.artista || ""; font.pixelSize: 10; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: false; color: mod.c.tenue }
+            Texto { id: tiempoM; anchors.right: parent.right; visible: vivo.duracion > 0; font.pixelSize: 10; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: false; color: mod.c.tenue
                     text: vivo.minutos(vivo.posicion) + " / " + vivo.minutos(vivo.duracion) }
           }
           Rectangle {
@@ -999,7 +999,7 @@ Loader {
               color: zbm.containsMouse ? mod.velo(0.16) : "transparent"
               Accessible.role: Accessible.Button; Accessible.name: modelData[2]
               Accessible.onPressAction: barra.accion(modelData[0])
-              Texto { anchors.centerIn: parent; text: modelData[1]; font.family: "Segoe Fluent Icons"; font.pixelSize: 11; font.bold: false }
+              Texto { anchors.centerIn: parent; text: modelData[1]; font.family: "Segoe Fluent Icons"; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: false }
               MouseArea { id: zbm; anchors.fill: parent; hoverEnabled: true; onClicked: barra.accion(modelData[0]) }
             }
           }
@@ -1129,7 +1129,7 @@ Loader {
             anchors.centerIn: parent
             text: actividad.a.icono || ""
             font.family: "Segoe Fluent Icons"
-            font.pixelSize: actividad.medida ? 11 : 14
+            font.pixelSize: actividad.medida ? 11 : 14; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
             font.bold: false
             color: actividad.marca
           }
@@ -1156,7 +1156,7 @@ Loader {
           text: actividad.a.texto || ""
           width: Math.min(implicitWidth, 180)
           elide: Text.ElideRight
-          font.pixelSize: 12
+          font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
           font.bold: false
         }
         Row {             // un punto por cada una de las demás, de su color
@@ -1357,7 +1357,7 @@ Loader {
           font.family: "Segoe UI Variable Text"
           font.bold: true
           font.features: { "tnum": 1 }
-          font.pixelSize: Math.round((aroDia.dentro.length > 2 ? 9 : 11) * hora.f)
+          font.pixelSize: Math.round((aroDia.dentro.length > 2 ? 9 : 11) * hora.f); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
         }
         SequentialAnimation on opacity {
           running: !!aroDia.c.hecho
@@ -1400,7 +1400,7 @@ Loader {
                                       : hora.estilo === "una_linea" || hora.estilo === "pastilla" ? Math.max(14, mod.tema.tamano + 1)
                                       : hora.doble ? Math.max(16, mod.tema.tamano + 3) : Math.max(15, mod.tema.tamano + 2)) * hora.f))
           // Como en Windows: «Small» (8) hasta 12 px y «Text» (10,5) por encima (letra_de_windows pone Small a todo).
-          font.variableAxes: ({ "opsz": font.pixelSize > 12 ? 10.5 : 8 })
+          font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
         }
         Texto {
           visible: hora.conFecha
@@ -1417,7 +1417,7 @@ Loader {
           // La fecha, al menos 12 px (bajaba a 10).
           font.pixelSize: Math.max(hora.doble ? 11 : 12, Math.round((hora.estilo === "windows" ? 12
                                       : Math.max(13, mod.tema.tamano)) * hora.f))
-          font.variableAxes: ({ "opsz": font.pixelSize > 12 ? 10.5 : 8 })
+          font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
         }
       }
       }
@@ -1451,7 +1451,7 @@ Clic: calendario · Clic central: notificaciones"
           anchors.centerIn: parent
           text: sinVer.n > 9 ? "9+" : sinVer.n
           color: Qt.lighter(sinVer.color, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
-          font.family: "Segoe UI Variable Text"; font.pixelSize: 9; font.bold: true
+          font.family: "Segoe UI Variable Text"; font.pixelSize: 9; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true
         }
         MouseArea {
           anchors.fill: parent; anchors.margins: -3
@@ -1516,8 +1516,8 @@ Clic: calendario · Clic central: notificaciones"
                 id: filaE
                 anchors.centerIn: parent
                 spacing: 5
-                Texto { text: modelData.glifo; font.family: "Segoe Fluent Icons"; font.pixelSize: 12; font.bold: false; color: etq.marca }
-                Texto { text: modelData.texto; font.pixelSize: 12; font.features: { "tnum": 1 }; color: mod.c.texto }
+                Texto { text: modelData.glifo; font.family: "Segoe Fluent Icons"; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: false; color: etq.marca }
+                Texto { text: modelData.texto; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.features: { "tnum": 1 }; color: mod.c.texto }
               }
               Aviso {
                 texto: modelData.tipo === "modo" ? "Modo " + modelData.texto + (modelData.auto ? " (automático)" : "") + " · Clic: centro de mando"
@@ -1560,7 +1560,7 @@ Clic: calendario · Clic central: notificaciones"
         visible: mod.tema.clima === "emoji"
         text: barra.tiempo.icono
         font.family: "Segoe UI Emoji"
-        font.pixelSize: mod.tema.compacto ? 15 : 19
+        font.pixelSize: mod.tema.compacto ? 15 : 19; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
         color: mod.c.texto
       }
       Clima {
@@ -1578,7 +1578,7 @@ Clic: calendario · Clic central: notificaciones"
         x: mod.v ? (parent.width - width) / 2 : 12 + wid.ancho
         y: mod.v ? parent.height - height - 1 : (parent.height - height) / 2
         // Solo los grados: la descripción («Nublado») a 9 px no se leía; va en el aviso.
-        Texto { text: barra.tiempo.grados; color: mod.c.texto; font.pixelSize: mod.v ? 10 : 14 }
+        Texto { text: barra.tiempo.grados; color: mod.c.texto; font.pixelSize: mod.v ? 10 : 14; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }) }
       }
       Aviso { texto: "Widgets" + (barra.tiempo.hay ? " · " + barra.tiempo.ciudad + ": " + barra.tiempo.grados + ", " + barra.tiempo.texto : " · La ciudad del tiempo se elige en el menú"); fuente: zw }
       MouseArea {

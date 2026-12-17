@@ -59,7 +59,7 @@ FocusScope {
     id: cabeza
     x: 18; y: 12; width: parent.width - 36; height: 28
     Text { anchors.verticalCenter: parent.verticalCenter; text: "EN MARCHA"; color: raiz.c.tenue
-           font.family: raiz.t.fuente; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1 }
+           font.family: raiz.t.fuente; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true; font.letterSpacing: 1 }
   }
   Column {
     id: lista
@@ -73,7 +73,7 @@ FocusScope {
       wrapMode: Text.Wrap
       text: "Nada en marcha. Aquí salen la música, el temporizador, las descargas, el micrófono, Turbo y los modos."
       color: raiz.c.tenue
-      font.family: raiz.t.fuente; font.pixelSize: 13
+      font.family: raiz.t.fuente; font.pixelSize: 13; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
     }
     Repeater {
       model: raiz.todas
@@ -134,7 +134,7 @@ FocusScope {
             visible: !img.visible
             anchors.centerIn: parent
             text: tarjeta.a.icono || ""
-            font.family: "Segoe Fluent Icons"; font.pixelSize: tarjeta.primera ? 20 : 16
+            font.family: "Segoe Fluent Icons"; font.pixelSize: tarjeta.primera ? 20 : 16; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
             color: tarjeta.marca
           }
         }
@@ -149,7 +149,7 @@ FocusScope {
             text: tarjeta.a.titulo || ""
             elide: Text.ElideRight
             color: raiz.c.texto
-            font.family: raiz.t.fuente; font.pixelSize: tarjeta.primera ? 14 : 13; font.bold: true
+            font.family: raiz.t.fuente; font.pixelSize: tarjeta.primera ? 14 : 13; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true
           }
           Text {
             visible: text !== ""
@@ -157,7 +157,7 @@ FocusScope {
             text: tarjeta.a.detalle || ""
             wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
             color: raiz.c.tenue
-            font.family: raiz.t.fuente; font.pixelSize: 12
+            font.family: raiz.t.fuente; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
           }
           Rectangle {         // la barra: lo que lleva (o lo que lleva sonando la canción)
             readonly property real llena: tarjeta.musica ? (raiz.duracion > 0 ? raiz.posicion / raiz.duracion : -1)
@@ -171,7 +171,7 @@ FocusScope {
             visible: tarjeta.musica && raiz.duracion > 0
             text: raiz.minutos(raiz.posicion) + " / " + raiz.minutos(raiz.duracion)
             color: raiz.c.tenue
-            font.family: raiz.t.fuente; font.pixelSize: 11
+            font.family: raiz.t.fuente; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
           }
         }
         Row {
@@ -202,7 +202,7 @@ FocusScope {
                 text: modelData[1]
                 color: parent.principal ? raiz.sobre(tarjeta.marca) : raiz.c.texto
                 font.family: parent.glifo ? "Segoe Fluent Icons" : raiz.t.fuente
-                font.pixelSize: parent.glifo ? 13 : 12
+                font.pixelSize: parent.glifo ? 13 : 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
                 font.bold: !parent.glifo
               }
               MouseArea { id: zb; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

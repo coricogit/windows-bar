@@ -19,7 +19,7 @@ from PySide6.QtCore import QEasingCurve, QRect, QRectF, Qt, QVariantAnimation
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QLineEdit, QWidget
 
-from . import atencion, modos, registro, win
+from . import atencion, modos, registro, temas, win
 from .temas import luz
 
 ANCHO, CABEZA, FILA, MAX, MARGEN = 560, 56, 44, 8, 10
@@ -532,6 +532,7 @@ class Buscador(QWidget):
         c = self._col
         f = QFont(self._fuente)
         f.setPixelSize(round(17 * self._esc))
+        temas.letra_windows(f)
         self.entrada.setFont(f)
         self._listo = None
         self._ver_campo(self._t >= 0.5)
@@ -807,6 +808,7 @@ class Buscador(QWidget):
         f, peq = QFont(self._fuente), QFont(self._fuente)
         f.setPixelSize(14)
         peq.setPixelSize(11)
+        temas.letra_windows(f), temas.letra_windows(peq)
         if self._con_rapidos():
             self._pintar_rapidos(p, c, peq)
             if self.niveles:

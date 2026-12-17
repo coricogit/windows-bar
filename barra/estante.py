@@ -13,7 +13,7 @@ from PySide6.QtCore import QFileInfo, QMimeData, QPoint, QRect, QSize, Qt, QTime
 from PySide6.QtGui import QColor, QDrag, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import QFileIconProvider, QWidget
 
-from . import registro
+from . import registro, temas
 
 MAX = 24                       # cosas en el estante
 A_MEDIAS = (".crdownload", ".part", ".partial", ".tmp", ".download", ".opdownload")
@@ -282,6 +282,7 @@ class Vista(QWidget):
         f = QFont(self._fuente)
         f.setPixelSize(px)
         f.setBold(negrita)
+        temas.letra_windows(f)
         return f
 
     def paintEvent(self, e):

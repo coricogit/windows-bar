@@ -13,7 +13,7 @@ from PySide6.QtCore import QEasingCurve, QRect, QRectF, Qt, QTimer, QVariantAnim
 from PySide6.QtGui import QAccessible, QAccessibleEvent, QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
-from . import registro, win
+from . import registro, temas, win
 
 ALTO, MIN, MAX, DURA = 46, 150, 460, 3600
 SOMBRA = 8                       # margen alrededor de la píldora para la sombra
@@ -161,6 +161,7 @@ class Isla(QWidget):
     def _f(self, px, negrita=False, familia=None):
         f = QFont(familia or self._fuente)
         f.setPixelSize(round(px * getattr(self, "_escala", 1.0)))
+        temas.letra_windows(f)
         if negrita:
             f.setWeight(QFont.Weight.DemiBold)
         return f

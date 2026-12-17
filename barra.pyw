@@ -2096,10 +2096,28 @@ class Barra(QObject):
         self.bandejaCambio.emit()
 
     ocultos = Property(int, lambda self: self._ocultos, notify=bandejaCambio)
+    def _icono_programa(self, v, cuantos):
+        """El icono del programa (el que le da Windows, grande y nítido, como en el dock) para la ventanita de
+        iconos ocultos, o "" si ahí debe ir el que manda la app: si corre dentro de otro (Python, Java...),
+        si es de Windows (sus iconos cuentan algo: red, expulsar...) o si el programa pone más de uno."""
+        exe = v.get("exe") or ""
+        if not exe or cuantos.get(exe.lower(), 0) > 1 or os.path.basename(exe).lower() in ANFITRIONES \
+                or exe.lower().startswith(os.environ.get("WINDIR", "C:\\Windows").lower() + "\\"):
+            return ""
+        nombre = self.almacen.de_archivo(exe)
+        return self.almacen.url(nombre) if nombre else ""
+
+    def _bandeja_oculta(self):
+        todos = self._en_bandeja()
+        cuantos = {}
+        for _, v, _ in todos:
+            e = (v.get("exe") or "").lower()
+            cuantos[e] = cuantos.get(e, 0) + 1
+        return [{"key": k, "icono": v["icono"], "programa": self._icono_programa(v, cuantos),
+                 "tip": v["tip"] or programas.nombre(v["exe"])} for k, v, o in todos if o]
+
     # Los iconos tras la flecha, para la ventanita que sale hacia arriba (qml/Bandeja.qml).
-    bandejaOculta = Property("QVariantList", lambda self: [
-        {"key": k, "icono": v["icono"], "tip": v["tip"] or programas.nombre(v["exe"])}
-        for k, v, o in self._en_bandeja() if o], notify=bandejaCambio)
+    bandejaOculta = Property("QVariantList", _bandeja_oculta, notify=bandejaCambio)
 
     @Slot(float, float)
     def abrir_bandeja_arriba(self, x, y):

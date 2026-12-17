@@ -16,7 +16,7 @@ from PySide6.QtCore import QPointF, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
-from . import registro, win
+from . import registro, temas, win
 
 dwm = win.dwmapi
 ANCHO, ALTO, MARGEN, CABEZA, HUECO = 240, 150, 8, 28, 6
@@ -385,6 +385,7 @@ class Vista(QWidget):
         p.drawLine(QPointF(12, 1.5), QPointF(self.width() - 12, 1.5))
         f = QFont(self._fuente)
         f.setPixelSize(12)
+        temas.letra_windows(f)
         p.setFont(f)
         for i, t in enumerate(self._tarjetas):
             encima = i == self._encima

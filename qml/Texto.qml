@@ -3,7 +3,7 @@ import QtQuick
 Text {
   color: barra.tema.colores.texto
   font.family: barra.tema.fuente
-  font.pixelSize: barra.tema.tamano
+  font.pixelSize: barra.tema.tamano; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
   font.bold: barra.tema.negrita
   textFormat: Text.PlainText
   // Con poca opacidad, un contorno para que se lea sobre cualquier fondo.
