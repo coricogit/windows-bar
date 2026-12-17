@@ -32,6 +32,12 @@ BASE = {
 }
 
 
+# 2.1.5: la letra de Windows 11 en todos los temas (antes Bosque llevaba Cambria, Tokyo JetBrains Mono,
+# Sakura Yu Gothic y Píxel Consolas), y el altavoz de Windows en el volumen (sin glifos salía «♪ 64%»).
+# La del tema queda en «fuentePropia» por si algún día se quiere ofrecer.
+FUENTE_WINDOWS = "Segoe UI Variable Text"
+
+
 def cargar(raices=(RAIZ, PROPIOS)):
     """{id: tema}, en el orden en que se muestran. Un tema roto se salta."""
     out = {}
@@ -46,6 +52,7 @@ def cargar(raices=(RAIZ, PROPIOS)):
             t["colores"] = {**BASE["colores"], **d.get("colores", {})}
             t["modulos"] = {**BASE["modulos"], **d.get("modulos", {})}
             t["logo"] = {**BASE["logo"], **d.get("logo", {})}
+            t.update(fuentePropia=t["fuente"], fuente=FUENTE_WINDOWS, glifos=True)
         except (OSError, ValueError, TypeError, AttributeError) as e:
             print(f"tema {nombre}: {e}")
             continue
