@@ -123,8 +123,11 @@ Item {
     anchors.horizontalCenterOffset: !tarea.v ? 0 : tarea.tema.lado === "izquierda" ? -tarea.hacia : tarea.hacia
     transformOrigin: tarea.tema.dock ? tarea.origen : Item.Center
     width: tarea.tema.icono; height: tarea.tema.icono
-    // A su tamaño en pantalla (en el dock, al de la lupa): reducido una vez con buen filtro.
-    readonly property int lado: Math.ceil(tarea.tema.icono * (tarea.tema.dock ? 1 + tarea.tema.lupa : 1))
+    // A su tamaño exacto en pantalla (con la escala del monitor), reducido una vez con buen filtro: el
+    // dibujo por software lo reduce mal, así que en reposo no se carga más grande. Mientras la lupa lo
+    // agranda, al tamaño de la lupa (se reducía de ese a 34 px en reposo y quedaba blando).
+    readonly property int lado: Math.ceil(tarea.tema.icono * (tarea.tema.dock && tarea.lupa > 1.01 ? 1 + tarea.tema.lupa : 1)
+                                          * Screen.devicePixelRatio)
     sourceSize: Qt.size(lado, lado)
     source: tarea.icono === "" ? "" : tarea.icono + tarea.tema.estiloIconos
     smooth: !tarea.tema.pixelado
@@ -154,7 +157,7 @@ Item {
     Image {
       anchors.centerIn: parent
       width: parent.lado; height: parent.lado
-      sourceSize: Qt.size(36, 36)
+      sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
       source: tarea.marca
       smooth: !tarea.tema.pixelado
     }

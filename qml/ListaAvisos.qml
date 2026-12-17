@@ -47,7 +47,7 @@ Column {
         visible: (fila.a.imagen || "") !== ""
         x: 10; y: 13
         width: 22; height: 22
-        sourceSize: Qt.size(44, 44)
+        sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
         source: fila.a.imagen || ""
       }
       Text {

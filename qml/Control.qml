@@ -14,6 +14,10 @@ FocusScope {
   readonly property var c: t.colores
   readonly property var e: control.estado
   readonly property string estilo: barra.estiloPanel
+  // Los colores de estado (2.1.6): los vivos sobre fondo oscuro; en los temas claros, los de Windows 11 en
+  // modo claro (crítico y precaución), que se leen: el rojo y el ámbar de siempre salían pálidos.
+  readonly property color rojo: t.clara ? "#C42B1C" : "#FF6B6B"
+  readonly property color ambar: t.clara ? "#9D5D00" : "#FFB020"
   readonly property bool lista: estilo === "lista"
   readonly property real radio: t.pixelado ? 0 : Math.min(Math.max(t.radio, 10), 22)
   readonly property real r2: t.pixelado ? 0 : Math.max(6, radio - 6)
@@ -38,9 +42,9 @@ FocusScope {
   // urgencia, llamada el del texto y relax el ámbar de aviso; los propios, el segundo acento.
   function colorModo(id) {
     if (id === "foco") return acento
-    if (id === "juego") return "#FF6B6B"
+    if (id === "juego") return raiz.rojo
     if (id === "llamada") return c.texto
-    if (id === "relax") return "#FFB020"
+    if (id === "relax") return raiz.ambar
     if (id === "") return c.tenue
     return c.acento2 || acento
   }
@@ -190,7 +194,7 @@ FocusScope {
     Image {
       visible: dz.icono !== ""
       anchors.verticalCenter: parent.verticalCenter; x: 3
-      width: 24; height: 24; sourceSize: Qt.size(48, 48)
+      width: 24; height: 24; sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
       source: dz.icono; smooth: true; mipmap: true
       opacity: dz.valor === 0 ? 0.45 : 1
       MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: dz.glifoPulsado() }
@@ -462,7 +466,7 @@ FocusScope {
       visible: raiz.portada
       width: parent.width; height: 52
       radius: raiz.pil(height)
-      readonly property color rojo: "#FF6B6B"
+      readonly property color rojo: raiz.rojo
       color: raiz.m.turbo ? Qt.rgba(rojo.r, rojo.g, rojo.b, 0.16) : raiz.velo(0.07)
       border.width: raiz.m.turbo ? 1 : 0; border.color: rojo
       Rectangle {        // lo que le queda
@@ -633,7 +637,7 @@ FocusScope {
         x: 10; anchors.verticalCenter: parent.verticalCenter
         width: 52; height: 52
         source: raiz.cancion.portada || ""
-        sourceSize: Qt.size(104, 104)
+        sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
         fillMode: Image.PreserveAspectCrop
         visible: source != ""
       }
@@ -750,7 +754,7 @@ FocusScope {
         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
         text: (parent.r.cargando ? "⚡ " : "") + parent.r.bateria + " %"
         font.pixelSize: 16; font.bold: true
-        color: !parent.r.cargando && parent.r.bateria <= 15 ? "#FF6B6B" : raiz.c.texto
+        color: !parent.r.cargando && parent.r.bateria <= 15 ? raiz.rojo : raiz.c.texto
       }
       MouseArea { id: zr; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (raiz.disp.app) control.abrir(raiz.disp.app) }
     }
@@ -769,14 +773,14 @@ FocusScope {
         Cifra {
           width: carga.ancho
           valor: modelData[1] >= 0 ? modelData[1] + " %" : "–"; nombre: modelData[0]
-          marca: modelData[1] >= modelData[2] ? "#FF6B6B" : raiz.c.texto
+          marca: modelData[1] >= modelData[2] ? raiz.rojo : raiz.c.texto
         }
       }
       Cifra {
         visible: carga.conTemp
         width: carga.ancho
         valor: raiz.m.gpuTemp + " °C"; nombre: "GPU °C"
-        marca: raiz.m.gpuTemp >= 0 && raiz.m.temperatura > 0 && raiz.m.gpuTemp >= raiz.m.temperatura ? "#FF6B6B" : raiz.c.texto
+        marca: raiz.m.gpuTemp >= 0 && raiz.m.temperatura > 0 && raiz.m.gpuTemp >= raiz.m.temperatura ? raiz.rojo : raiz.c.texto
       }
     }
     Seccion { visible: raiz.portada; text: "AUTOMÁTICOS" }
@@ -844,7 +848,7 @@ FocusScope {
       }
       Chip {
         visible: !!raiz.borrador.id
-        glifo: "\uE74D"; texto: "Borrar"; marca: "#FF6B6B"
+        glifo: "\uE74D"; texto: "Borrar"; marca: raiz.rojo
         onPulsar: { modos.borrar_propio(raiz.borrador.id); control.pagina("") }
       }
     }
@@ -888,7 +892,7 @@ FocusScope {
         model: [5, 15, 25, 45]
         Chip { texto: modelData + " min"; onPulsar: modos.ejecutar(modelData + " min") }
       }
-      Chip { visible: !!barra.cuenta.texto; glifo: "\uE71A"; texto: "Parar"; marca: "#FF6B6B"; onPulsar: barra.parar_cuenta() }
+      Chip { visible: !!barra.cuenta.texto; glifo: "\uE71A"; texto: "Parar"; marca: raiz.rojo; onPulsar: barra.parar_cuenta() }
     }
     Fila {
       visible: raiz.e.pagina === "" && raiz.pest === "foco"

@@ -647,6 +647,11 @@ class Barra(QObject):
         # WCAG 2.1 AA: siempre lo último, sobre los colores finales. Con un tema de contraste
         # de Windows mandan sus colores, tal como los eligió la persona.
         t = temas.con_alto_contraste(t, self._contraste) if self._contraste else temas.con_accesible(t, self._detras(t))
+        # «clara» (la barra se ve clara: colores de estado oscuros, brillos más fuertes...) solo se calculaba con
+        # la barra translúcida: Original en modo claro al 100 % o Sakura quedaban como oscuras. Con texto oscuro,
+        # el fondo es claro.
+        if not t["clara"] and temas.luz(temas.rgb(t["colores"]["texto"])) < 0.2:
+            t = {**t, "clara": True}
         return self._con_retoques(t)
 
     def _detras(self, t):

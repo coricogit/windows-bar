@@ -125,7 +125,7 @@ FocusScope {
             visible: (tarjeta.a.imagen || "") !== "" && status === Image.Ready
             anchors.centerIn: parent
             width: tarjeta.medida ? parent.width * 0.5 : parent.width; height: width
-            sourceSize: Qt.size(104, 104)
+            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
             source: tarjeta.a.imagen || ""
             fillMode: Image.PreserveAspectCrop
             smooth: true

@@ -177,7 +177,7 @@ FocusScope {
             id: iconoRes
             visible: (modelData.icono || "") !== ""
             x: 10; anchors.verticalCenter: parent.verticalCenter
-            width: 24; height: 24; sourceSize: Qt.size(48, 48)
+            width: 24; height: 24; sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
             source: modelData.icono || ""
           }
           Text {
@@ -220,7 +220,7 @@ FocusScope {
           Image {
             anchors.horizontalCenter: parent.horizontalCenter; y: 10
             width: 32; height: 32
-            sourceSize: Qt.size(64, 64)
+            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
             source: modelData.icono || ""
             smooth: true; mipmap: true
           }
@@ -297,7 +297,7 @@ FocusScope {
             id: iconoRec
             visible: (modelData.icono || "") !== ""
             x: 10; anchors.verticalCenter: parent.verticalCenter
-            width: 22; height: 22; sourceSize: Qt.size(44, 44)
+            width: 22; height: 22; sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
             source: modelData.icono || ""; smooth: true; mipmap: true
           }
           Insignia { visible: !iconoRec.visible; x: 8; anchors.verticalCenter: parent.verticalCenter; glifo: "\uE8A5"; lado: 26 }

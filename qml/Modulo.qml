@@ -8,6 +8,11 @@ Loader {
   property real alto: 40
   property real limite: 600
   readonly property var c: tema.colores
+  // Los colores de estado: vivos sobre fondo oscuro; en los temas claros, los de Windows 11 en modo claro
+  // (el rojo, el ámbar y el naranja de siempre salían pálidos sobre fondo claro).
+  readonly property color rojo: tema.clara ? "#C42B1C" : "#FF6B6B"
+  readonly property color ambar: tema.clara ? "#9D5D00" : "#FFB020"
+  readonly property color naranja: tema.clara ? "#B34E00" : "#FF9926"
   // El color del texto, muy transparente (ver Tarea.qml: velo).
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property bool v: tema.vertical
@@ -561,7 +566,7 @@ Loader {
           anchors.centerIn: parent
           width: Math.min(parent.width - 4, 22); height: width
           radius: mod.tema.pixelado ? 0 : width / 2
-          readonly property color tono: mic.mudo ? (mod.c.alerta || "#E5484D") : "#FF9926"
+          readonly property color tono: mic.mudo ? (mod.c.alerta || "#E5484D") : mod.naranja
           color: Qt.rgba(tono.r, tono.g, tono.b, zmic.containsMouse ? 0.32 : mic.mudo ? 0.26 : 0.2)
           border.width: mic.mudo ? 1 : 0
           border.color: tono
@@ -578,7 +583,7 @@ Loader {
           font.family: "Segoe Fluent Icons"
           font.pixelSize: 13
           font.bold: false
-          color: mic.mudo ? (mod.c.alerta || "#FF6B6B") : "#FFB14A"
+          color: mic.mudo ? (mod.c.alerta || mod.rojo) : mod.tema.clara ? mod.naranja : "#FFB14A"
           text: mic.mudo ? "\uF781" : "\uE720"
         }
         Aviso { texto: mic.mudo ? "Micrófono silenciado: " + parent.quien.join(", ") + " no te oye · Clic: activarlo"
@@ -650,7 +655,7 @@ Loader {
           Image {
             anchors.centerIn: parent
             width: 16; height: 16
-            sourceSize: Qt.size(16, 16)
+            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
             source: model.icono === "" ? "" : model.icono + mod.tema.estiloBandeja
             opacity: model.oculto ? 0.75 : 1
             smooth: !mod.tema.pixelado
@@ -815,7 +820,7 @@ Loader {
       Image {
         anchors.centerIn: parent
         width: 16; height: 16
-        sourceSize: Qt.size(32, 32)
+        sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
         source: progresoReloj.p.icono || ""
       }
       Aviso { texto: (progresoReloj.p.nombre || "") + " · " + (progresoReloj.p.estado === "indeterminado" ? "trabajando"
@@ -876,7 +881,7 @@ Loader {
           visible: (vivo.a.imagen || "") !== ""
           anchors.verticalCenter: parent.verticalCenter
           width: 20; height: 20
-          sourceSize: Qt.size(40, 40)
+          sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
           source: vivo.a.imagen || ""
           smooth: true
         }
@@ -940,7 +945,7 @@ Loader {
           visible: (barra.cancion.portada || "") !== ""
           anchors.verticalCenter: parent.verticalCenter
           width: 22; height: 22
-          sourceSize: Qt.size(44, 44)
+          sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
           source: barra.cancion.portada || ""
           fillMode: Image.PreserveAspectCrop
           smooth: true
@@ -1114,7 +1119,7 @@ Loader {
             visible: (actividad.a.imagen || "") !== "" && status === Image.Ready
             anchors.centerIn: parent
             width: actividad.medida ? 14 : 22; height: width
-            sourceSize: Qt.size(44, 44)
+            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
             source: actividad.a.imagen || ""
             fillMode: Image.PreserveAspectCrop
             smooth: true
@@ -1464,9 +1469,9 @@ Clic: calendario · Clic central: notificaciones"
       width: visible ? filaEtq.implicitWidth + 16 : 0
       height: visible ? mod.alto : 0
       function color(e) {
-        if (e.tipo === "carga") return "#FF6B6B"
-        if (e.tipo === "turbo") return "#FF6B6B"
-        return ({ foco: mod.c.acento_grafico || mod.c.acento, juego: "#FF6B6B", llamada: mod.c.texto, relax: "#FFB020" })[e.modo]
+        if (e.tipo === "carga") return mod.rojo
+        if (e.tipo === "turbo") return mod.rojo
+        return ({ foco: mod.c.acento_grafico || mod.c.acento, juego: mod.rojo, llamada: mod.c.texto, relax: mod.ambar })[e.modo]
                || mod.c.acento2 || mod.c.acento
       }
       // Todas en una sola cápsula (2.1), con una raya fina entre ellas: «Juego | 59:56» en vez de dos.

@@ -88,7 +88,7 @@ FocusScope {
       source: pieza.imagen
       width: parent.width - Math.round(12 * esc); height: parent.height - Math.round(12 * esc)
       fillMode: Image.PreserveAspectFit
-      sourceSize: Qt.size(width * 2, height * 2)
+      sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
       smooth: true; mipmap: true
       asynchronous: true
     }
