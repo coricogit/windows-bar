@@ -41,6 +41,13 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **2.1.3**: **la vista previa, renovada, y la bandeja nítida**.
+  - **Música en la vista previa**: al pasar el ratón por Spotify, Chrome, Edge... (el programa que pone la música),
+    una fila con la canción y anterior, pausa o seguir y siguiente.
+  - **Vista previa a juego con los menús**: esquinas redondeadas, borde suave, el icono del programa junto al título,
+    la ventana bajo el ratón en cápsula y la X y la chincheta en su círculo.
+  - **Iconos ocultos nítidos**: los iconos de la bandeja se ven a su tamaño real, sin estirarlos (antes salían
+    grandes y pixelados).
 - **2.1.2**: **más limpia y un aviso de micro silenciado**.
   - **Micro silenciado**: si un programa (Discord, Teams...) usa el micrófono mientras está silenciado en Windows, el
     icono de la bandeja se pone rojo y tachado, la isla lo dice y sale un aviso; un clic lo activa.
