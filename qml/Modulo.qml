@@ -1394,6 +1394,8 @@ Loader {
           font.pixelSize: Math.max(hora.doble ? 13 : 14, Math.round((hora.estilo === "windows" ? 12
                                       : hora.estilo === "una_linea" || hora.estilo === "pastilla" ? Math.max(14, mod.tema.tamano + 1)
                                       : hora.doble ? Math.max(16, mod.tema.tamano + 3) : Math.max(15, mod.tema.tamano + 2)) * hora.f))
+          // Como en Windows: «Small» (8) hasta 12 px y «Text» (10,5) por encima (letra_de_windows pone Small a todo).
+          font.variableAxes: ({ "opsz": font.pixelSize > 12 ? 10.5 : 8 })
         }
         Texto {
           visible: hora.conFecha
@@ -1410,6 +1412,7 @@ Loader {
           // La fecha, al menos 12 px (bajaba a 10).
           font.pixelSize: Math.max(hora.doble ? 11 : 12, Math.round((hora.estilo === "windows" ? 12
                                       : Math.max(13, mod.tema.tamano)) * hora.f))
+          font.variableAxes: ({ "opsz": font.pixelSize > 12 ? 10.5 : 8 })
         }
       }
       }

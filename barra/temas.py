@@ -32,6 +32,14 @@ BASE = {
 }
 
 
+# 2.1.5: la letra de la barra de Windows 11 en todos los temas: Segoe UI Variable, a 12 px y sin negrita
+# (antes Bosque llevaba Cambria a 14, Tokyo JetBrains Mono, Sakura Yu Gothic a 14 y Píxel Consolas a 15 en
+# negrita), con el tamaño óptico de Windows (barra.pyw, letra_de_windows), y el altavoz de Windows en el
+# volumen (sin glifos salía «♪ 64%»). Lo del tema queda en «fuentePropia», «tamanoPropio» y «negritaPropia».
+FUENTE_WINDOWS = "Segoe UI Variable"
+TAMANO_WINDOWS = 12
+
+
 def cargar(raices=(RAIZ, PROPIOS)):
     """{id: tema}, en el orden en que se muestran. Un tema roto se salta."""
     out = {}
@@ -46,6 +54,8 @@ def cargar(raices=(RAIZ, PROPIOS)):
             t["colores"] = {**BASE["colores"], **d.get("colores", {})}
             t["modulos"] = {**BASE["modulos"], **d.get("modulos", {})}
             t["logo"] = {**BASE["logo"], **d.get("logo", {})}
+            t.update(fuentePropia=t["fuente"], tamanoPropio=t["tamano"], negritaPropia=t["negrita"],
+                     fuente=FUENTE_WINDOWS, tamano=TAMANO_WINDOWS, negrita=False, glifos=True)
         except (OSError, ValueError, TypeError, AttributeError) as e:
             print(f"tema {nombre}: {e}")
             continue

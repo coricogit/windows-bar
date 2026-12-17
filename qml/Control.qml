@@ -479,8 +479,9 @@ FocusScope {
         Texto {
           width: parent.width
           font.pixelSize: 11; color: raiz.c.tenue
-          text: raiz.m.turbo ? (raiz.m.turboQueda >= 0 ? "Quedan " + raiz.reloj(raiz.m.turboQueda) + " · luego vuelve tu plan" : "Hasta que lo quites")
-                             : "Máximo rendimiento, luego tu plan"
+          // Cortas: al lado de la duración y el interruptor no cabía «Máximo rendimiento, luego tu plan».
+          text: raiz.m.turbo ? (raiz.m.turboQueda >= 0 ? "Quedan " + raiz.reloj(raiz.m.turboQueda) + ", luego tu plan" : "Hasta que lo quites")
+                             : "A tope, luego tu plan"
         }
       }
       Chip {
