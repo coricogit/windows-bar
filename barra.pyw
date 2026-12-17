@@ -3377,15 +3377,19 @@ class Reemplazo(QObject):
         try:
             if vivo and not quiere:
                 self.teclas.stdin.close()
-            elif vivo:
-                self.teclas.stdin.write(("si\n" if self.barra._animar else "no\n")
-                                        + ("inicio si\n" if self.barra.ajustes["inicio"] == "barra" else "inicio no\n"))
-                self.teclas.stdin.flush()
-            elif quiere and self._fallos_teclas <= 2:
+                return
+            if not vivo and quiere and self._fallos_teclas <= 2:
                 if self.teclas is not None and self.teclas.returncode:
                     self._fallos_teclas += 1
                 self.teclas = lanzar(os.path.join(AQUI, "barra", "atajos.py"))
                 threading.Thread(target=self._leer, args=(self.teclas, self.barra._atajo), daemon=True).start()
+                vivo = True
+            if vivo:
+                # Siempre su estado, también nada más lanzarlo: antes solo se le decía al cambiar algo, y
+                # hasta entonces la tecla Windows sola abría el Inicio de Windows y no el de la barra.
+                self.teclas.stdin.write(("si\n" if self.barra._animar else "no\n")
+                                        + ("inicio si\n" if self.barra.ajustes["inicio"] == "barra" else "inicio no\n"))
+                self.teclas.stdin.flush()
         except (OSError, ValueError):
             pass
 

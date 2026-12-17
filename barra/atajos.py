@@ -28,6 +28,7 @@ MODIFICADORES = (WIN_IZQ, WIN_DER, MAYUS, CTRL, ALT, 0xA0, 0xA1, 0xA2, 0xA3, 0xA
 ATRAS, ADELANTE = (0x25, 0x26), (0x27, 0x28, 0x09)      # izquierda y arriba; derecha, abajo y tabulador
 INTRO, ESPACIO, ESC, MENU = 0x0D, 0x20, 0x1B, 0x5D
 NADIE = 0xE8              # tecla sin asignar: evita que al soltar Windows se abra Inicio
+MARCA = 0x4241            # en dwExtraInfo de las teclas que mete este proceso: el gancho las deja pasar
 ESPERA = 6                # segundos eligiendo con las flechas sin tocar nada
 WM_INPUT, WM_TIMER, WM_CLOSE, WM_DESTROY = 0xFF, 0x113, 0x10, 0x2
 
@@ -149,6 +150,7 @@ class Atajos:
     def __init__(self, salida):
         self.logica, self.salida = Logica(), salida
         self.gancho, self.activo, self.hwnd = None, True, None
+        self.win_abajo = False      # la tecla Windows, pulsada ahora (por la entrada en bruto)
         self.cola = queue.Queue()
         self._hook, self._proc = HOOKPROC(self._tecla), WNDPROC(self._mensaje)
 
@@ -194,15 +196,20 @@ class Atajos:
     def _tecla(self, n, wp, lp):
         if n == 0 and self.activo:
             k = ctypes.cast(lp, ctypes.POINTER(KBD)).contents
-            if k.vk != NADIE:
+            if k.vk != NADIE and k.extra != MARCA:
                 win = pulsada(WIN_IZQ) or pulsada(WIN_DER)
                 tragar, aviso = self.logica.tecla(k.vk, not k.flags & 0x80, win, pulsada(MAYUS), pulsada(CTRL),
                                                   pulsada(ALT), time.monotonic())
                 if aviso:
                     self.cola.put(aviso)
-                    if aviso.get("op") == "inicio":          # que Windows no abra también el suyo
-                        user32.keybd_event(NADIE, 0, 0, 0)
-                        user32.keybd_event(NADIE, 0, 2, 0)
+                    if aviso.get("op") == "inicio":
+                        # Que Windows no abra también el suyo: se retiene el soltar de Windows, se mete una
+                        # tecla sin asignar y después se suelta Windows. Si la tecla sin asignar fuera
+                        # detrás (como antes), Windows 11 ya habría visto la tecla sola y abriría su Inicio.
+                        user32.keybd_event(NADIE, 0, 0, MARCA)
+                        user32.keybd_event(NADIE, 0, 2, MARCA)
+                        user32.keybd_event(k.vk, 0, 3, MARCA)          # soltar (2), tecla extendida (1)
+                        return 1
                 if tragar:
                     if win and not k.flags & 0x80:
                         user32.keybd_event(NADIE, 0, 0, 0)
@@ -215,9 +222,15 @@ class Atajos:
             r, tam = RAWKEYBOARD(), w.UINT(ctypes.sizeof(RAWKEYBOARD))
             if user32.GetRawInputData(lp, 0x10000003, ctypes.byref(r), ctypes.byref(tam), 24) not in (0, 0xFFFFFFFF, -1):
                 if r.vk in (WIN_IZQ, WIN_DER) and not r.flags & 1:
-                    if not self.gancho:          # recién pulsada (no la repetición de tenerla pulsada)
+                    # Recién pulsada (no la repetición de tenerla pulsada). Antes se miraba si quedaba el
+                    # gancho de la vez anterior: al pulsarla dos veces seguidas la segunda no contaba y
+                    # salía el Inicio de Windows en vez del de la barra.
+                    if not self.win_abajo:
                         self.logica.win_solo = True
+                    self.win_abajo = True
                     self.poner()
+                elif r.vk in (WIN_IZQ, WIN_DER):
+                    self.win_abajo = False
         elif msg == WM_TIMER:
             self.revisar()
         elif msg == WM_CLOSE:
