@@ -114,8 +114,9 @@ Rectangle {
     }
   }
 
+  // En el dock no hay raya: las cápsulas ya separan los bloques, y una raya entre dos sobraba.
   Rectangle {          // con Prisma, un punto en vez de la raya
-    visible: grupo.linea
+    visible: grupo.linea && !grupo.tema.dock
     readonly property bool punto: !!grupo.tema.prisma && !grupo.tema.dock      // en el dock, siempre la raya
     width: punto ? 4 : grupo.v ? grupo.alto * 0.5 : 1
     height: punto ? 4 : grupo.v ? 1 : grupo.alto * 0.5

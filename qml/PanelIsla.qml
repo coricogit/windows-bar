@@ -22,6 +22,8 @@ FocusScope {
     if (a.id === "musica")
       return [["anterior", "", "Anterior", true], ["pausa", barra.cancion.sonando ? "" : "", "Pausa o seguir", true],
               ["siguiente", "", "Siguiente", true]]
+    if (a.id === "microfono" && a.mudo)          // silenciado mientras alguien graba: activarlo, lo primero
+      return [["activar", "Activar", "Activar el micrófono", false], ["ajustes", "Privacidad", "Abrir la privacidad del micrófono", false]]
     return ({ cuenta: [["parar", "Parar", "Parar el temporizador", false]],
               foco: [["salir", "Salir", "Salir de la concentración", false]],
               descarga: [["ir", "Ir", "Ir al programa", false]],

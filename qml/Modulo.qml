@@ -546,30 +546,47 @@ Loader {
       Item {           // micrófono en uso (barra/audio.py): solo mientras algún programa graba
         id: mic
         readonly property var quien: barra.datos.microfono || []
+        // Silenciado en Windows mientras un programa graba: en rojo, tachado y latiendo; clic, activarlo.
+        readonly property bool mudo: !!barra.datos.microMudo
         visible: quien.length > 0
         x: rejilla.px(estanteBoton.visible ? 1 : 0); y: rejilla.py(estanteBoton.visible ? 1 : 0)
         width: rejilla.celda
         height: mod.v ? width : mod.alto
-        Rectangle {
+        Rectangle {          // a la medida de los iconos de la bandeja (antes, casi el doble)
           anchors.centerIn: parent
-          width: parent.width - 4; height: width
+          width: Math.min(parent.width - 4, 22); height: width
           radius: mod.tema.pixelado ? 0 : width / 2
-          color: Qt.rgba(1, 0.6, 0.15, zmic.containsMouse ? 0.32 : 0.2)
+          readonly property color tono: mic.mudo ? (mod.c.alerta || "#E5484D") : "#FF9926"
+          color: Qt.rgba(tono.r, tono.g, tono.b, zmic.containsMouse ? 0.32 : mic.mudo ? 0.26 : 0.2)
+          border.width: mic.mudo ? 1 : 0
+          border.color: tono
+          SequentialAnimation on opacity {
+            running: mic.mudo && mic.visible && barra.mover
+            loops: Animation.Infinite
+            onRunningChanged: if (!running) parent.opacity = 1
+            NumberAnimation { to: 0.45; duration: 700; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
+          }
         }
         Texto {
           anchors.centerIn: parent
           font.family: "Segoe Fluent Icons"
           font.pixelSize: 13
           font.bold: false
-          color: "#FFB14A"
-          text: ""
+          color: mic.mudo ? (mod.c.alerta || "#FF6B6B") : "#FFB14A"
+          text: mic.mudo ? "\uF781" : "\uE720"
         }
-        Aviso { texto: "Usando el micrófono: " + parent.quien.join(", "); fuente: zmic }
+        Aviso { texto: mic.mudo ? "Micrófono silenciado: " + parent.quien.join(", ") + " no te oye · Clic: activarlo"
+                                : "Usando el micrófono: " + parent.quien.join(", "); fuente: zmic }
+        Accessible.role: Accessible.Button
+        Accessible.name: mic.mudo ? "Micrófono silenciado. Pulsar para activarlo" : "Micrófono en uso: " + quien.join(", ")
+        Accessible.onPressAction: if (mic.mudo) barra.activar_micro(); else barra.accion("microfono")
         MouseArea {
           id: zmic
           anchors.fill: parent
           hoverEnabled: true
-          onClicked: barra.accion("microfono")
+          cursorShape: Qt.PointingHandCursor
+          onClicked: if (mic.mudo) barra.activar_micro(); else barra.accion("microfono")
         }
       }
       Item {           // la flecha de los iconos ocultos
@@ -1022,7 +1039,7 @@ Loader {
       // Lo que ya se ve en el dock no se repite aquí: el micro tiene su icono, el temporizador el anillo
       // de la hora y el modo y el Turbo su cápsula junto al reloj. El panel de la isla los sigue listando.
       readonly property var todas: (barra.actividades || []).filter(function(x) {
-        if (x.id === "microfono") return !(barra.datos.microfono || []).length
+        if (x.id === "microfono") return !!x.mudo || !(barra.datos.microfono || []).length
         if (x.id === "cuenta") return !hora.conAro
         if (x.id === "turbo" || x.id === "modo") return !etiquetasReloj.visible
         return true
@@ -1060,6 +1077,8 @@ Loader {
         x: 12
         spacing: 7
         Item {
+          // Con música, las barritas ya dicen que suena: sin la nota delante (eran dos iconos seguidos).
+          visible: actividad.a.id !== "musica" || !!actividad.a.imagen
           anchors.verticalCenter: parent.verticalCenter
           width: 24; height: 24
           Canvas {           // lo que lleva: un aro que se llena alrededor del icono
@@ -1173,6 +1192,10 @@ Loader {
                                             : estilo === "segundos" ? mod.tema.reloj.replace(/mm$/, "mm:ss") : mod.tema.reloj
       readonly property string formatoFecha: ({ windows: "dd/MM/yyyy", una_linea: "ddd d MMM", pastilla: "ddd d" })[estilo]
                                              || mod.tema.fecha
+      // Con el anillo mostrando el número del día, la fecha no lo repite: «jue. · enero» en vez de
+      // «jue. 15 ene.» (con la cuenta atrás en el anillo, vuelve la fecha entera).
+      readonly property string formatoSinDia: conAro && !barra.cuenta.texto && /(^|[^d])d{1,2}([^d]|$)/.test(formatoFecha)
+                                              ? (/ddd/.test(formatoFecha) ? "ddd · MMMM" : "MMMM yyyy") : formatoFecha
       readonly property string letra: estilo === "windows" ? "Segoe UI Variable Text" : mod.tema.fuente
       readonly property color acento: mod.c.acento
       readonly property color tinta: estilo === "pastilla" ? (acento.hslLightness > 0.6 ? "#000000" : "#FFFFFF") : mod.c.texto
@@ -1352,6 +1375,7 @@ Loader {
         horizontalItemAlignment: hora.estilo === "windows" ? Grid.AlignRight : hora.doble ? Grid.AlignHCenter : Grid.AlignLeft
         verticalItemAlignment: Grid.AlignVCenter
         Texto {
+          id: cifrasHora
           text: Qt.formatTime(hora.ahora, hora.formatoHora)
           color: hora.tinta
           font.family: hora.letra
@@ -1369,7 +1393,7 @@ Loader {
         Texto {
           visible: hora.conFecha
           text: (hora.estilo === "una_linea" ? "·  " : "")
-                + hora.ahora.toLocaleDateString(Qt.locale(), hora.formatoFecha)
+                + hora.ahora.toLocaleDateString(Qt.locale(), hora.formatoSinDia)
           // La fecha, un paso por debajo de la hora: en el color tenue del tema (en pastilla, sobre el acento).
           color: hora.estilo === "pastilla" || hora.estilo === "windows" ? hora.tinta : mod.c.tenue
           opacity: 1
@@ -1399,8 +1423,10 @@ Clic: calendario · Clic central: notificaciones"
         visible: !!mod.tema.relojVivo && n > 0 && !mod.v
         // En la esquina de arriba a la derecha, junto a la hora (Modulo: hora.hueco le deja sitio).
         // Dentro de la hora, a la altura de su parte de arriba (antes asomaba por la esquina de la cápsula).
-        anchors { right: parent.right; top: parent.top; rightMargin: 6
-                  topMargin: Math.max(2, Math.round((parent.height - esfera.height) / 2)) }
+        // A la altura de las cifras de la hora, centrado con ellas (antes iba al borde de arriba de la
+        // esfera y, con la letra grande, se pegaba al filo del dock).
+        anchors { right: parent.right; rightMargin: 6 }
+        y: Math.max(4, Math.round(cara.y + esfera.y + cifrasHora.y + (cifrasHora.height - height) / 2))
         width: Math.max(16, numSinVer.implicitWidth + 8); height: 16
         radius: mod.tema.pixelado ? 0 : height / 2
         color: mod.c.acento_grafico || mod.c.acento

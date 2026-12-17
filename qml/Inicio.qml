@@ -106,7 +106,11 @@ FocusScope {
       property date ahora: new Date()
       Connections { target: raiz; function onAbiertaChanged() { if (raiz.abierta) saludo.ahora = new Date() } }
       readonly property int h: ahora.getHours()
-      readonly property string nombre: (inicio.nombreUsuario || "").split(" ")[0]
+      // El nombre de pila, con mayúscula aunque la cuenta lo tenga en minúscula («abram» → «Abram»).
+      readonly property string nombre: {
+        var n = (inicio.nombreUsuario || "").trim().split(" ")[0]
+        return n ? n.charAt(0).toLocaleUpperCase() + n.slice(1) : ""
+      }
       width: parent.width; height: 30
       Text {
         anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
@@ -205,7 +209,7 @@ FocusScope {
         model: inicio.apps
         Rectangle {
           id: app
-          width: cuerpo.width / 6; height: 76
+          width: cuerpo.width / 6; height: 82
           radius: raiz.pil(height)
           color: za.containsMouse || activeFocus ? raiz.velo(0.12) : "transparent"
           border.width: activeFocus ? 2 : 0; border.color: raiz.c.texto
@@ -224,6 +228,8 @@ FocusScope {
             anchors.horizontalCenter: parent.horizontalCenter; y: 48
             width: parent.width - 6
             horizontalAlignment: Text.AlignHCenter
+            // en dos líneas si hace falta («Explorador de archivos» ya no se corta en «Explorador de ...»)
+            wrapMode: Text.Wrap; maximumLineCount: 2; lineHeight: 0.95
             text: modelData.nombre; font.pixelSize: 11
           }
           MouseArea { id: za; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: inicio.abrir(index) }
@@ -333,7 +339,7 @@ FocusScope {
           font.family: raiz.t.fuente; font.pixelSize: 12; font.bold: true
         }
       }
-      Texto { id: nombreT; x: 44; width: parent.width - x - 8; anchors.verticalCenter: parent.verticalCenter; text: inicio.nombreUsuario; font.pixelSize: 12 }
+      Texto { id: nombreT; x: 44; width: parent.width - x - 8; anchors.verticalCenter: parent.verticalCenter; text: inicio.nombreUsuario.replace(/(^|\s)(\S)/g, function(m, e, l) { return e + l.toLocaleUpperCase() }); font.pixelSize: 12 }
       MouseArea { id: zcu; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: inicio.cuenta() }
     }
     Row {

@@ -18,6 +18,7 @@ Item {
       item.radio = Qt.binding(function() { return pie.radio })
       item.desde = 0
       item.total = 0
+      if (item.menu !== undefined) item.menu = true
     }
   }
 }
