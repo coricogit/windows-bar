@@ -2643,6 +2643,8 @@ class Barra(QObject):
                 "texto": temas.ajustar(c["texto"], bases + [suave], temas.TEXTO),
                 "tenue": temas.ajustar(c["tenue"], bases, temas.TEXTO),
                 "acento": acento, "sobreAcento": sobre,
+                # Lo que borra (Restablecer): el rojo de Windows, que se lea en claro y en oscuro.
+                "alerta": temas.ajustar("#FF99A4" if oscuro else "#C42B1C", bases, temas.GRAFICO),
                 "foco": temas.ajustar(c["texto"], bases, temas.GRAFICO),
                 "linea": temas.ajustar(temas._hex(*temas.rgb(borde)[:3]), [fondo], 1.6),
                 "fuente": t["fuente"]}
@@ -2720,7 +2722,7 @@ class Barra(QObject):
                             + [marca("Pequeños hasta que pasan del 75 %", a["medidores_mini"], lambda v: self._set_medidores_mini())]})
         iconos_ = [*([{"titulo": "Con varias pantallas", "tipo": "opciones", "opciones": chips(temas.PANTALLAS, a["pantallas"], self._set_pantallas)}]
                      if len(self.paneles) > 1 else []),
-                   {"titulo": "Botón de inicio", "tipo": "opciones", "opciones": chips(temas.ICONO, a["icono"], self._set_icono, "icono")},
+                   {"titulo": "Color del botón Inicio", "tipo": "opciones", "opciones": chips(temas.ICONO, a["icono"], self._set_icono, "icono")},
                    *([{"titulo": "Bandeja: iconos a la vista", "tipo": "opciones", "opciones": self._fila_bandeja()}] if self._tray else []),
                    {"titulo": "Bandeja", "tipo": "interruptores",
                     "ayuda": "Clic central en un icono de la bandeja: lo pasa a la vista o tras la flecha.",
