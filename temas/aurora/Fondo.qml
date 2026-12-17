@@ -9,6 +9,7 @@ Item {
   property real radio: 0
   property real desde: 0
   property real total: 0
+  property bool menu: false          // al pie de un menú (PaisajeMenu): la luna, más abajo
   readonly property var t: barra.tema
   readonly property real escala: height / P.ALTO
   readonly property real largo: escala > 0 ? width / escala : 0
@@ -18,10 +19,10 @@ Item {
     renderStrategy: Canvas.Cooperative
     // Se vuelve a pintar cuando cambia algo de lo que lo decide (tamaño, hora del día, colores...).
     readonly property var datos: [width, height, f.radio, barra.momento, barra.mes, barra.tonoActivo,
-                                  String(f.t.colores.isla), String(f.t.colores.acento), f.t.mica, !!f.t.clara]
+                                  String(f.t.colores.isla), String(f.t.colores.acento), f.t.mica, !!f.t.clara, f.menu]
     onDatosChanged: requestPaint()
     onPaint: P.pintar(getContext("2d"), width, height, f.radio, "aurora",
                       { fondo: String(f.t.colores.isla), acento: String(f.t.colores.acento), prisma: barra.tonoActivo,
-                        mica: f.t.mica || [], momento: barra.momento, mes: barra.mes, clara: !!f.t.clara })
+                        mica: f.t.mica || [], momento: barra.momento, mes: barra.mes, clara: !!f.t.clara, menu: f.menu })
   }
 }

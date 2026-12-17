@@ -93,6 +93,19 @@ function capas(clave, L, o) {
   function relleno(d, fill, op, desplaza) { C.push({ d: d, fill: fill, op: op, dx: desplaza || 0 }) }
   function trazo(d, stroke, sw, sop, suave, desplaza) { C.push({ d: d, stroke: stroke, sw: sw, sop: sop, suave: !!suave, dx: desplaza || 0 }) }
   function S(x) { return n(x * L / DISENO) }          // estirado a lo largo
+  // La luna (o el sol): en el dock, arriba a la derecha, asomando tras los árboles o los edificios. En un
+  // menú (o.menu) solo se ve la franja de abajo del paisaje y lo de arriba queda bajo el contenido: va más
+  // abajo, en el claro de la parte central, y encima de «la calma» para que no se apague.
+  function astro(x, y, halo, r, color, op) {
+    if (o.menu) {
+      var mx = L > 2 * EXTREMO + 40 ? L - EXTREMO - 16 : n(L * 0.62), my = 30
+      C.push({ d: circ(mx, my, halo * 0.8), fill: color, op: op, dx: 0, encima: true })
+      C.push({ d: circ(mx, my, r), fill: color, op: 0.85, dx: 0, encima: true })
+    } else {
+      relleno(circ(x, y, halo), color, op, dx)
+      relleno(circ(x, y, r), color, 0.85, dx)
+    }
+  }
 
   if (clave === "original") {
     // Mica: los colores de tu fondo de pantalla, muy difuminados, y un filo de luz arriba.
@@ -115,9 +128,7 @@ function capas(clave, L, o) {
           "#F0A8FF", 7, 0.38, true)
     calma = 0.45
   } else if (clave === "bosque") {
-    var astro = noche ? "#F1EAD4" : "#F6E7B0"
-    relleno(circ(694, 16, 18), astro, 0.1, dx)
-    relleno(circ(694, 16, 7), astro, 0.85, dx)
+    astro(694, 16, 18, 7, noche ? "#F1EAD4" : "#F6E7B0", 0.1)
     relleno(pinos(3, 13, 22, 34, false, L), "#4E6340", 0.95)
     relleno(pinos(11, 21, 28, 42, true, L), "#3A4A2E", 1)
     relleno(pinos(19, 34, 40, 56, true, L), "#1C2516", 1)
@@ -167,8 +178,7 @@ function capas(clave, L, o) {
     relleno(d, "#E99AB2", 0.65)
     calma = 0.45
   } else if (clave === "tokyo") {
-    relleno(circ(700, 14, 15), "#C0CAF5", 0.08, dx)
-    relleno(circ(700, 14, 6), "#C0CAF5", 0.85, dx)
+    astro(700, 14, 15, 6, "#C0CAF5", 0.08)
     relleno(edificios(31, 0, L, 14, 30, 0)[0], "#252A3E", 1)
     var luz = noche ? 0.3 : 0.14
     var a = edificios(41, 0, EXTREMO, 22, 48, luz), b = edificios(51, L - EXTREMO, L, 22, 48, luz)
@@ -195,6 +205,7 @@ function pintar(x, w, h, radio, clave, o) {
   x.lineCap = "round"; x.lineJoin = "round"
   for (var i = 0; i < todo.capas.length; i++) {
     var c = todo.capas[i]
+    if (c.encima) continue             // después de la calma
     x.save()
     if (c.dx) x.translate(c.dx, 0)
     if (c.brillo) {                    // un resplandor: degradado radial, aplastado a su forma
@@ -227,6 +238,13 @@ function pintar(x, w, h, radio, clave, o) {
     gc.addColorStop(0.7, rgba(o.fondo, todo.calma)); gc.addColorStop(1, rgba(o.fondo, 0))
     x.fillStyle = gc
     x.fillRect(0, 0, L, ALTO)
+  }
+  for (var j = 0; j < todo.capas.length; j++) {
+    var e = todo.capas[j]
+    if (!e.encima) continue
+    x.globalAlpha = e.op
+    x.fillStyle = e.fill
+    x.beginPath(); x.path = e.d; x.fill()
   }
   x.restore()
 }

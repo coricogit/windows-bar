@@ -1352,6 +1352,7 @@ Loader {
         horizontalItemAlignment: hora.estilo === "windows" ? Grid.AlignRight : hora.doble ? Grid.AlignHCenter : Grid.AlignLeft
         verticalItemAlignment: Grid.AlignVCenter
         Texto {
+          id: cifrasHora
           text: Qt.formatTime(hora.ahora, hora.formatoHora)
           color: hora.tinta
           font.family: hora.letra
@@ -1399,8 +1400,10 @@ Clic: calendario · Clic central: notificaciones"
         visible: !!mod.tema.relojVivo && n > 0 && !mod.v
         // En la esquina de arriba a la derecha, junto a la hora (Modulo: hora.hueco le deja sitio).
         // Dentro de la hora, a la altura de su parte de arriba (antes asomaba por la esquina de la cápsula).
-        anchors { right: parent.right; top: parent.top; rightMargin: 6
-                  topMargin: Math.max(2, Math.round((parent.height - esfera.height) / 2)) }
+        // A la altura de las cifras de la hora, centrado con ellas (antes iba al borde de arriba de la
+        // esfera y, con la letra grande, se pegaba al filo del dock).
+        anchors { right: parent.right; rightMargin: 6 }
+        y: Math.max(4, Math.round(cara.y + esfera.y + cifrasHora.y + (cifrasHora.height - height) / 2))
         width: Math.max(16, numSinVer.implicitWidth + 8); height: 16
         radius: mod.tema.pixelado ? 0 : height / 2
         color: mod.c.acento_grafico || mod.c.acento
