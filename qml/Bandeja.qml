@@ -19,7 +19,7 @@ FocusScope {
   readonly property color fondo: { var k = Qt.lighter(c.fondo, 1.0); return Qt.rgba(k.r, k.g, k.b, Math.max(t.translucida ? 0.9 : 0.97, k.a)) }
   readonly property color acento: c.acento_grafico || c.acento
   readonly property int columnas: Math.max(3, Math.min(5, iconos.length))
-  readonly property int celda: 46
+  readonly property int celda: 40          // para iconos de 16-20 (antes 46, con los de 24)
   property int elegido: -1
   property bool abierta: false              // la pone barra/emergente.py
   onAbiertaChanged: if (abierta) elegido = -1
@@ -103,9 +103,13 @@ FocusScope {
         Accessible.name: modelData.tip
         Accessible.onPressAction: barra.pulsar_bandeja_arriba(modelData.key, "izquierdo")
         Image {
+          id: imgOculto
           anchors.centerIn: parent
-          width: 24; height: 24
-          sourceSize: Qt.size(48, 48)
+          // A su tamaño de verdad, píxel a píxel (16 a 100 %, 24 a 150 %...): antes se estiraban a 24 y
+          // se veían grandes y pixelados. Nunca más de 20 (los que vengan mayores se reducen con filtro).
+          readonly property real dpr: Screen.devicePixelRatio || 1
+          readonly property real lado: implicitWidth > 0 ? Math.min(20, implicitWidth / dpr) : 16
+          width: lado; height: lado
           source: modelData.icono === "" ? "" : modelData.icono + raiz.t.estiloBandeja
           smooth: !raiz.t.pixelado; mipmap: !raiz.t.pixelado
           cache: false

@@ -1156,6 +1156,16 @@ class Previa(unittest.TestCase):
         self.assertEqual(vista.encajar(100, 80), (100, 80))
         self.assertEqual(vista.encajar(0, 0), (0, 0))
 
+    def test_es_su_musica(self):
+        for app, exe, esp in [("Spotify.exe", r"C:\x\Spotify.exe", True),
+                              ("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", r"C:\Program Files\WindowsApps\Spotify.exe", True),
+                              ("Chrome", "chrome.exe", True), ("MSEdge", r"C:\e\msedge.exe", True),
+                              ("Spotify.exe", "chrome.exe", False), ("", "x.exe", False), ("Chrome", "", False)]:
+            self.assertEqual(vista.es_su_musica(app, exe), esp, (app, exe))
+        texto, botones = vista.fila_musica(vista.QRect(0, 0, 260, 200))
+        self.assertEqual(list(botones), ["siguiente", "pausa", "anterior"])
+        self.assertTrue(all(texto.right() < b.left() for b in botones.values()))
+
     def test_disponer(self):
         for n in (1, 2, 3, 5, 8, 20):
             for ancho in (1896, 1176):

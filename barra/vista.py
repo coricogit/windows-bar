@@ -2,7 +2,13 @@
 grupo. Las dibuja el propio Windows (DWM), así que aquí no se captura nada.
 
 Debajo de cada miniatura, una fila con el volumen del programa (si tiene sonido
-abierto) y «Fijar arriba» (la ventana siempre visible)."""
+abierto) y «Fijar arriba» (la ventana siempre visible). Si el programa es el que pone
+la música de Windows (Spotify, el navegador...), otra con la canción y anterior,
+pausa o seguir y siguiente.
+
+2.1.3: a juego con los menús: esquinas redondeadas de Windows 11, borde suave con un filo
+de luz arriba, el icono del programa junto al título, tarjetas en cápsula al pasar el
+ratón y la X y la chincheta en su círculo."""
 import ctypes
 from ctypes import wintypes as w
 
@@ -16,6 +22,11 @@ dwm = win.dwmapi
 ANCHO, ALTO, MARGEN, CABEZA, HUECO = 240, 150, 8, 28, 6
 MIN_ANCHO, LISTA_ANCHO = 150, 320
 ACCIONES = 30          # la fila de debajo de cada miniatura
+BORDE = 6              # aire entre las tarjetas y el borde de la ventanita
+MUSICA = 34            # la fila de la música (anterior, pausa, siguiente)
+BOTON_MUSICA = 26
+GLIFOS = {"anterior": "\uE892", "pausa": "\uE769", "seguir": "\uE768", "siguiente": "\uE893"}
+ICONO = 16             # el icono del programa, junto al título
 BOTON = 22             # «Fijar arriba»
 
 
@@ -67,6 +78,34 @@ def disponer(tamanos, max_ancho, extra=0):
     return [QRect(0, i * CABEZA, ancho, CABEZA) for i in range(n)], [QRect()] * n, ancho, n * CABEZA
 
 
+def es_su_musica(app, exe):
+    """¿Pone `exe` la música de Windows? `app` es su SourceAppUserModelId: «Spotify.exe», «Chrome»,
+    «MSEdge» o el de la Tienda («SpotifyAB.SpotifyMusic_...!Spotify»)."""
+    nombre = ((exe or "").replace("/", "\\").rsplit("\\", 1)[-1]).lower()
+    if nombre.endswith(".exe"):
+        nombre = nombre[:-4]
+    app = (app or "").lower()
+    if not nombre or not app:
+        return False
+    if app.endswith(".exe"):
+        return app[:-4].rsplit("\\", 1)[-1] == nombre
+    return nombre in app.replace("!", ".").replace("_", ".").split(".") or app == nombre
+
+
+def fila_musica(t, alto=MUSICA):
+    """Las partes de la fila de la música, al pie de la tarjeta `t`: (texto, {orden: botón})."""
+    fila = QRect(t.left(), t.bottom() - alto + 1, t.width(), alto)
+    y = fila.top() + (alto - BOTON_MUSICA) // 2
+    der = fila.right() - MARGEN + 1
+    botones = {}
+    for nombre in ("siguiente", "pausa", "anterior"):
+        der -= BOTON_MUSICA
+        botones[nombre] = QRect(der, y, BOTON_MUSICA, BOTON_MUSICA)
+        der -= 2
+    texto = QRect(fila.left() + MARGEN, fila.top(), max(0, der - fila.left() - MARGEN - 6), alto)
+    return texto, botones
+
+
 def fila_acciones(t, extra=ACCIONES):
     """Las partes de la fila de acciones de la tarjeta `t`: (altavoz, barra del volumen, fijar)."""
     fila = QRect(t.left(), t.bottom() - extra + 1, t.width(), extra)
@@ -95,15 +134,20 @@ class Vista(QWidget):
         self._col, self._fuente, self._sitio = {}, "Segoe UI", None
         self._encima, self._en_x, self._zona = -1, False, ""
         self._exe, self._volumen, self._suena, self._fijadas, self._fila = "", None, False, [], 0
+        self._icono = None              # QImage del programa (o None)
+        self._musica = None             # {"titulo", "sonando"} si este programa pone la música; si no, None
+        self._mus = 0                   # el alto de su fila (0 sin ella)
         self._arrastra = -1             # la tarjeta cuyo volumen se está arrastrando
         self._esconder = QTimer(self, singleShot=True, interval=220, timeout=self.ocultar)
 
     # ----- mostrar y ocultar -----
-    def mostrar(self, clave, ventanas, poner, max_ancho, tema, exe=""):
-        """`ventanas` es [(hwnd, título)]; `poner(ancho, alto)` da la esquina; `exe`, el programa."""
+    def mostrar(self, clave, ventanas, poner, max_ancho, tema, exe="", icono=None, esquinas=2):
+        """`ventanas` es [(hwnd, título)]; `poner(ancho, alto)` da la esquina; `exe`, el programa;
+        `icono`, su QImage; `esquinas`, el redondeo de DWM de los menús (temas.forma_menus)."""
         self._esconder.stop()
         self._soltar()
-        self.clave, self._sitio = clave, (poner, max_ancho, tema, exe)
+        self.clave, self._sitio = clave, (poner, max_ancho, tema, exe, icono, esquinas)
+        self._icono = icono if icono is not None and not icono.isNull() else None
         self.hwnds, self._titulos = [h for h, _ in ventanas], [t for _, t in ventanas]
         self._col, self._fuente = tema["colores"], tema["fuente"]
         self._encima, self._arrastra, self._zona = -1, -1, ""
@@ -114,6 +158,12 @@ class Vista(QWidget):
             except Exception:
                 registro.fallo("vista previa: volumen")
         self._fijadas = [self._leer_encima(h) for h in self.hwnds]
+        self._musica = None
+        if self.acciones and exe and "musica" in self.acciones:
+            try:
+                self._musica = self.acciones["musica"](exe)
+            except Exception:
+                registro.fallo("vista previa: música")
         tamanos = []
         for h in self.hwnds:
             mini, tam = ctypes.c_void_p(), w.SIZE()
@@ -124,12 +174,20 @@ class Vista(QWidget):
                 self._minis.append(None)
             # Las minimizadas a veces solo dan su barra de título: mejor sin imagen.
             tamanos.append((tam.cx, tam.cy) if tam.cy > 60 else (0, 0))
-        extra = ACCIONES if self.acciones else 0
-        self._tarjetas, rects, ancho, alto = disponer(tamanos, max_ancho, extra)
+        mus = MUSICA if self._musica else 0
+        extra = (ACCIONES if self.acciones else 0) + mus
+        self._tarjetas, rects, ancho, alto = disponer(tamanos, max_ancho - 2 * BORDE, extra)
+        # Un poco de aire alrededor, para que las esquinas redondeadas no corten las tarjetas.
+        self._tarjetas = [t.translated(BORDE, BORDE) for t in self._tarjetas]
+        rects = [q.translated(BORDE, BORDE) if not q.isEmpty() else q for q in rects]
+        ancho, alto = ancho + 2 * BORDE, alto + 2 * BORDE
         # En la lista (no caben las miniaturas) no hay fila de acciones.
-        self._fila = extra if self._tarjetas and self._tarjetas[0].height() > CABEZA else 0
+        con_filas = bool(self._tarjetas) and self._tarjetas[0].height() > CABEZA
+        self._fila = extra - mus if con_filas else 0
+        self._mus = mus if con_filas else 0
         self.setGeometry(QRect(*poner(ancho, alto), ancho, alto))
         self.show()
+        win.esquinas(int(self.winId()), esquinas)
         r = self.devicePixelRatioF()
         for mini, q in zip(self._minis, rects):
             if mini and not q.isEmpty():
@@ -185,6 +243,10 @@ class Vista(QWidget):
         t = self._tarjetas[i]
         if self._zona_x(t).contains(pos):
             return "x"
+        if self._mus and pos.y() > t.bottom() - self._mus:
+            _, botones = fila_musica(t, self._mus)
+            return next((n for n, b in botones.items() if b.contains(pos)), "fila")
+        t = self._sin_musica(t)
         if self._fila and pos.y() > t.bottom() - self._fila:
             altavoz, barra, fijar = fila_acciones(t, self._fila)
             if fijar.contains(pos):
@@ -194,8 +256,24 @@ class Vista(QWidget):
             return "fila"
         return ""
 
+    def _sin_musica(self, t):
+        """La tarjeta sin la fila de la música (la de acciones va justo encima)."""
+        return QRect(t.left(), t.top(), t.width(), t.height() - self._mus)
+
+    def orden_musica(self, nombre):
+        """Anterior, pausa o siguiente; pausa cambia el botón al momento (la música tarda en contestar)."""
+        if not (self.acciones and "orden" in self.acciones):
+            return
+        try:
+            self.acciones["orden"](nombre)
+        except Exception:
+            registro.fallo("vista previa: música")
+        if nombre == "pausa" and self._musica:
+            self._musica = {**self._musica, "sonando": not self._musica.get("sonando")}
+        self.update()
+
     def _poner_volumen(self, i, x):
-        _, barra, _ = fila_acciones(self._tarjetas[i], self._fila)
+        _, barra, _ = fila_acciones(self._sin_musica(self._tarjetas[i]), self._fila)
         nivel = nivel_en(barra, x)
         if nivel == self._volumen:
             return
@@ -225,7 +303,9 @@ class Vista(QWidget):
         zona = self._que(i, pos) if i >= 0 else ""
         if (i, zona) != (self._encima, self._zona):
             self._encima, self._zona, self._en_x = i, zona, zona == "x"
-            self.setToolTip({"fijar": self.titulo_fijar(i), "volumen": "Volumen de este programa"}.get(zona, ""))
+            self.setToolTip({"fijar": self.titulo_fijar(i), "volumen": "Volumen de este programa", "anterior": "Anterior",
+                             "pausa": "Pausa" if (self._musica or {}).get("sonando") else "Seguir",
+                             "siguiente": "Siguiente"}.get(zona, ""))
             self.update()
 
     def mousePressEvent(self, e):
@@ -250,6 +330,8 @@ class Vista(QWidget):
                 registro.fallo("vista previa: fijar arriba")
             self.setToolTip(self.titulo_fijar(i))
             self.update()
+        elif zona in ("anterior", "pausa", "siguiente"):
+            self.orden_musica(zona)
         elif zona != "fila":
             self.ocultar()
             self.al_pulsar(hwnd)
@@ -282,37 +364,88 @@ class Vista(QWidget):
         fondo = QColor(c["fondo"])
         fondo.setAlpha(255)
         p.fillRect(self.rect(), fondo)
+        texto = QColor(c["texto"])
+
+        def velo(a):
+            k = QColor(texto)
+            k.setAlphaF(a)
+            return k
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        # El borde de los menús: suave (el del tema si lo tiene) y un filo de luz arriba, como el dock.
+        borde = c.get("borde")
+        p.setPen(QPen(borde if borde is not None and borde.alphaF() > 0.05 else velo(0.14), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5))
+        p.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        p.drawLine(QPointF(12, 1.5), QPointF(self.width() - 12, 1.5))
         f = QFont(self._fuente)
         f.setPixelSize(12)
         p.setFont(f)
         for i, t in enumerate(self._tarjetas):
             encima = i == self._encima
-            if encima:
-                p.fillRect(t, c["encima"])
-            p.setPen(c["texto"])
+            if encima:                                 # la tarjeta, en su cápsula
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(velo(0.08))
+                p.drawRoundedRect(QRectF(t).adjusted(0, 0, -0.5, -0.5), 10, 10)
             sonido = 18 if self._suena else 0          # un altavoz junto a la X: este programa está sonando
-            zona = QRect(t.left() + MARGEN, t.top(), t.width() - CABEZA - MARGEN - sonido, CABEZA)
+            izq = t.left() + MARGEN
+            if self._icono is not None:                # el icono del programa, antes del título
+                p.drawImage(QRectF(izq, t.top() + (CABEZA - ICONO) / 2, ICONO, ICONO), self._icono)
+                izq += ICONO + 7
+            zona = QRect(izq, t.top(), t.right() - CABEZA - sonido - izq, CABEZA)
             titulo = self._titulos[i] if i < len(self._titulos) else ""
+            p.setPen(texto if encima else velo(0.85))
             p.drawText(zona, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                        QFontMetrics(f).elidedText(titulo, Qt.TextElideMode.ElideRight, zona.width()))
             z = self._zona_x(t)
             en_x = encima and self._en_x
-            if en_x:
-                p.fillRect(z.adjusted(3, 3, -3, -3), c["alerta"])
-            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            m = QPointF(z.center())
+            if en_x or encima:                         # la X, en su círculo (rojo bajo el ratón)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(c["alerta"] if en_x else velo(0.1))
+                p.drawEllipse(m, 9, 9)
             if sonido:
                 self._altavoz(p, QRect(z.left() - sonido, z.top(), sonido, CABEZA), c["acento"], True)
-            p.setPen(QPen(fondo if en_x else c["tenue"], 1.4))
-            m = z.center()
-            p.drawLine(m.x() - 4, m.y() - 4, m.x() + 4, m.y() + 4)
-            p.drawLine(m.x() + 4, m.y() - 4, m.x() - 4, m.y() + 4)
+            p.setPen(QPen(QColor("#FFFFFF") if en_x else c["tenue"], 1.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            p.drawLine(QPointF(m.x() - 3.5, m.y() - 3.5), QPointF(m.x() + 3.5, m.y() + 3.5))
+            p.drawLine(QPointF(m.x() + 3.5, m.y() - 3.5), QPointF(m.x() - 3.5, m.y() + 3.5))
             if self._fila:
-                self._dibujar_fila(p, i, t, c, fondo)
-            p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        p.setPen(QPen(c["acento"]))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawRect(self.rect().adjusted(0, 0, -1, -1))
+                self._dibujar_fila(p, i, self._sin_musica(t), c, fondo)
+            if self._mus:
+                self._dibujar_musica(p, i, t, c, velo)
         p.end()
+
+    def _dibujar_musica(self, p, i, t, c, velo):
+        texto, botones = fila_musica(t, self._mus)
+        m = self._musica or {}
+        p.setPen(velo(0.08))                           # una raya fina la separa de la fila de arriba
+        p.drawLine(QPointF(t.left() + MARGEN, texto.top() + 0.5), QPointF(t.right() - MARGEN, texto.top() + 0.5))
+        f = p.font()
+        g = QFont("Segoe Fluent Icons")
+        g.setPixelSize(12)
+        p.setFont(g)                                   # la nota, con la letra de iconos (la ♪ salía de emoji)
+        p.setPen(c["acento"] if m.get("sonando") else c["tenue"])
+        p.drawText(QRect(texto.left(), texto.top(), 16, texto.height()), Qt.AlignmentFlag.AlignCenter, "\uEC4F")
+        p.setFont(f)
+        p.setPen(c["tenue"])
+        resto = texto.adjusted(22, 0, 0, 0)
+        p.drawText(resto, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                   QFontMetrics(f).elidedText(m.get("titulo") or "Música", Qt.TextElideMode.ElideRight, resto.width()))
+        p.setFont(g)
+        for nombre, b in botones.items():
+            sobre = i == self._encima and self._zona == nombre
+            principal = nombre == "pausa"
+            if principal or sobre:                      # pausa, lleno del acento; los otros, al pasar
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(c["acento"] if principal else velo(0.12))
+                if principal and sobre:
+                    p.setBrush(c["acento"].lighter(112))
+                p.drawEllipse(QRectF(b))
+            glifo = GLIFOS["pausa" if m.get("sonando") else "seguir"] if principal else GLIFOS[nombre]
+            p.setPen(QColor("#000000" if c["acento"].lightnessF() > 0.6 else "#FFFFFF") if principal
+                     else (c["texto"] if sobre else c["tenue"]))
+            p.drawText(b, Qt.AlignmentFlag.AlignCenter, glifo)
+        p.setFont(f)
 
     @staticmethod
     def _altavoz(p, r, color, ondas):
@@ -359,7 +492,7 @@ class Vista(QWidget):
             caja.setAlphaF(1.0 if fijada else 0.12)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(caja)
-            p.drawRoundedRect(QRectF(fijar), 6, 6)
+            p.drawRoundedRect(QRectF(fijar), BOTON / 2, BOTON / 2)
         color = QColor(fondo) if fijada else QColor(c["texto"] if sobre else c["tenue"])
         p.setPen(QPen(color, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         p.setBrush(Qt.BrushStyle.NoBrush)
