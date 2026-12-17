@@ -8,7 +8,7 @@ import time
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from . import control, registro
+from . import audio, control, programas, registro
 
 
 class Controles(QObject):
@@ -19,13 +19,15 @@ class Controles(QObject):
         super().__init__()
         self.barra = barra
         self._wifi = None
-        self._estado = {"pagina": "", "pestana": "modos", "salidas": [], "entradas": [], "volumen": 0, "silencio": False,
+        self._estado = {"pagina": "", "pestana": "sonido", "salidas": [], "entradas": [], "apps": [], "grabando": [], "volumen": 0, "silencio": False,
                         "micro": 0, "microSilencio": False, "redes": [], "wifi": True, "bluetooth": False,
                         "avion": False, "radios": False, "brillo": -1, "conBrillo": False, "ocupado": ""}
         self._llegan.connect(self._poner)
         self._t_redes = QTimer(self, singleShot=True, interval=2500, timeout=self._leer_redes)
         self._hilos, self._radios_leidas = 0, -1e9
         self._brillo_moviendo, self._brillo_quiero = False, None
+        # El mezclador, al día mientras el panel está abierto (un programa empieza o deja de sonar).
+        self._t_apps = QTimer(self, interval=2000, timeout=self._vigilar_apps)
 
     estado = Property("QVariantMap", lambda self: self._estado, notify=estadoCambio)
 
@@ -37,6 +39,8 @@ class Controles(QObject):
     def leer(self):
         """Al abrir el panel: todo al día."""
         self._leer_sonido()
+        self._leer_apps()
+        self._t_apps.start()
         self._leer_redes()
         if self._wifi is not None:
             try:
@@ -64,10 +68,41 @@ class Controles(QObject):
         try:
             v, m = control.nivel(control.SALIDA) or (0, False)
             mv, mm = control.nivel(control.ENTRADA) or (0, False)
+            try:                              # quién usa el micrófono ahora, por su nombre
+                grabando = [programas.nombre(e) for e in audio.grabando()]
+            except Exception:
+                grabando = []
             self._cambiar(salidas=control.dispositivos(control.SALIDA), entradas=control.dispositivos(control.ENTRADA),
-                          volumen=v, silencio=m, micro=mv, microSilencio=mm)
+                          volumen=v, silencio=m, micro=mv, microSilencio=mm, grabando=grabando)
         except Exception:
             registro.fallo("panel: sonido")
+
+    def _leer_apps(self):
+        """El mezclador: cada programa con sonido abierto, con su nombre, su icono y su volumen."""
+        b = self.barra
+        try:
+            out = []
+            for a in audio.programas():
+                icono = ""
+                try:
+                    nombre = b.almacen.de_archivo(a["exe"])
+                    icono = b.almacen.url(nombre) if nombre else ""
+                except Exception:
+                    pass
+                out.append({"exe": a["exe"], "nombre": programas.nombre(a["exe"]), "nivel": a["nivel"],
+                            "suena": a["suena"], "icono": icono})
+            if out != self._estado["apps"]:
+                self._cambiar(apps=out)
+        except Exception:
+            registro.fallo("panel: mezclador")
+
+    def _vigilar_apps(self):
+        c = getattr(self.barra, "_control", None)
+        if c is None or not c.visible():
+            self._t_apps.stop()
+            return
+        if self._estado["pestana"] == "sonido":
+            self._leer_apps()
 
     def _leer_redes(self):
         try:
@@ -116,9 +151,12 @@ class Controles(QObject):
 
     @Slot(str)
     def pestana(self, p):
-        """Modos, Foco, Dispositivos o Buscar (como el centro de mando de Núcleo Bar)."""
-        if p in ("modos", "foco", "dispositivos", "buscar"):
+        """Sonido, Rápido, Modos o Foco. Las de antes (Dispositivos, Buscar) llevan a la que tiene lo suyo."""
+        p = {"dispositivos": "rapido", "buscar": "modos"}.get(p, p)
+        if p in ("sonido", "rapido", "modos", "foco"):
             self._cambiar(pestana=p, pagina="")
+            if p == "sonido":
+                self._leer_apps()
 
     @Slot(int)
     def poner_volumen(self, n):
@@ -131,6 +169,22 @@ class Controles(QObject):
         control.silenciar(not self._estado["silencio"], control.SALIDA)
         self._leer_sonido()
         self.barra.sistema_pronto()
+
+    @Slot(str, int)
+    def poner_volumen_app(self, exe, n):
+        """El volumen de un programa (el mezclador). Se pinta ya; Windows lo confirma en la próxima lectura."""
+        try:
+            puesto = audio.poner_volumen(exe, n)
+        except Exception:
+            registro.fallo("panel: volumen de un programa")
+            return
+        if puesto is not None:
+            self._cambiar(apps=[{**a, "nivel": puesto} if a["exe"] == exe else a for a in self._estado["apps"]])
+
+    @Slot(int)
+    def poner_micro(self, n):
+        control.poner_nivel(n, control.ENTRADA)
+        self._leer_sonido()
 
     @Slot()
     def silenciar_micro(self):

@@ -23,7 +23,7 @@ Loader {
       alto: mod.alto
       colores: mod.c
       ancho: mod.tema.compacto ? 30 : 38
-      ayuda: "Inicio · Clic derecho: menú Win+X · Clic central: buscar"
+      ayuda: "Inicio · Clic derecho: menú Win+X · Clic central: buscar en Windows"
       onPulsado: function(b) {
         if (b === Qt.LeftButton) { var p = botonInicio.mapToGlobal(width / 2, height / 2); barra.abrir_inicio(p.x, p.y) }
         else barra.accion(b === Qt.RightButton ? "menu_inicio" : "buscador")
@@ -89,13 +89,13 @@ Loader {
     }
   }
 
-  Component {          // el campo «Buscar»: abre el buscador (barra/buscador.py)
+  Component {          // el campo «Buscar»: la búsqueda de Windows (Win+S)
     id: buscarC
     Item {
       id: campo
       Accessible.role: Accessible.Button
       Accessible.name: "Buscar"
-      Accessible.description: "Buscar aplicaciones, configuración y archivos, o escribir una orden (Alt+Espacio)"
+      Accessible.description: "La búsqueda de Windows (Win+S)"
       Accessible.focusable: true
       Accessible.onPressAction: barra.accion("buscador")
       // Automática: en barras estrechas (compacta, dock) solo la lupa, como hace Windows.
@@ -174,7 +174,7 @@ Loader {
           }
         }
       }
-      Aviso { texto: "Buscar o escribir una orden: «turbo 30», «foco 45», «juego», «vol 50», «10 min» (Alt+Espacio)"; fuente: raton }
+      Aviso { texto: "Buscar en Windows (Win+S) · Las órdenes («turbo 30», «10 min»…), en el menú Inicio"; fuente: raton }
       MouseArea {
         id: raton
         anchors.fill: parent
@@ -717,7 +717,7 @@ Loader {
       Accessible.name: (crono.c.fase === "descanso" ? "Descanso: " : "Temporizador: ") + (crono.c.texto || "") + ". Pulsar para quitarlo"
       Accessible.onPressAction: barra.parar_cuenta()
       readonly property var c: barra.cuenta
-      visible: !!c.texto && !mod.tema.islaDinamica
+      visible: !!c.texto && !mod.tema.islaDinamica && !hora.conAro
       width: visible ? (mod.v ? mod.alto : cronoFila.implicitWidth + 22) : 0
       height: visible ? (mod.v ? 34 : mod.alto) : 0
       Rectangle {
@@ -1019,7 +1019,14 @@ Loader {
     // (qml/PanelIsla.qml). Mientras hay un aviso, se aparta y lo cuenta «vivo».
     Item {
       id: actividad
-      readonly property var todas: barra.actividades || []
+      // Lo que ya se ve en el dock no se repite aquí: el micro tiene su icono, el temporizador el anillo
+      // de la hora y el modo y el Turbo su cápsula junto al reloj. El panel de la isla los sigue listando.
+      readonly property var todas: (barra.actividades || []).filter(function(x) {
+        if (x.id === "microfono") return !(barra.datos.microfono || []).length
+        if (x.id === "cuenta") return !hora.conAro
+        if (x.id === "turbo" || x.id === "modo") return !etiquetasReloj.visible
+        return true
+      })
       readonly property var a: todas.length ? todas[0] : ({})
       readonly property bool hay: !!mod.tema.islaDinamica && !mod.v && todas.length > 0 && !vivo.conAviso
       function tinta(tono) {
@@ -1172,12 +1179,17 @@ Loader {
       // En vertical, un texto de dos líneas; en horizontal, la hora grande y en negrita
       // y la fecha debajo (o al lado), las dos a la medida del alto de la barra.
       readonly property real f: Math.max(0.8, Math.min(1.4, mod.alto / 46))
+      // El anillo del día (2.1): a la izquierda de la hora, un círculo con el número del día; con el
+      // temporizador o el pomodoro, una cuenta atrás con los minutos que quedan dentro.
+      readonly property bool conAro: !!mod.tema.anilloReloj && !mod.v && estilo !== "pastilla" && estilo !== "windows"
       alineado: Text.AlignHCenter
       texto: !mod.v ? "" : Qt.formatTime(ahora, "HH:mm") + (!mod.tema.fecha ? ""
              : "
 " + ahora.toLocaleDateString(Qt.locale(), mod.tema.compacto || mod.tema.pixelado || mod.alto < 56 ? "d/M" : "d MMM"))
       tam: 13            // en vertical, también legible (antes podía bajar con el tema)
-      ancho: mod.v ? mod.alto : cara.implicitWidth + (estilo === "pastilla" ? 28 : mod.tema.compacto ? 14 : 20)
+      // Con avisos sin ver, sitio para su globo a la derecha: así no tapa la hora.
+      readonly property real hueco: sinVer.visible ? sinVer.width - 4 : 0
+      ancho: mod.v ? mod.alto : cara.implicitWidth + hueco + (estilo === "pastilla" ? 28 : mod.tema.compacto ? 14 : 24)
       Rectangle {        // En pastilla: la hora sobre el color de acento
         visible: hora.estilo === "pastilla" && !mod.v
         anchors.centerIn: parent
@@ -1186,13 +1198,13 @@ Loader {
         color: hora.encima ? Qt.lighter(mod.c.acento, 1.12) : mod.c.acento
         Behavior on color { ColorAnimation { duration: 120 } }
       }
-      // Con el temporizador o el pomodoro en marcha (Funciones → «Anillo del temporizador»): un
+      // En vertical, con el temporizador o el pomodoro en marcha (Funciones → «Anillo junto a la hora»): un
       // contorno con la forma del botón que se gasta en el sentido de las agujas desde arriba.
       // Trabajo, color de acento; descanso, el segundo acento del tema. Se repinta una vez por segundo.
       Canvas {
         id: anillo
         readonly property var c: barra.cuenta
-        visible: !!mod.tema.anilloReloj && !!c.texto
+        visible: !!mod.tema.anilloReloj && !!c.texto && mod.v      // en horizontal, el anillo del día (aroDia)
         anchors { fill: parent; topMargin: mod.tema.compacto ? 2 : 4; bottomMargin: mod.tema.compacto ? 2 : 4 }
         renderStrategy: Canvas.Cooperative
         readonly property real queda: c.hecho ? 1 : Math.max(0, Math.min(1, 1 - (c.parte || 0)))
@@ -1257,6 +1269,80 @@ Loader {
         id: cara
         visible: !mod.v
         anchors.centerIn: parent
+        anchors.horizontalCenterOffset: -hora.hueco / 2
+        spacing: aroDia.visible ? Math.round(8 * hora.f) : 0
+      Item {
+        id: aroDia
+        readonly property var c: barra.cuenta
+        readonly property bool cuenta: !!c.texto
+        visible: hora.conAro
+        anchors.verticalCenter: parent.verticalCenter
+        width: visible ? Math.round(28 * hora.f) : 0
+        height: width
+        Accessible.role: cuenta ? Accessible.Button : Accessible.StaticText
+        Accessible.name: cuenta ? (c.fase === "descanso" ? "Descanso: " : "Temporizador: ") + (c.texto || "") + ". Pulsar para quitarlo"
+                                : "Día " + hora.ahora.getDate()
+        Accessible.onPressAction: if (cuenta) barra.parar_cuenta()
+        readonly property real queda: c.hecho ? 1 : Math.max(0, Math.min(1, 1 - (c.parte || 0)))
+        readonly property color tinta: c.fase === "descanso" ? mod.c.acento2 : (mod.c.acento_grafico || mod.c.acento)
+        // Dentro: el día o, con la cuenta en marcha, los minutos que quedan (los segundos en el último).
+        readonly property string dentro: {
+          if (!cuenta) return "" + hora.ahora.getDate()
+          if (c.hecho) return "\u2713"
+          var p = (c.texto || "").split(":").map(function(x) { return parseInt(x, 10) || 0 })
+          if (p.length >= 3) return p[0] + "h"
+          if (p.length === 2) return p[0] > 0 ? "" + (p[0] + (p[1] > 0 ? 1 : 0)) : "" + p[1]
+          return c.texto || ""
+        }
+        onQuedaChanged: aroCanvas.requestPaint()
+        onTintaChanged: aroCanvas.requestPaint()
+        onCuentaChanged: aroCanvas.requestPaint()
+        onWidthChanged: aroCanvas.requestPaint()
+        Canvas {
+          id: aroCanvas
+          anchors.fill: parent
+          renderStrategy: Canvas.Cooperative
+          onPaint: {
+            var x = getContext("2d")
+            x.reset()
+            var w = width, g = Math.max(2.5, w / 10), r = (w - g) / 2
+            x.lineWidth = g
+            x.lineCap = mod.tema.pixelado ? "butt" : "round"
+            x.strokeStyle = mod.c.texto
+            x.globalAlpha = aroDia.cuenta ? 0.16 : 0.3      // el carril
+            x.beginPath(); x.arc(w / 2, w / 2, r, 0, 2 * Math.PI); x.stroke()
+            if (!aroDia.cuenta) return
+            x.globalAlpha = 1
+            x.strokeStyle = aroDia.tinta
+            x.beginPath(); x.arc(w / 2, w / 2, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * aroDia.queda); x.stroke()
+          }
+        }
+        Text {
+          anchors.centerIn: parent
+          text: aroDia.dentro
+          color: mod.c.texto
+          font.family: "Segoe UI Variable Text"
+          font.bold: true
+          font.features: { "tnum": 1 }
+          font.pixelSize: Math.round((aroDia.dentro.length > 2 ? 9 : 11) * hora.f)
+        }
+        SequentialAnimation on opacity {
+          running: !!aroDia.c.hecho
+          loops: Animation.Infinite
+          NumberAnimation { to: 0.45; duration: 450 }
+          NumberAnimation { to: 1; duration: 450 }
+        }
+        Aviso { texto: aroDia.cuenta ? (aroDia.c.hecho ? "Hecho" : aroDia.c.fase === "descanso" ? "Descanso" : "Temporizador")
+                                        + " · " + (aroDia.c.texto || "") + " · Clic: quitar" : ""; fuente: zAro }
+        MouseArea {
+          id: zAro
+          anchors.fill: parent
+          enabled: aroDia.cuenta
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: barra.parar_cuenta()
+        }
+      }
       Grid {
         id: esfera
         anchors.verticalCenter: parent.verticalCenter
@@ -1270,6 +1356,8 @@ Loader {
           color: hora.tinta
           font.family: hora.letra
           font.bold: hora.estilo !== "windows"
+          // Cifras del mismo ancho: la píldora no cambia de tamaño cada minuto.
+          font.features: { "tnum": 1 }
           // En temas con un fondo muy dibujado (bosque), una sombra suave para que se lea.
           style: mod.tema.sombraReloj && hora.estilo !== "pastilla" ? Text.Raised : Text.Normal
           styleColor: "#B0000000"
@@ -1282,8 +1370,10 @@ Loader {
           visible: hora.conFecha
           text: (hora.estilo === "una_linea" ? "·  " : "")
                 + hora.ahora.toLocaleDateString(Qt.locale(), hora.formatoFecha)
-          color: hora.estilo === "una_linea" ? mod.c.tenue : hora.tinta
-          opacity: mod.tema.sombraReloj || hora.estilo === "windows" || hora.estilo === "pastilla" ? 1 : 0.88
+          // La fecha, un paso por debajo de la hora: en el color tenue del tema (en pastilla, sobre el acento).
+          color: hora.estilo === "pastilla" || hora.estilo === "windows" ? hora.tinta : mod.c.tenue
+          opacity: 1
+          font.features: { "tnum": 1 }
           style: mod.tema.sombraReloj && hora.estilo !== "pastilla" ? Text.Raised : Text.Normal
           styleColor: "#B0000000"
           font.family: hora.letra
@@ -1307,11 +1397,13 @@ Clic: calendario · Clic central: notificaciones"
         id: sinVer
         readonly property int n: barra.historial.sinVer
         visible: !!mod.tema.relojVivo && n > 0 && !mod.v
-        anchors { right: parent.right; top: parent.top; rightMargin: 1; topMargin: mod.tema.compacto ? 1 : 3 }
+        // En la esquina de arriba a la derecha, junto a la hora (Modulo: hora.hueco le deja sitio).
+        // Dentro de la hora, a la altura de su parte de arriba (antes asomaba por la esquina de la cápsula).
+        anchors { right: parent.right; top: parent.top; rightMargin: 6
+                  topMargin: Math.max(2, Math.round((parent.height - esfera.height) / 2)) }
         width: Math.max(16, numSinVer.implicitWidth + 8); height: 16
-        radius: mod.tema.pixelado ? 0 : 8
-        color: mod.c.alerta || "#E5484D"
-        border.width: 1.5; border.color: mod.c.fondo
+        radius: mod.tema.pixelado ? 0 : height / 2
+        color: mod.c.acento_grafico || mod.c.acento
         Accessible.role: Accessible.Button
         Accessible.name: n + (n === 1 ? " aviso sin ver" : " avisos sin ver")
         Accessible.onPressAction: { var p = sinVer.mapToGlobal(width / 2, height / 2); barra.avisos_en(p.x, p.y) }
@@ -1320,7 +1412,7 @@ Clic: calendario · Clic central: notificaciones"
           anchors.centerIn: parent
           text: sinVer.n > 9 ? "9+" : sinVer.n
           color: Qt.lighter(sinVer.color, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
-          font.family: mod.tema.fuente; font.pixelSize: 10; font.bold: true
+          font.family: "Segoe UI Variable Text"; font.pixelSize: 9; font.bold: true
         }
         MouseArea {
           anchors.fill: parent; anchors.margins: -3
@@ -1335,7 +1427,7 @@ Clic: calendario · Clic central: notificaciones"
       id: etiquetasReloj
       readonly property var lista: modos.etiquetas
       visible: lista.length > 0 && !mod.v
-      width: visible ? filaEtq.implicitWidth + 8 : 0
+      width: visible ? filaEtq.implicitWidth + 16 : 0
       height: visible ? mod.alto : 0
       function color(e) {
         if (e.tipo === "carga") return "#FF6B6B"
@@ -1343,44 +1435,61 @@ Clic: calendario · Clic central: notificaciones"
         return ({ foco: mod.c.acento_grafico || mod.c.acento, juego: "#FF6B6B", llamada: mod.c.texto, relax: "#FFB020" })[e.modo]
                || mod.c.acento2 || mod.c.acento
       }
-      Row {
-        id: filaEtq
+      // Todas en una sola cápsula (2.1), con una raya fina entre ellas: «Juego | 59:56» en vez de dos.
+      Rectangle {
+        id: capsulaEtq
+        readonly property color marca: etiquetasReloj.lista.length ? etiquetasReloj.color(etiquetasReloj.lista[0]) : mod.c.acento
         anchors.centerIn: parent
-        spacing: 4
-        Repeater {
-          model: etiquetasReloj.lista
-          Rectangle {
-            id: etq
-            readonly property color marca: etiquetasReloj.color(modelData)
-            width: filaE.implicitWidth + 16; height: Math.min(etiquetasReloj.height - 12, 24)
-            radius: mod.tema.pixelado ? 0 : height / 2
-            color: ze.containsMouse ? mod.c.encima : Qt.rgba(marca.r, marca.g, marca.b, 0.16)
-            border.width: 1
-            border.color: marca
-            Accessible.role: Accessible.Button
-            Accessible.name: modelData.texto + (modelData.auto ? ", automático" : "") + ". Pulsar para abrir el centro de mando"
-            Rectangle {      // lo que le queda al Turbo
-              visible: modelData.tipo === "turbo" && modelData.parte < 1
-              x: 1; y: parent.height - 3; height: 2
-              width: Math.max(0, (parent.width - 2) * (modelData.parte || 0))
-              color: etq.marca
-            }
-            Row {
-              id: filaE
-              anchors.centerIn: parent
-              spacing: 5
-              Texto { text: modelData.glifo; font.family: "Segoe Fluent Icons"; font.pixelSize: 11; font.bold: false; color: etq.marca }
-              Texto { text: modelData.texto; font.pixelSize: 11; color: mod.c.texto }
-            }
-            Aviso {
-              texto: modelData.tipo === "modo" ? "Modo " + modelData.texto + (modelData.auto ? " (automático)" : "") + " · Clic: centro de mando"
-                     : modelData.tipo === "turbo" ? "Turbo: máximo rendimiento · Clic: centro de mando"
-                     : "Carga alta · Clic: centro de mando"
-              fuente: ze
-            }
-            MouseArea {
-              id: ze; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-              onClicked: { var p = etq.mapToGlobal(etq.width / 2, etq.height / 2); barra.abrir_centro(p.x, p.y, "modos") }
+        width: filaEtq.implicitWidth + 8; height: Math.min(etiquetasReloj.height - 10, 32)
+        radius: mod.tema.pixelado ? 0 : height / 2
+        color: Qt.rgba(marca.r, marca.g, marca.b, 0.16)
+        border.width: 1
+        border.color: Qt.rgba(marca.r, marca.g, marca.b, 0.6)
+        Row {
+          id: filaEtq
+          anchors.centerIn: parent
+          Repeater {
+            model: etiquetasReloj.lista
+            Item {
+              id: etq
+              readonly property color marca: etiquetasReloj.color(modelData)
+              width: filaE.implicitWidth + 20; height: capsulaEtq.height
+              Accessible.role: Accessible.Button
+              Accessible.name: modelData.texto + (modelData.auto ? ", automático" : "") + ". Pulsar para abrir el centro de mando"
+              Rectangle {      // la raya entre una y otra
+                visible: index > 0
+                x: 0; anchors.verticalCenter: parent.verticalCenter
+                width: 1; height: parent.height - 12
+                color: Qt.rgba(capsulaEtq.marca.r, capsulaEtq.marca.g, capsulaEtq.marca.b, 0.5)
+              }
+              Rectangle {      // al pasar el ratón
+                anchors { fill: parent; margins: 3 }
+                radius: mod.tema.pixelado ? 0 : height / 2
+                color: ze.containsMouse ? mod.c.encima : "transparent"
+              }
+              Rectangle {      // lo que le queda al Turbo
+                visible: modelData.tipo === "turbo" && modelData.parte < 1
+                x: 10; y: parent.height - 4; height: 2; radius: 1
+                width: Math.max(0, (parent.width - 20) * (modelData.parte || 0))
+                color: etq.marca
+              }
+              Row {
+                id: filaE
+                anchors.centerIn: parent
+                spacing: 5
+                Texto { text: modelData.glifo; font.family: "Segoe Fluent Icons"; font.pixelSize: 12; font.bold: false; color: etq.marca }
+                Texto { text: modelData.texto; font.pixelSize: 12; font.features: { "tnum": 1 }; color: mod.c.texto }
+              }
+              Aviso {
+                texto: modelData.tipo === "modo" ? "Modo " + modelData.texto + (modelData.auto ? " (automático)" : "") + " · Clic: centro de mando"
+                       : modelData.tipo === "turbo" ? "Turbo: máximo rendimiento · Clic: centro de mando"
+                       : "Carga alta · Clic: centro de mando"
+                fuente: ze
+              }
+              MouseArea {
+                id: ze; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                onClicked: { var p = etq.mapToGlobal(etq.width / 2, etq.height / 2); barra.abrir_centro(p.x, p.y, "modos") }
+              }
             }
           }
         }

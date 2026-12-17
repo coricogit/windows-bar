@@ -89,15 +89,15 @@ Rectangle {
     radius: grupo.tema.pixelado ? 0 : height / 2
     // En el dock, del color del dock y algo más clara: tapa el dibujo que tenga detrás.
     readonly property color base: grupo.temaPieza.colores.isla
-    color: grupo.tema.dock ? Qt.tint(Qt.rgba(base.r, base.g, base.b, 0.88), Qt.rgba(tinta.r, tinta.g, tinta.b, 0.07))
+    color: grupo.tema.dock ? Qt.tint(Qt.rgba(base.r, base.g, base.b, 0.96), Qt.rgba(tinta.r, tinta.g, tinta.b, 0.12))
                            : Qt.rgba(tinta.r, tinta.g, tinta.b, grupo.temaPieza.clara ? 0.06 : 0.075)
     border.width: 1
-    border.color: Qt.rgba(tinta.r, tinta.g, tinta.b, 0.07)
+    border.color: Qt.rgba(tinta.r, tinta.g, tinta.b, grupo.tema.dock ? 0.15 : 0.07)
     Rectangle {
       visible: !grupo.tema.pixelado
       x: parent.radius; width: parent.width - 2 * parent.radius
       y: 1; height: 1
-      color: Qt.rgba(1, 1, 1, grupo.temaPieza.clara ? 0.5 : 0.06)
+      color: Qt.rgba(1, 1, 1, grupo.temaPieza.clara ? 0.5 : 0.1)
     }
   }
 

@@ -1,7 +1,7 @@
 # Windows Bar
 
 Un dock para Windows 11 que reemplaza a la barra de tareas: flota en el centro de la pantalla, con tus programas, la
-bandeja y la hora, y con Alt+Espacio crece hasta ser un buscador con accesos rápidos. Lleva siete temas, entre ellos uno
+bandeja y la hora, y un panel con el volumen de cada programa, Wi-Fi, modos y pomodoro. Lleva siete temas, entre ellos uno
 igual que Windows 11, con transparencia regulable y una isla dinámica con lo que está en marcha. Sigue el modo claro u
 oscuro de Windows, su color de acento, el alto contraste, las animaciones y el tamaño del texto. Reemplaza a la de
 Windows sin cambiar archivos del sistema ni inyectar código: solo la oculta mientras está abierta.
@@ -36,6 +36,32 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **2.1.0**: **un dock más sólido y menús nuevos**.
+  - **Más sólido**: con la opacidad a medias el dock tapa más (el 50 % tapa el 70 %) y difumina más lo de detrás; el
+    filo no se apaga, la sombra es más marcada y lleva un filo de luz por dentro. Las píldoras se distinguen mejor.
+  - **La hora**: cifras del mismo ancho (la píldora ya no cambia de tamaño cada minuto), la fecha en el color suave del
+    tema y el globo de avisos dentro de la hora, del color de acento.
+  - **Anillo del día**: a la izquierda de la hora, un círculo con el número del día. Con el temporizador o el pomodoro
+    se vuelve una cuenta atrás con los minutos que quedan dentro (en el descanso, del segundo color del tema); clic,
+    quitarlo. Se quita en Funciones → «Anillo junto a la hora».
+  - **Menos repetido**: el modo y el Turbo van juntos en una sola cápsula («Juego | 59:56») y la isla ya no repite lo
+    que se ve en el dock (el micrófono en uso, el temporizador, el modo y el Turbo).
+  - **Menús a juego con la barra**: el paisaje del tema al pie, los botones de una línea en cápsula, como en el dock, y
+    en el Inicio un saludo con la fecha.
+  - **La tecla Windows** abre siempre el Inicio de la barra (con «Inicio de la barra» elegido), también nada más
+    arrancar, y ya no se abre a la vez el de Windows.
+  - **Panel de sonido**: al pulsar el volumen se abre en *Sonido*, con el volumen grande, la salida, un **mezclador**
+    (cada programa con sonido abierto, con su icono y su volumen; clic en el icono, silenciarlo) y el **volumen del
+    micrófono**. Las pestañas son ahora Sonido, Rápido (Wi-Fi, Bluetooth, avión, enfoque, juego, brillo y el mouse),
+    Modos y Foco. El texto del Turbo ya no se pisa con su duración.
+  - **Iconos nuevos** en los menús: cada uno en su insignia del color del tema, como en Configuración de Windows 11.
+  - **Iconos ocultos**: con título, iconos más grandes, una **chincheta** para dejar cada uno en la barra y un atajo a
+    los ajustes de la bandeja de Windows.
+  - **Inicio**: más ancho, con **tu cuenta** (iniciales y nombre), **las carpetas de siempre** (Descargas, Documentos,
+    Imágenes, Música, Vídeos, Este equipo) y los recientes **con su icono y cuándo** se abrieron.
+  - **Fuera el buscador de Alt+Espacio**: Windows ya tiene el suyo. La lupa y el clic central en Inicio abren la
+    búsqueda de Windows (Win+S); las órdenes («turbo 30», «10 min», «pomodoro»…) se escriben en el menú Inicio de la
+    barra. Alt+Espacio queda libre.
 - **2.0.1**: el buscador de Alt+Espacio queda encima del dock, separado, en vez de taparlo a medias.
 - **2.0.0**: **el dock**.
   - **Un dock en lugar de la barra**: una pieza que flota en el centro, con los iconos grandes que crecen al pasar el
@@ -170,30 +196,18 @@ Ajustes en `%LOCALAPPDATA%\barra-temas\ajustes.json`: `tema`, `opacidad` (0–10
 | Win+Ctrl+1…0 | Ir a su última ventana |
 | Win+Alt+1…0 | Su menú |
 | Win+T · Win+B | Elegir un botón · un icono de la bandeja. Flechas para moverse, Intro, Esc, tecla Menú |
-| Alt+Espacio | El dock se hace buscador (ver abajo) |
 
 Los demás (Win+A, N, S, X, W, E…) son de Windows y siguen igual. El proceso que los atiende solo intercepta teclas con
 Windows pulsada o eligiendo con las flechas, y descansa en modo juego. Con una ventana de administrador delante no llegan.
 
-## Buscador
+## Buscar
 
-Alt+Espacio: el dock crece hasta ser el buscador (y con Esc o Alt+Espacio otra vez vuelve a ser el dock; sin
-animaciones, sale sin más). También con la lupa junto a Inicio o con clic central en Inicio. Escribe y pulsa Intro. La lupa
-se quita en *Funciones → Barra de búsqueda junto a Inicio*. Busca en las aplicaciones del menú Inicio (también las de
-la Tienda y los juegos de Steam), en las páginas de Configuración (también por palabras: «volumen» da Sonido) y en
-tus archivos recientes (los que Windows apunta en la carpeta Reciente), hace cuentas (`2*(3+4)`, `15% de 80`,
-`sqrt(2)`) y convierte unidades sin conexión: largo, peso, datos (de 1024 en 1024, como Windows), volumen, velocidad
-y temperatura («10 km a millas», «5 kg en lb», «100 f a c», «2 gb a mb»). Intro copia el resultado. La última fila busca el texto en tus archivos con
-el Explorador. También lleva a las ventanas abiertas (por programa o por título: «disc» → tu Discord, antes que
-abrir otro) y pone temporizadores: «5 min», «temporizador 10», «1h 30m», «pomodoro» (25 min y 5 de descanso; con otros minutos:
-«pomodoro 50» o «pomodoro 50/10», y se quedan para la próxima vez; también en *Funciones → Pomodoro*). El que
-está en marcha sale junto al reloj y al acabar avisa con un sonido y en la isla. Y entiende órdenes, las mismas que la
-pestaña Buscar del centro de mando: «turbo 30» (o «turbo off»), «foco 45» (un pomodoro de 45 min), «juego», «llamada»,
-«relax» o «normal» (los modos), «vol 50» y «parar» (el temporizador); salen primero y se hacen con Intro. Sin texto enseña las que más abres y, encima, los accesos rápidos: Wi-Fi, Bluetooth, Sonido
-(silencio), Concentración, Captura (recorte de pantalla) y Ajustes de la barra; ← → e Intro con el teclado. Debajo,
-el volumen y el brillo (el brillo solo si la pantalla deja cambiarlo): se arrastran, o con ← → hasta ellos y RePág,
-AvPág o Ctrl+← →. Los tres archivos recientes salen al final de la lista. Todo es local. Flechas o Tab para moverse, Esc para cerrar.
-El atajo es `RegisterHotKey` (sin gancho de teclado), se suelta en modo juego y se quita en *Funciones → Buscador*.
+Desde 2.1 la barra no tiene buscador propio: la lupa junto a Inicio y el clic central en Inicio abren la búsqueda de
+Windows (Win+S), y Alt+Espacio queda libre. El menú Inicio de la barra sigue buscando dentro de él: aplicaciones (también
+las de la Tienda y los juegos de Steam), páginas de Configuración, archivos recientes, ventanas abiertas, cuentas
+(`2*(3+4)`, `15% de 80`) y unidades («10 km a millas»). Ahí también se escriben temporizadores («5 min», «pomodoro 50/10»)
+y órdenes: «turbo 30» (o «turbo off»), «foco 45», «juego», «llamada», «relax» o «normal», «vol 50» y «parar». Todo es
+local. La lupa se quita en *Funciones → Barra de búsqueda junto a Inicio*.
 
 ## Programas que piden atención
 

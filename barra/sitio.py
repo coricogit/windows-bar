@@ -36,15 +36,29 @@ def dentro(zona, punto, holgura=0):
     return x - holgura <= punto[0] < x + an + holgura and y - holgura <= punto[1] < y + al + holgura
 
 
-def colocar(lado, ancla, an, al, pantalla, grosor, hueco=8, borde=6):
+def centrar_en(v, mio, desde, total):
+    """`v` (el principio de algo que mide `mio`) dentro del tramo [desde, desde + total]; si no cabe,
+    centrado en él."""
+    if mio >= total:
+        return desde + (total - mio) / 2
+    return max(desde, min(v, desde + total - mio))
+
+
+def colocar(lado, ancla, an, al, pantalla, grosor, hueco=8, borde=6, dock=None):
     """Esquina de una ventanita de `an` x `al`, pegada a la barra y centrada en
-    el punto `ancla`, sin salirse de la pantalla."""
+    el punto `ancla`, sin salirse de la pantalla. Con `dock` (x, y, ancho, alto), además
+    sin salirse del dock por los lados: los menús quedan alineados con él (2.1)."""
     x, y, pan, pal = pantalla
 
     def dentro(v, desde, total, mio):
         return max(desde + borde, min(v, desde + total - mio - borde))
 
     px, py = ancla[0] - an / 2, ancla[1] - al / 2
+    if dock:
+        if lado in ("abajo", "arriba"):
+            px = centrar_en(px, an, dock[0], dock[2])
+        else:
+            py = centrar_en(py, al, dock[1], dock[3])
     if lado == "abajo":
         py = y + pal - grosor - al - hueco
     elif lado == "arriba":

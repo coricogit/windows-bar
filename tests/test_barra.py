@@ -215,7 +215,7 @@ class Opacidad(unittest.TestCase):
                 for i in range(101):
                     d = temas.con_opacidad(t, n, i / 100)
                     c = {**d["colores"], **(d["coloresClaros"] if d["clara"] else {})}
-                    a = n / 100
+                    a = temas.alfa_de(n)
                     gris = [0x1C / 255 * a + i / 100 * (1 - a)] * 3
                     self.assertGreater(contraste(_rgb(c["texto"]), gris), 3.8, (f, n, i))
                     self.assertGreater(contraste(_rgb(c["tenue"]), gris), 3, (f, n, i))
@@ -263,7 +263,7 @@ class ComoWindows(unittest.TestCase):
                         x = temas.con_windows_y_opacidad(self.T, (claro, "#EC968E", "#BB2D2D"), f, n, i / 100)
                         c = {**x["colores"], **(x["coloresClaros"] if x["clara"] else {})}
                         fondo = temas.rgb(c["isla"])
-                        visto = [a * n / 100 + i / 100 * (1 - n / 100) for a in fondo[:3]]
+                        visto = [a * temas.alfa_de(n) + i / 100 * (1 - temas.alfa_de(n)) for a in fondo[:3]]
                         self.assertGreater(contraste(_rgb(c["texto"]), visto), 3.8, (claro, f, n, i))
 
 
@@ -1790,7 +1790,7 @@ class WCAG(unittest.TestCase):
         self.assertTrue(all(max(c) < 0.5 for c in detras))            # solo la franja de la barra, no lo claro de arriba
         self.assertIsNone(temas.fondo_detras(pix[:10], "abajo"))
         self.assertIsNone(temas.fondo_detras(pix, "raro"))
-        t = temas.con_opacidad(temas.cargar()["original"], 50, 0.1)          # como la tiene el usuario (#80…)
+        t = temas.con_opacidad(temas.cargar()["original"], 20, 0.1)          # tapa la mitad (#85…), como el 50 % de antes
         self.assertLess(rgb(t["colores"]["fondo"])[3], 1)
         peor_caso = temas.con_accesible(t)["colores"]
         real = temas.con_accesible(t, detras)["colores"]

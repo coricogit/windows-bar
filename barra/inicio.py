@@ -5,8 +5,10 @@ que más abres desde el buscador; los espacios; los archivos recientes de Window
 encendidos en Personalización > Inicio), y abajo los controles y el botón de apagar. La tecla
 Windows sigue abriendo el Inicio de Windows; «Todas las aplicaciones» también lo abre.
 """
+import ctypes
 import os
 import subprocess
+import time
 
 from PySide6.QtCore import Property, QFileInfo, QObject, Signal, Slot
 
@@ -34,6 +36,39 @@ def recientes(carpeta=RECIENTES, n=MAX_RECIENTES):
             if len(out) >= n:
                 break
     return out
+
+
+def hace(segundos):
+    """«ahora», «hace 5 min», «hace 3 h», «ayer», «hace 4 días» o «hace 2 sem.»."""
+    s = max(0, int(segundos))
+    if s < 60:
+        return "ahora"
+    if s < 3600:
+        return f"hace {s // 60} min"
+    if s < 86400:
+        return f"hace {s // 3600} h"
+    d = s // 86400
+    if d == 1:
+        return "ayer"
+    return f"hace {d} días" if d < 14 else f"hace {d // 7} sem."
+
+
+# Las carpetas de siempre, a un clic (2.1): su nombre, su glifo de Segoe Fluent y su carpeta de shell.
+CARPETAS = [("descargas", "Descargas", "\uE896", "shell:Downloads"), ("documentos", "Documentos", "\uE8A5", "shell:Personal"),
+            ("imagenes", "Imágenes", "\uE91B", "shell:My Pictures"), ("musica", "Música", "\uE8D6", "shell:My Music"),
+            ("videos", "Vídeos", "\uE714", "shell:My Video"), ("equipo", "Este equipo", "\uE7F8", "shell:MyComputerFolder")]
+
+
+def usuario():
+    """El nombre de la persona, como lo enseña Windows (el de su cuenta), o el de inicio de sesión."""
+    try:
+        n = ctypes.c_ulong(256)
+        b = ctypes.create_unicode_buffer(256)
+        if ctypes.windll.secur32.GetUserNameExW(3, b, ctypes.byref(n)) and b.value.strip():      # NameDisplay
+            return b.value.strip()
+    except (OSError, AttributeError):
+        pass
+    return os.environ.get("USERNAME", "")
 
 
 def elegir_apps(fijos, apps, usos, n=MAX_APPS):
@@ -83,12 +118,41 @@ class Inicio(QObject):
         except Exception:
             registro.fallo("inicio: programas")
         self._recientes = recientes() if saltos.mostrar_recientes() else []
+        ahora = time.time()
+        for r in self._recientes:            # con el icono de su programa y cuándo se abrió
+            r["cuando"] = hace(ahora - r["hora"])
+            try:
+                nombre = b.almacen.de_archivo(r["ruta"])
+                r["icono"] = b.almacen.url(nombre) if nombre else ""
+            except Exception:
+                r["icono"] = ""
         self._res, self._res_qml = [], []                # cada vez que se abre, sin búsqueda
         self.cambio.emit()
         self.resultadosCambio.emit()
 
     apps = Property("QVariantList", lambda self: [{"nombre": a["nombre"], "icono": a.get("icono", "")} for a in self._apps], notify=cambio)
     archivos = Property("QVariantList", lambda self: self._recientes, notify=cambio)
+    carpetas = Property("QVariantList", lambda self: [{"id": i, "nombre": n, "glifo": g} for i, n, g, _ in CARPETAS], constant=True)
+    nombreUsuario = Property(str, lambda self: usuario(), constant=True)
+
+    @Slot(str)
+    def abrir_carpeta(self, ident):
+        ruta = next((r for i, _, _, r in CARPETAS if i == ident), None)
+        if ruta:
+            try:
+                subprocess.Popen(["explorer.exe", ruta], creationflags=SIN_CONSOLA)
+            except OSError:
+                registro.fallo("inicio: abrir " + ident)
+        self.barra.cerrar_inicio()
+
+    @Slot()
+    def cuenta(self):
+        """Clic en tu nombre: tu cuenta en Configuración."""
+        self.barra.cerrar_inicio()
+        try:
+            os.startfile("ms-settings:yourinfo")
+        except OSError:
+            registro.fallo("inicio: cuenta")
 
     @Slot(int)
     def abrir(self, i):
