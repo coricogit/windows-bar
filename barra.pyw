@@ -25,7 +25,7 @@ sys.path.insert(0, AQUI)
 
 from PySide6.QtCore import (Property, QAbstractListModel, QByteArray, QEvent, QFileInfo, QLockFile, QModelIndex,  # noqa: E402
                             QObject, QPoint, QRect, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal, Slot)
-from PySide6.QtGui import QAction, QColor, QCursor, QGuiApplication, QImage, QPainter  # noqa: E402
+from PySide6.QtGui import QAction, QColor, QCursor, QFont, QGuiApplication, QImage, QPainter  # noqa: E402
 from PySide6.QtQml import QQmlComponent, QQmlContext, QQmlEngine  # noqa: E402
 from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRendererInterface  # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
@@ -3598,6 +3598,22 @@ def hacer_miniaturas(app):
     app.exec()
 
 
+def letra_de_windows(app):
+    """La letra de Windows 11 tal cual. Segoe UI Variable tiene tres cortes según el tamaño, y Windows (la
+    escala de Fluent) escribe el texto de 12 px, el de su barra, en «Small»: más abierta y de trazo más
+    grueso que «Text», la que salía hasta ahora, pensada para 14 px o más (Modulo.qml la pone en la hora).
+    Y el ajuste a la rejilla, solo vertical, como DirectWrite: cada letra cae donde la pone Windows (el
+    completo de Qt la estrechaba). Todos los textos lo heredan, también los que piden otra familia de
+    Segoe UI Variable; a las demás letras (iconos, emoji) no les hace nada."""
+    f = QFont(temas.FUENTE_WINDOWS)
+    f.setVariableAxis(QFont.Tag("opsz"), OPSZ_SMALL)
+    f.setHintingPreference(QFont.HintingPreference.PreferVerticalHinting)
+    app.setFont(f)
+
+
+OPSZ_SMALL = 8        # el eje «opsz» de Segoe UI Variable: Small 8, Text 10,5, Display 36
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vista")
@@ -3610,6 +3626,7 @@ def main():
     QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Software)
     QQuickStyle.setStyle("Basic")
     app = QApplication(sys.argv[:1])
+    letra_de_windows(app)
     app.setQuitOnLastWindowClosed(False)
     vidrio.registrar_tipo()
     if args.miniaturas:
