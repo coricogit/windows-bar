@@ -16,7 +16,13 @@ ENUMPROC = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
 EVENTPROC = ctypes.WINFUNCTYPE(None, w.HANDLE, w.DWORD, w.HWND, w.LONG, w.LONG, w.DWORD, w.DWORD)
 SHELL_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "ForegroundStaging",
                  "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "Windows.UI.Core.CoreWindow",
-                 "LockScreenBackstopFrame"}
+                 "LockScreenBackstopFrame",
+                 # La búsqueda (Win+S), Inicio y los paneles de Windows 11 recientes: ShellHost los dibuja en una
+                 # ventana sin marco del tamaño de la pantalla. No es un juego a pantalla completa.
+                 "ShellUXFrameWindowClass"}
+# Los procesos del shell: lo que abren nunca es «pantalla completa», sea cual sea su clase.
+SHELL_EXES = {"shellhost.exe", "searchhost.exe", "searchapp.exe", "startmenuexperiencehost.exe",
+              "shellexperiencehost.exe"}
 
 
 class MONITORINFO(ctypes.Structure):
@@ -476,6 +482,8 @@ def is_fullscreen(hwnd):
     if not hwnd or not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd) or cloaked(hwnd):
         return False
     if pid_of(hwnd) == os.getpid() or class_name(hwnd) in SHELL_CLASSES:
+        return False
+    if os.path.basename(exe_of(pid_of(hwnd)) or "").lower() in SHELL_EXES:
         return False
     if user32.GetWindowLongPtrW(hwnd, -16) & 0xC00000 == 0xC00000:   # con título: solo maximizada
         return False

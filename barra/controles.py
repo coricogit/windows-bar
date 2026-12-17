@@ -19,7 +19,7 @@ class Controles(QObject):
         super().__init__()
         self.barra = barra
         self._wifi = None
-        self._estado = {"pagina": "", "pestana": "sonido", "salidas": [], "entradas": [], "apps": [], "volumen": 0, "silencio": False,
+        self._estado = {"pagina": "", "pestana": "sonido", "salidas": [], "entradas": [], "apps": [], "grabando": [], "volumen": 0, "silencio": False,
                         "micro": 0, "microSilencio": False, "redes": [], "wifi": True, "bluetooth": False,
                         "avion": False, "radios": False, "brillo": -1, "conBrillo": False, "ocupado": ""}
         self._llegan.connect(self._poner)
@@ -68,8 +68,12 @@ class Controles(QObject):
         try:
             v, m = control.nivel(control.SALIDA) or (0, False)
             mv, mm = control.nivel(control.ENTRADA) or (0, False)
+            try:                              # quién usa el micrófono ahora, por su nombre
+                grabando = [programas.nombre(e) for e in audio.grabando()]
+            except Exception:
+                grabando = []
             self._cambiar(salidas=control.dispositivos(control.SALIDA), entradas=control.dispositivos(control.ENTRADA),
-                          volumen=v, silencio=m, micro=mv, microSilencio=mm)
+                          volumen=v, silencio=m, micro=mv, microSilencio=mm, grabando=grabando)
         except Exception:
             registro.fallo("panel: sonido")
 

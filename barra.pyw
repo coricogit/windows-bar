@@ -708,7 +708,15 @@ class Barra(QObject):
         g = (QGuiApplication.screenAt(QPoint(round(x), round(y))) or self.app.primaryScreen()).geometry().getRect()
         t = self._get_tema()
         hueco = temas.forma_menus(t, self.ajustes["menus"])[1]
-        return lambda an, al: sitio.colocar(t["lado"], (x, y), an, al, g, self.alto(), hueco)
+        dock = None
+        try:                                   # el dock de esa pantalla: el menú no sale por sus lados
+            for p in self.paneles:
+                if p.pantalla is not None and p.pantalla.geometry().contains(QPoint(round(x), round(y))):
+                    dock = self._rect_dock(p)
+                    break
+        except Exception:
+            dock = None
+        return lambda an, al: sitio.colocar(t["lado"], (x, y), an, al, g, self.alto(), hueco, dock=dock)
 
     def _donde_panel(self, hwnd, rect):
         """Para barra/paneles.py: (lado, pantalla, barra) en píxeles físicos de la pantalla

@@ -63,6 +63,11 @@ FocusScope {
     color: raiz.fondo
     border.width: 1
     border.color: raiz.c.borde && Qt.lighter(raiz.c.borde, 1.0).a > 0.05 ? raiz.c.borde : raiz.velo(0.14)
+    Rectangle {          // el filo de luz de arriba, como el dock
+      visible: !raiz.t.pixelado
+      x: raiz.radio; width: parent.width - 2 * raiz.radio; y: 1; height: 1
+      color: Qt.rgba(1, 1, 1, raiz.t.clara ? 0.5 : 0.08)
+    }
   }
 
   // ---------- piezas ----------
@@ -352,17 +357,25 @@ FocusScope {
     spacing: 10
 
     // ======== las pestañas ========
-    Row {
+    // Un control segmentado: un carril y la pestaña elegida, una pieza llena encima.
+    Rectangle {
       visible: raiz.e.pagina === ""
-      width: parent.width
-      spacing: 4
+      width: parent.width; height: 38
+      radius: raiz.t.pixelado ? 0 : raiz.r2 + 3
+      color: raiz.velo(0.06)
+      border.width: 1; border.color: raiz.velo(0.06)
+    Row {
+      x: 3; y: 3
+      width: parent.width - 6
+      spacing: 0
       Repeater {
         model: raiz.pestanas
         Rectangle {
           readonly property bool elegida: raiz.pest === modelData[0]
-          width: (cuerpo.width - 12) / 4; height: 30
+          width: (cuerpo.width - 6) / 4; height: 32
           radius: raiz.r2
-          color: elegida ? Qt.rgba(raiz.acento.r, raiz.acento.g, raiz.acento.b, 0.2) : zp.containsMouse || activeFocus ? raiz.velo(0.12) : "transparent"
+          color: elegida ? Qt.rgba(raiz.acento.r, raiz.acento.g, raiz.acento.b, 0.22) : zp.containsMouse || activeFocus ? raiz.velo(0.1) : "transparent"
+          Behavior on color { ColorAnimation { duration: 120 } }
           border.width: activeFocus ? 2 : 0; border.color: raiz.c.texto
           activeFocusOnTab: true
           Accessible.role: Accessible.PageTab
@@ -375,10 +388,10 @@ FocusScope {
             Glifo { text: modelData[2]; font.pixelSize: 12; color: parent.parent.elegida ? raiz.acento : raiz.c.tenue; anchors.verticalCenter: parent.verticalCenter }
             Texto { text: modelData[1]; font.pixelSize: 12; font.bold: parent.parent.elegida; color: parent.parent.elegida ? raiz.c.texto : raiz.c.tenue; anchors.verticalCenter: parent.verticalCenter }
           }
-          Rectangle { visible: parent.elegida; anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; width: parent.width * 0.4; height: 2; radius: 1; color: raiz.acento }
           MouseArea { id: zp; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: control.pestana(modelData[0]) }
         }
       }
+    }
     }
 
     // ======== Modos: los modos y el Turbo ========
@@ -551,7 +564,16 @@ FocusScope {
         text: "Ningún programa tiene el sonido abierto."; font.pixelSize: 11; color: raiz.c.tenue
       }
     }
-    Seccion { visible: raiz.enSonido && raiz.e.entradas.length > 0; text: "MICRÓFONO" }
+    Item {
+      visible: raiz.enSonido && raiz.e.entradas.length > 0
+      width: parent.width; height: 16
+      Seccion { anchors.verticalCenter: parent.verticalCenter; text: "MICRÓFONO" }
+      Texto {
+        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+        width: parent.width - 110; horizontalAlignment: Text.AlignRight
+        text: raiz.entrada ? raiz.corto(raiz.entrada.nombre) : ""; font.pixelSize: 11; color: raiz.c.tenue
+      }
+    }
     Deslizador {
       visible: raiz.enSonido && raiz.e.entradas.length > 0
       width: parent.width
@@ -563,10 +585,11 @@ FocusScope {
       onGlifoPulsado: control.silenciar_micro()
     }
     Texto {
-      visible: raiz.enSonido && raiz.e.entradas.length > 0
       width: parent.width; leftPadding: 42
-      text: (raiz.e.microSilencio ? "Silenciado · " : "") + (raiz.entrada ? raiz.corto(raiz.entrada.nombre) : "")
-      font.pixelSize: 11; color: raiz.c.tenue
+      // Quién lo está usando ahora (los mismos que enciende el punto naranja de la barra).
+      visible: raiz.enSonido && raiz.e.entradas.length > 0 && (raiz.e.microSilencio || (raiz.e.grabando || []).length > 0)
+      text: raiz.e.microSilencio ? "Silenciado" : "En uso: " + (raiz.e.grabando || []).join(", ")
+      font.pixelSize: 11; color: raiz.e.microSilencio ? raiz.c.tenue : (raiz.c.atencion || "#E8912D")
     }
     // ======== Sonido: la música ========
     Rectangle {
@@ -648,6 +671,7 @@ FocusScope {
         onPulsar: barra.alternar_juego()
       }
     }
+    Seccion { visible: !raiz.lista && raiz.enRapido && raiz.e.conBrillo; text: "PANTALLA" }
     Deslizador {
       visible: !raiz.lista && raiz.enRapido && raiz.e.conBrillo
       width: parent.width

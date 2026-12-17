@@ -38,6 +38,11 @@ FocusScope {
     color: raiz.fondo
     border.width: 1
     border.color: raiz.c.borde && Qt.lighter(raiz.c.borde, 1.0).a > 0.05 ? raiz.c.borde : raiz.velo(0.14)
+    Rectangle {          // el filo de luz de arriba, como el dock
+      visible: !raiz.t.pixelado
+      x: raiz.radio; width: parent.width - 2 * raiz.radio; y: 1; height: 1
+      color: Qt.rgba(1, 1, 1, raiz.t.clara ? 0.5 : 0.08)
+    }
   }
   component Texto: Text {
     color: raiz.c.texto
