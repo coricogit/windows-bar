@@ -98,6 +98,20 @@ _sig(gdi32, "CreateDIBSection", w.HBITMAP, w.HDC, ctypes.c_void_p, w.UINT, ctype
      w.HANDLE, w.DWORD)
 _sig(gdi32, "SelectObject", w.HGDIOBJ, w.HDC, w.HGDIOBJ)
 _sig(gdi32, "DeleteObject", w.BOOL, w.HGDIOBJ)
+
+
+class ICONINFO(ctypes.Structure):
+    _fields_ = [("fIcon", w.BOOL), ("xHotspot", w.DWORD), ("yHotspot", w.DWORD),
+                ("hbmMask", w.HBITMAP), ("hbmColor", w.HBITMAP)]
+
+
+class BITMAP(ctypes.Structure):
+    _fields_ = [("bmType", w.LONG), ("bmWidth", w.LONG), ("bmHeight", w.LONG), ("bmWidthBytes", w.LONG),
+                ("bmPlanes", w.WORD), ("bmBitsPixel", w.WORD), ("bmBits", ctypes.c_void_p)]
+
+
+_sig(user32, "GetIconInfo", w.BOOL, w.HICON, ctypes.POINTER(ICONINFO))
+_sig(gdi32, "GetObjectW", ctypes.c_int, w.HANDLE, ctypes.c_int, ctypes.c_void_p)
 _sig(kernel32, "GetModuleHandleW", w.HMODULE, w.LPCWSTR)
 _sig(kernel32, "OpenProcess", w.HANDLE, w.DWORD, w.BOOL, w.DWORD)
 _sig(kernel32, "CloseHandle", w.BOOL, w.HANDLE)
@@ -236,20 +250,44 @@ class Icons:
         return key
 
 
-def icon_pixels(hicon):
-    """El icono en BGRA de ICON x ICON, en base64."""
+def lado_icono(hicon):
+    """El lado del icono tal como lo dio su programa (16 en la bandeja a 100 %), o 0 si no se sabe."""
+    ii = ICONINFO()
+    if not user32.GetIconInfo(hicon, ctypes.byref(ii)):
+        return 0
+    try:
+        bm = BITMAP()
+        if ii.hbmColor and gdi32.GetObjectW(ii.hbmColor, ctypes.sizeof(bm), ctypes.byref(bm)):
+            return bm.bmWidth
+        if ii.hbmMask and gdi32.GetObjectW(ii.hbmMask, ctypes.sizeof(bm), ctypes.byref(bm)):
+            return bm.bmWidth          # sin color: la máscara lleva las dos mitades, una encima de otra
+        return 0
+    finally:
+        for h in (ii.hbmMask, ii.hbmColor):
+            if h:
+                gdi32.DeleteObject(h)
+
+
+def icon_pixels(hicon, lado=ICON):
+    """El icono en BGRA, cuadrado, en base64 (el lado sale de su largo: raíz de bytes / 4).
+
+    `lado`: a cuántos píxeles; 0, a su tamaño de verdad. Los de la bandeja van así: estirar uno
+    de 16 a 32 lo pixelaba, y luego, reducido a 24, se veía además borroso."""
     if not hicon:
         return ""
-    info = BITMAPINFOHEADER(ctypes.sizeof(BITMAPINFOHEADER), ICON, -ICON, 1, 32, 0, 0, 0, 0, 0, 0)
+    if not lado:
+        lado = lado_icono(hicon)
+        lado = max(16, min(64, lado)) if lado else ICON
+    info = BITMAPINFOHEADER(ctypes.sizeof(BITMAPINFOHEADER), lado, -lado, 1, 32, 0, 0, 0, 0, 0, 0)
     screen = user32.GetDC(None)
     dc = gdi32.CreateCompatibleDC(screen)
     bits = ctypes.c_void_p()
     bmp = gdi32.CreateDIBSection(dc, ctypes.byref(info), 0, ctypes.byref(bits), None, 0)
     old = gdi32.SelectObject(dc, bmp)
     try:
-        if not bits.value or not user32.DrawIconEx(dc, 0, 0, hicon, ICON, ICON, 0, None, 3):
+        if not bits.value or not user32.DrawIconEx(dc, 0, 0, hicon, lado, lado, 0, None, 3):
             return ""
-        raw = bytearray(ctypes.string_at(bits.value, ICON * ICON * 4))
+        raw = bytearray(ctypes.string_at(bits.value, lado * lado * 4))
         if not any(raw[3::4]):       # icono antiguo, sin canal alfa
             for i in range(0, len(raw), 4):
                 if raw[i] or raw[i + 1] or raw[i + 2]:
@@ -298,7 +336,7 @@ class Host:
             msg = {"op": "quitar", "key": key}
         else:
             exe = exe_of(pid_of(it["hwnd"]))
-            msg = {"op": "poner", **it, "exe": exe, "pixels": icon_pixels(it["hicon"])}
+            msg = {"op": "poner", **it, "exe": exe, "pixels": icon_pixels(it["hicon"], 0)}
         self.decir(msg)
 
     def decir(self, msg):

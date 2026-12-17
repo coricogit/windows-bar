@@ -11,6 +11,7 @@ import argparse
 import base64
 import copy
 import json
+import math
 import os
 import random
 import subprocess
@@ -232,8 +233,11 @@ class Almacen:
     def poner_pixeles(self, nombre, b64):
         if b64 and self._crudo.get(nombre) != b64:
             self._crudo[nombre] = b64
-            n = bandeja.ICON
-            self.poner(nombre, QImage(base64.b64decode(b64), n, n, n * 4, QImage.Format.Format_ARGB32).copy(),
+            datos = base64.b64decode(b64)
+            n = math.isqrt(len(datos) // 4)            # cuadrado: los de la bandeja, a su tamaño de verdad
+            if n <= 0 or n * n * 4 != len(datos):
+                return
+            self.poner(nombre, QImage(datos, n, n, n * 4, QImage.Format.Format_ARGB32).copy(),
                        recorte=nombre.startswith("ventana-"))
 
     def de_archivo(self, ruta):
@@ -1815,7 +1819,8 @@ class Barra(QObject):
             return
         if not self.previa:
             self.previa = previa.Vista(win.activate, win.close, {"estado": audio.estado, "volumen": audio.poner_volumen,
-                                                                 "encima": win.encima, "fijar": win.poner_encima})
+                                                                 "encima": win.encima, "fijar": win.poner_encima,
+                                                                 "musica": self._musica_de, "orden": self.accion})
         self._previa_desde = time.monotonic()
         pantalla = QGuiApplication.screenAt(QPoint(round(x), round(y))) or self.app.primaryScreen()
         ancho = pantalla.geometry().width() - 24 - (self.alto() if self._get_tema()["vertical"] else 0)
@@ -1823,6 +1828,13 @@ class Barra(QObject):
         icono = self.almacen.get(partes[3]) if len(partes) >= 5 else None
         self.previa.mostrar(clave, ventanas, self.sitio(x, y), ancho, self._get_tema(), f.get("exe") or "",
                             icono, self.esquinas_menus())
+
+    def _musica_de(self, exe):
+        """Si `exe` pone la música de Windows ahora (Spotify, el navegador...): {titulo, sonando}; si no, None."""
+        c = self._cancion or {}
+        if c.get("titulo") and previa.es_su_musica(c.get("app"), exe):
+            return {"titulo": c["titulo"] + (" · " + c["artista"] if c.get("artista") else ""), "sonando": bool(c.get("sonando"))}
+        return None
 
     def _quitar_previa(self):
         self._apuntado = None
