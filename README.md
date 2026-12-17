@@ -41,6 +41,9 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **2.1.5**: **la letra de Windows, como la usa Windows**. Todos los temas escriben en Segoe UI Variable a 12 px,
+  en su corte «Small» (el de la barra de Windows; antes salía más delgada), y el volumen es el altavoz de Windows en
+  todos. En el panel Modos, la descripción de Turbo ya no sale cortada.
 - **2.1.4**: **Prisma, en un solo color**. La ventana activa se marca solo con su raya, del color de su icono (también
   la raya que se desliza), sin el halo ni la raya del acento de Windows encima, y el borde del dock ya no cambia de
   color con cada ventana.
