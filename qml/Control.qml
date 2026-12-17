@@ -17,6 +17,8 @@ FocusScope {
   readonly property bool lista: estilo === "lista"
   readonly property real radio: t.pixelado ? 0 : Math.min(Math.max(t.radio, 10), 22)
   readonly property real r2: t.pixelado ? 0 : Math.max(6, radio - 6)
+  // A juego con la barra (2.1): lo que es de una línea, en cápsula como las del dock; lo alto, redondeado.
+  function pil(h) { return t.pixelado ? 0 : h <= 52 ? h / 2 : Math.max(r2, 16) }
   readonly property string letra: t.fuente
   // Lo mismo que se ve del tema, pero sin bajar de lo que deja leer (sobre ventanas, no sobre el fondo).
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
@@ -49,7 +51,7 @@ FocusScope {
   onPestChanged: { respuesta = ""; if (pest === "rapido") disp = modos.dispositivos() }
   Component.onCompleted: disp = modos.dispositivos()
   width: lista ? 348 : 380
-  height: cuerpo.height + 28
+  height: cuerpo.height + 28 + 22         // 22: el paisaje del tema, al pie (PaisajeMenu)
   focus: true
   Keys.onEscapePressed: if (e.pagina !== "") control.pagina(""); else control.cerrar()
   Keys.onTabPressed: function(k) { if (k.modifiers & Qt.ControlModifier) cambiarPestana(1); else k.accepted = false }
@@ -68,6 +70,7 @@ FocusScope {
       x: raiz.radio; width: parent.width - 2 * raiz.radio; y: 1; height: 1
       color: Qt.rgba(1, 1, 1, raiz.t.clara ? 0.5 : 0.08)
     }
+    PaisajeMenu { t: raiz.t; radio: Math.max(0, raiz.radio - 1) }
   }
 
   // ---------- piezas ----------
@@ -117,7 +120,7 @@ FocusScope {
     signal pulsar()
     signal abrir()
     height: 60
-    radius: raiz.r2
+    radius: raiz.pil(height)
     color: encendida ? raiz.acento : zt.containsMouse ? raiz.velo(0.14) : raiz.velo(0.08)
     border.width: activeFocus ? 2 : 0
     border.color: raiz.c.texto
@@ -226,7 +229,7 @@ FocusScope {
     signal pulsar()
     width: parent ? parent.width : 300
     height: 42
-    radius: raiz.r2
+    radius: raiz.pil(height)
     color: marcada ? Qt.rgba(raiz.acento.r, raiz.acento.g, raiz.acento.b, 0.18) : zfl.containsMouse || activeFocus ? raiz.velo(0.1) : "transparent"
     border.width: activeFocus ? 2 : marcada ? 1 : 0
     border.color: activeFocus ? raiz.c.texto : raiz.acento
@@ -267,7 +270,7 @@ FocusScope {
     width: parent ? parent.width : 300
     height: 34
     Rectangle {
-      width: 30; height: 30; radius: raiz.r2; anchors.verticalCenter: parent.verticalCenter
+      width: 30; height: 30; radius: raiz.pil(height); anchors.verticalCenter: parent.verticalCenter
       color: zv.containsMouse || activeFocus ? raiz.velo(0.12) : "transparent"
       activeFocusOnTab: true
       Accessible.role: Accessible.Button; Accessible.name: "Volver"
@@ -327,7 +330,7 @@ FocusScope {
     property string valor
     property string nombre
     property color marca: raiz.c.texto
-    height: 46; radius: raiz.r2
+    height: 46; radius: raiz.pil(height)
     color: raiz.velo(0.07)
     Column {
       anchors.centerIn: parent
@@ -361,7 +364,7 @@ FocusScope {
     Rectangle {
       visible: raiz.e.pagina === ""
       width: parent.width; height: 38
-      radius: raiz.t.pixelado ? 0 : raiz.r2 + 3
+      radius: raiz.pil(height)
       color: raiz.velo(0.06)
       border.width: 1; border.color: raiz.velo(0.06)
     Row {
@@ -373,7 +376,7 @@ FocusScope {
         Rectangle {
           readonly property bool elegida: raiz.pest === modelData[0]
           width: (cuerpo.width - 6) / 4; height: 32
-          radius: raiz.r2
+          radius: raiz.pil(height)
           color: elegida ? Qt.rgba(raiz.acento.r, raiz.acento.g, raiz.acento.b, 0.22) : zp.containsMouse || activeFocus ? raiz.velo(0.1) : "transparent"
           Behavior on color { ColorAnimation { duration: 120 } }
           border.width: activeFocus ? 2 : 0; border.color: raiz.c.texto
@@ -438,7 +441,7 @@ FocusScope {
     Rectangle {          // el Turbo
       visible: raiz.portada
       width: parent.width; height: 52
-      radius: raiz.r2
+      radius: raiz.pil(height)
       readonly property color rojo: "#FF6B6B"
       color: raiz.m.turbo ? Qt.rgba(rojo.r, rojo.g, rojo.b, 0.16) : raiz.velo(0.07)
       border.width: raiz.m.turbo ? 1 : 0; border.color: rojo
@@ -493,7 +496,7 @@ FocusScope {
     // ======== Sonido: el volumen, grande ========
     Rectangle {
       visible: raiz.enSonido
-      width: parent.width; height: 84; radius: raiz.r2
+      width: parent.width; height: 84; radius: raiz.pil(height)
       color: raiz.velo(0.06)
       border.width: 1; border.color: raiz.velo(0.08)
       Item {
@@ -595,7 +598,7 @@ FocusScope {
     Rectangle {
       visible: raiz.enSonido && !!raiz.cancion.titulo
       width: parent.width; height: 72
-      radius: raiz.r2
+      radius: raiz.pil(height)
       color: raiz.velo(0.07)
       Image {
         id: tapa
@@ -606,7 +609,7 @@ FocusScope {
         fillMode: Image.PreserveAspectCrop
         visible: source != ""
       }
-      Rectangle { visible: !tapa.visible; x: 10; anchors.verticalCenter: parent.verticalCenter; width: 52; height: 52; radius: raiz.r2; color: raiz.velo(0.1)
+      Rectangle { visible: !tapa.visible; x: 10; anchors.verticalCenter: parent.verticalCenter; width: 52; height: 52; radius: raiz.pil(height); color: raiz.velo(0.1)
                   Glifo { anchors.centerIn: parent; text: ""; color: raiz.c.tenue } }
       Column {
         x: 74; anchors.verticalCenter: parent.verticalCenter
@@ -699,7 +702,7 @@ FocusScope {
       readonly property var r: raiz.disp.raton || ({})
       readonly property bool hay: r.bateria !== undefined
       visible: raiz.enRapido
-      width: parent.width; height: 64; radius: raiz.r2
+      width: parent.width; height: 64; radius: raiz.pil(height)
       color: zr.containsMouse ? raiz.velo(0.12) : raiz.velo(0.07)
       Insignia { x: 12; anchors.verticalCenter: parent.verticalCenter; glifo: "\uE962"; lado: 32 }
       Column {
@@ -762,7 +765,7 @@ FocusScope {
     Titulo { visible: raiz.e.pagina === "modo"; texto: raiz.borrador.id ? "Cambiar el modo" : "Nuevo modo"; onVolver: control.pagina("") }
     Rectangle {
       visible: raiz.e.pagina === "modo"
-      width: parent.width; height: 36; radius: raiz.r2
+      width: parent.width; height: 36; radius: raiz.pil(height)
       color: raiz.velo(0.08)
       border.width: nombreModo.activeFocus ? 2 : 1; border.color: nombreModo.activeFocus ? raiz.acento : raiz.velo(0.2)
       TextInput {
@@ -817,7 +820,7 @@ FocusScope {
     Rectangle {
       readonly property var cu: barra.cuenta
       visible: raiz.e.pagina === "" && raiz.pest === "foco"
-      width: parent.width; height: 92; radius: raiz.r2
+      width: parent.width; height: 92; radius: raiz.pil(height)
       color: raiz.velo(0.07)
       Column {
         anchors.centerIn: parent

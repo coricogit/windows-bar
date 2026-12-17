@@ -2712,7 +2712,7 @@ class Barra(QObject):
                   "opciones": chips({"normal": "Unos segundos", "larga": "Más tiempo", "fija": "Hasta que los cierre"},
                                     a["isla_duracion"], self._set_isla_duracion)},
                  {"titulo": "En la hora", "tipo": "interruptores",
-                  "opciones": [visible("Anillo del temporizador alrededor de la hora", "anillo_reloj")]}]
+                  "opciones": [visible("Anillo junto a la hora: el día y el temporizador", "anillo_reloj")]}]
         espacios = [{"titulo": "Espacios", "tipo": "botones",
                      "ayuda": "Un espacio guarda los programas que tienes abiertos y dónde está cada ventana. Al abrirlo, "
                               "se abren los que falten y todo vuelve a su sitio. También con clic derecho en Inicio, "

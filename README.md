@@ -40,7 +40,16 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
   - **Más sólido**: con la opacidad a medias el dock tapa más (el 50 % tapa el 70 %) y difumina más lo de detrás; el
     filo no se apaga, la sombra es más marcada y lleva un filo de luz por dentro. Las píldoras se distinguen mejor.
   - **La hora**: cifras del mismo ancho (la píldora ya no cambia de tamaño cada minuto), la fecha en el color suave del
-    tema y el globo de avisos en su esquina, sin tapar la hora.
+    tema y el globo de avisos dentro de la hora, del color de acento.
+  - **Anillo del día**: a la izquierda de la hora, un círculo con el número del día. Con el temporizador o el pomodoro
+    se vuelve una cuenta atrás con los minutos que quedan dentro (en el descanso, del segundo color del tema); clic,
+    quitarlo. Se quita en Funciones → «Anillo junto a la hora».
+  - **Menos repetido**: el modo y el Turbo van juntos en una sola cápsula («Juego | 59:56») y la isla ya no repite lo
+    que se ve en el dock (el micrófono en uso, el temporizador, el modo y el Turbo).
+  - **Menús a juego con la barra**: el paisaje del tema al pie, los botones de una línea en cápsula, como en el dock, y
+    en el Inicio un saludo con la fecha.
+  - **La tecla Windows** abre siempre el Inicio de la barra (con «Inicio de la barra» elegido), también nada más
+    arrancar, y ya no se abre a la vez el de Windows.
   - **Panel de sonido**: al pulsar el volumen se abre en *Sonido*, con el volumen grande, la salida, un **mezclador**
     (cada programa con sonido abierto, con su icono y su volumen; clic en el icono, silenciarlo) y el **volumen del
     micrófono**. Las pestañas son ahora Sonido, Rápido (Wi-Fi, Bluetooth, avión, enfoque, juego, brillo y el mouse),

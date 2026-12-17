@@ -10,6 +10,8 @@ FocusScope {
   readonly property var c: t.colores
   readonly property real radio: t.pixelado ? 0 : Math.min(Math.max(t.radio, 10), 22)
   readonly property real r2: t.pixelado ? 0 : Math.max(6, radio - 6)
+  // A juego con la barra (2.1): lo que es de una línea, en cápsula como las del dock; lo alto, redondeado.
+  function pil(h) { return t.pixelado ? 0 : h <= 52 ? h / 2 : Math.max(r2, 16) }
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property color fondo: { var k = Qt.lighter(c.fondo, 1.0); return Qt.rgba(k.r, k.g, k.b, Math.max(t.translucida ? 0.88 : 0.97, k.a)) }
   readonly property color acento: c.acento_grafico || c.acento
@@ -20,7 +22,7 @@ FocusScope {
   property alias texto: campo.text
   readonly property bool buscando: campo.text.trim() !== ""
   width: 520
-  height: cuerpo.height + pie.height + 30
+  height: cuerpo.height + pie.height + 30 + 22         // 22: el paisaje del tema, al pie (PaisajeMenu)
   focus: true
   Keys.onEscapePressed: if (energiaAbierta) energiaAbierta = false; else ventana.cerrar()
   Keys.onPressed: function(e) {
@@ -43,6 +45,7 @@ FocusScope {
       x: raiz.radio; width: parent.width - 2 * raiz.radio; y: 1; height: 1
       color: Qt.rgba(1, 1, 1, raiz.t.clara ? 0.5 : 0.08)
     }
+    PaisajeMenu { t: raiz.t; radio: Math.max(0, raiz.radio - 1) }
   }
   component Texto: Text {
     color: raiz.c.texto
@@ -81,7 +84,7 @@ FocusScope {
     property string glifo
     property string nombre
     signal pulsar()
-    width: 40; height: 40; radius: raiz.r2
+    width: 40; height: 40; radius: raiz.pil(height)
     color: zg.containsMouse || activeFocus ? raiz.velo(0.14) : "transparent"
     border.width: activeFocus ? 2 : 0; border.color: raiz.c.texto
     activeFocusOnTab: true
@@ -97,6 +100,34 @@ FocusScope {
     x: 16; y: 16
     width: raiz.width - 32
     spacing: 12
+
+    Item {                // el saludo, con la letra de la hora del tema (2.1), y la fecha
+      id: saludo
+      property date ahora: new Date()
+      Connections { target: raiz; function onAbiertaChanged() { if (raiz.abierta) saludo.ahora = new Date() } }
+      readonly property int h: ahora.getHours()
+      readonly property string nombre: (inicio.nombreUsuario || "").split(" ")[0]
+      width: parent.width; height: 30
+      Text {
+        anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
+        width: parent.width - fechaS.width - 16
+        elide: Text.ElideRight
+        text: (saludo.h < 6 ? "Buenas noches" : saludo.h < 13 ? "Buenos días" : saludo.h < 21 ? "Buenas tardes" : "Buenas noches")
+              + (saludo.nombre ? ", " + saludo.nombre : "")
+        color: raiz.c.texto
+        font.family: raiz.t.fuente
+        font.pixelSize: 19
+        font.bold: true
+      }
+      Text {
+        id: fechaS
+        anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+        text: saludo.ahora.toLocaleDateString(Qt.locale(), "ddd d MMM")
+        color: raiz.c.tenue
+        font.family: raiz.t.fuente
+        font.pixelSize: 12
+      }
+    }
 
     Rectangle {           // buscar: los resultados salen aquí mismo, debajo
       width: parent.width; height: 38
@@ -134,7 +165,7 @@ FocusScope {
       Repeater {
         model: inicio.resultados
         Rectangle {
-          width: cuerpo.width; height: 44; radius: raiz.r2
+          width: cuerpo.width; height: 44; radius: raiz.pil(height)
           color: index === raiz.elegido ? raiz.velo(0.14) : zres.containsMouse ? raiz.velo(0.08) : "transparent"
           border.width: index === raiz.elegido ? 1 : 0; border.color: raiz.acento
           Accessible.role: Accessible.ListItem; Accessible.name: modelData.nombre + ", " + modelData.detalle
@@ -175,7 +206,7 @@ FocusScope {
         Rectangle {
           id: app
           width: cuerpo.width / 6; height: 76
-          radius: raiz.r2
+          radius: raiz.pil(height)
           color: za.containsMouse || activeFocus ? raiz.velo(0.12) : "transparent"
           border.width: activeFocus ? 2 : 0; border.color: raiz.c.texto
           activeFocusOnTab: true
@@ -210,7 +241,7 @@ FocusScope {
       Repeater {
         model: inicio.carpetas
         Rectangle {
-          width: (cuerpo.width - 12) / 3; height: 40; radius: raiz.r2
+          width: (cuerpo.width - 12) / 3; height: 40; radius: raiz.pil(height)
           color: zc.containsMouse || activeFocus ? raiz.velo(0.12) : raiz.velo(0.05)
           border.width: activeFocus ? 2 : 0; border.color: raiz.c.texto
           activeFocusOnTab: true
@@ -231,7 +262,7 @@ FocusScope {
       Repeater {
         model: barra.nombresEspacios
         Rectangle {
-          width: Math.max(120, te.implicitWidth + 28); height: 34; radius: raiz.r2
+          width: Math.max(120, te.implicitWidth + 28); height: 34; radius: raiz.pil(height)
           color: ze.containsMouse || activeFocus ? raiz.velo(0.14) : raiz.velo(0.07)
           border.width: activeFocus ? 2 : 0; border.color: raiz.c.texto
           activeFocusOnTab: true
@@ -251,7 +282,7 @@ FocusScope {
       Repeater {
         model: inicio.archivos
         Rectangle {
-          width: cuerpo.width; height: 38; radius: raiz.r2
+          width: cuerpo.width; height: 38; radius: raiz.pil(height)
           color: zr.containsMouse || activeFocus ? raiz.velo(0.12) : "transparent"
           activeFocusOnTab: true
           Accessible.role: Accessible.Button; Accessible.name: "Abrir " + modelData.nombre + (modelData.cuando ? ", " + modelData.cuando : "")
@@ -276,7 +307,7 @@ FocusScope {
   // ---------- abajo: tu cuenta, los controles y apagar ----------
   Rectangle {
     id: pie
-    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1 }
+    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1; bottomMargin: 22 }
     height: 60
     color: raiz.velo(0.05)
     bottomLeftRadius: raiz.radio; bottomRightRadius: raiz.radio
@@ -285,7 +316,7 @@ FocusScope {
     Rectangle {
       id: cuentaB
       x: 10; anchors.verticalCenter: parent.verticalCenter
-      width: Math.min(nombreT.implicitWidth + 52, parent.width - controles.width - 40); height: 42; radius: raiz.r2
+      width: Math.min(nombreT.implicitWidth + 52, parent.width - controles.width - 40); height: 42; radius: raiz.pil(height)
       color: zcu.containsMouse || activeFocus ? raiz.velo(0.12) : "transparent"
       activeFocusOnTab: true
       Accessible.role: Accessible.Button; Accessible.name: "Tu cuenta: " + inicio.nombreUsuario
@@ -322,7 +353,7 @@ FocusScope {
     visible: raiz.energiaAbierta
     anchors { right: parent.right; rightMargin: 12; bottom: pie.top; bottomMargin: -6 }
     width: 200; height: energia.height + 12
-    radius: raiz.r2
+    radius: raiz.pil(height)
     color: Qt.rgba(raiz.fondo.r, raiz.fondo.g, raiz.fondo.b, 1)
     border.width: 1; border.color: raiz.velo(0.16)
     z: 10
@@ -333,7 +364,7 @@ FocusScope {
         model: [["bloquear", "", "Bloquear"], ["suspender", "", "Suspender"], ["salir", "", "Cerrar sesión"],
                 ["reiniciar", "", "Reiniciar"], ["apagar", "", "Apagar"]]
         Rectangle {
-          width: energia.width; height: 34; radius: raiz.r2
+          width: energia.width; height: 34; radius: raiz.pil(height)
           color: zen.containsMouse || activeFocus ? raiz.velo(0.12) : "transparent"
           activeFocusOnTab: true
           Accessible.role: Accessible.Button; Accessible.name: modelData[2]

@@ -13,6 +13,8 @@ FocusScope {
   readonly property var iconos: barra.bandejaOculta
   readonly property real radio: t.pixelado ? 0 : Math.min(Math.max(t.radio, 10), 18)
   readonly property real r2: t.pixelado ? 0 : Math.max(6, radio - 6)
+  // A juego con la barra (2.1): lo que es de una línea, en cápsula como las del dock; lo alto, redondeado.
+  function pil(h) { return t.pixelado ? 0 : h <= 52 ? h / 2 : Math.max(r2, 16) }
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property color fondo: { var k = Qt.lighter(c.fondo, 1.0); return Qt.rgba(k.r, k.g, k.b, Math.max(t.translucida ? 0.9 : 0.97, k.a)) }
   readonly property color acento: c.acento_grafico || c.acento
@@ -23,7 +25,7 @@ FocusScope {
   onAbiertaChanged: if (abierta) elegido = -1
   readonly property string tipEncima: elegido >= 0 && elegido < iconos.length ? iconos[elegido].tip : ""
   width: Math.max(columnas * (celda + 4) + 24, 196)
-  height: cabeza.height + rejilla.height + pie.height + 30
+  height: cabeza.height + rejilla.height + pie.height + 30 + 22         // 22: el paisaje del tema, al pie
   focus: true
   Keys.onEscapePressed: ventana.cerrar()
   Keys.onRightPressed: elegido = Math.min(iconos.length - 1, elegido + 1)
@@ -48,6 +50,7 @@ FocusScope {
       x: raiz.radio; width: parent.width - 2 * raiz.radio; y: 1; height: 1
       color: Qt.rgba(1, 1, 1, raiz.t.clara ? 0.5 : 0.08)
     }
+    PaisajeMenu { t: raiz.t; radio: Math.max(0, raiz.radio - 1) }
   }
 
   // ---------- arriba: el título y los ajustes ----------
@@ -62,7 +65,7 @@ FocusScope {
     }
     Rectangle {
       anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-      width: 26; height: 26; radius: raiz.r2
+      width: 26; height: 26; radius: raiz.pil(height)
       color: zaj.containsMouse ? raiz.velo(0.14) : "transparent"
       Accessible.role: Accessible.Button; Accessible.name: "Ajustes de la bandeja de Windows"
       Text { anchors.centerIn: parent; text: "\uE713"; font.family: "Segoe Fluent Icons"; font.pixelSize: 13; color: raiz.c.tenue }
@@ -77,7 +80,7 @@ FocusScope {
     id: fondoRejilla
     x: 10; y: cabeza.y + cabeza.height + 6
     width: raiz.width - 20; height: rejilla.height + 12
-    radius: raiz.r2
+    radius: raiz.pil(height)
     color: raiz.velo(0.05)
   }
   Grid {
@@ -91,7 +94,7 @@ FocusScope {
         id: celda
         readonly property bool encima: index === raiz.elegido
         width: raiz.celda; height: raiz.celda
-        radius: raiz.r2
+        radius: raiz.pil(height)
         color: encima ? raiz.velo(0.14) : "transparent"
         border.width: encima && raiz.activeFocus ? 1 : 0
         border.color: raiz.acento
