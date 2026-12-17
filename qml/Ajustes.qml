@@ -11,7 +11,7 @@ FocusScope {
   // Hasta que llegan los datos, unos colores de reserva (que no falte ninguno).
   readonly property var c: d.colores || ({ fondo: "#202020", tarjeta: "#2B2B2B", tarjetaEncima: "#383838", hueco: "#181818",
                                            acentoSuave: "#24384A", texto: "#FFFFFF", tenue: "#B0B0B0", acento: "#4CC2FF",
-                                           sobreAcento: "#000000", foco: "#FFFFFF", linea: "#5A5A5A", fuente: "Segoe UI",
+                                           sobreAcento: "#000000", foco: "#FFFFFF", linea: "#5A5A5A", fuente: "Segoe UI Variable",
                                            barra: "#202020" })
   readonly property real esc: d.escala || 1
   readonly property real m: Math.round(14 * esc)            // el margen de todo
@@ -150,14 +150,14 @@ FocusScope {
       border.color: campo.activeFocus ? raiz.c.acento : raiz.c.linea
       Text {
         x: Math.round(10 * esc); anchors.verticalCenter: parent.verticalCenter
-        text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: Math.round(13 * esc); color: raiz.c.tenue
+        text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); color: raiz.c.tenue
       }
       TextInput {
         id: campo
         x: Math.round(32 * esc); width: parent.width - x - Math.round(8 * esc)
         anchors.verticalCenter: parent.verticalCenter
         color: raiz.c.texto; selectionColor: raiz.c.acento; selectedTextColor: raiz.c.sobreAcento
-        font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(13 * esc)
+        font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
         clip: true
         activeFocusOnTab: true
         Accessible.role: Accessible.EditableText
@@ -217,7 +217,7 @@ FocusScope {
     Text {
       y: Math.round(10 * esc)
       text: "RÁPIDO"; color: raiz.c.tenue
-      font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(11 * esc); font.letterSpacing: 1
+      font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(11 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.letterSpacing: 1
       Accessible.role: Accessible.Heading; Accessible.name: "Rápido"
     }
     Row {
@@ -271,7 +271,7 @@ FocusScope {
       width: titulo.implicitWidth + Math.round(12 * esc); height: Math.round(20 * esc); radius: height / 2
       color: "#99000000"
       Text { id: titulo; anchors.centerIn: parent; text: "Vista previa"; color: "#FFFFFF"
-             font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(11 * esc) }
+             font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(11 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }) }
     }
     Rectangle {          // deshacer, también aquí arriba (y con Ctrl+Z)
       id: deshacerArriba
@@ -287,7 +287,7 @@ FocusScope {
       Keys.onReturnPressed: raiz.hacer(function() { menu.deshacer() })
       Keys.onSpacePressed: raiz.hacer(function() { menu.deshacer() })
       Text { id: textoDeshacerArriba; anchors.centerIn: parent; text: "↶  Deshacer"; color: "#FFFFFF"
-             font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(11 * esc) }
+             font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(11 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }) }
       MouseArea { id: zDeshacer; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                   onClicked: raiz.hacer(function() { menu.deshacer() }) }
     }
@@ -297,7 +297,7 @@ FocusScope {
       width: prueba.implicitWidth + Math.round(20 * esc); height: Math.round(22 * esc); radius: height / 2
       color: "#B0000000"
       Text { id: prueba; anchors.centerIn: parent; text: "Probando: " + raiz.probando; color: "#FFFFFF"
-             font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(11 * esc) }
+             font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(11 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }) }
     }
     // La barra, lo más grande que quepa. Una barra larga (de lado a lado de la pantalla) entera saldría
     // diminuta: va partida en dos mitades, una encima de otra, cada una al doble de tamaño.
@@ -351,7 +351,7 @@ FocusScope {
       Accessible.onPressAction: menu.cerrar()
       Keys.onReturnPressed: menu.cerrar()
       Keys.onSpacePressed: menu.cerrar()
-      Text { anchors.centerIn: parent; text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: Math.round(12 * esc); color: "#FFFFFF" }
+      Text { anchors.centerIn: parent; text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: Math.round(12 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); color: "#FFFFFF" }
       MouseArea { id: raton; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: menu.cerrar() }
     }
   }
@@ -420,7 +420,7 @@ FocusScope {
           Text {
             text: sec.s.titulo
             color: raiz.c.texto || "#FFFFFF"
-            font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(15 * esc); font.bold: true
+            font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(15 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true
             Accessible.role: Accessible.Heading
             Accessible.name: text
           }
@@ -430,7 +430,7 @@ FocusScope {
             wrapMode: Text.WordWrap
             text: sec.s.ayuda || ""
             color: raiz.c.tenue || "#A0A0A0"
-            font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(12 * esc)
+            font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(12 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
           }
           Flow {
             width: parent.width
@@ -509,7 +509,7 @@ FocusScope {
         padding: Math.round(8 * esc)
         wrapMode: Text.WordWrap
         text: "Nada con «" + campo.text.trim() + "». Prueba con otra palabra: reloj, opacidad, iconos…"
-        color: raiz.c.tenue; font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(12 * esc)
+        color: raiz.c.tenue; font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(12 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
       }
       Repeater {
         model: raiz.resultados
@@ -524,7 +524,7 @@ FocusScope {
             width: parent.width * 0.5
             elide: Text.ElideRight
             text: modelData.texto; color: raiz.c.texto
-            font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(13 * esc)
+            font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
           }
           Text {
             anchors { right: parent.right; rightMargin: Math.round(10 * esc); verticalCenter: parent.verticalCenter }
@@ -532,7 +532,7 @@ FocusScope {
             horizontalAlignment: Text.AlignRight
             elide: Text.ElideLeft
             text: modelData.donde; color: raiz.c.tenue
-            font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(11 * esc)
+            font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(11 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
           }
           MouseArea {
             anchors.fill: parent
@@ -565,7 +565,7 @@ FocusScope {
       Text {
         anchors.verticalCenter: parent.verticalCenter
         text: menu.textoDeshacer; color: raiz.c.fondo
-        font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(13 * esc)
+        font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
         elide: Text.ElideRight
         width: Math.min(implicitWidth, Math.round(340 * esc))
       }
@@ -582,13 +582,13 @@ FocusScope {
         Keys.onSpacePressed: raiz.hacer(function() { menu.deshacer() })
         Text { id: deshacerTexto; anchors.centerIn: parent; text: "Deshacer"; font.bold: true
                color: botonDeshacer.containsMouse || parent.activeFocus ? raiz.c.sobreAcento : raiz.c.fondo
-               font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(13 * esc) }
+               font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }) }
         MouseArea { id: botonDeshacer; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.hacer(function() { menu.deshacer() }) }
       }
       Text {
         anchors.verticalCenter: parent.verticalCenter
         text: "Ctrl+Z"; color: raiz.c.fondo; opacity: 0.7
-        font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(11 * esc)
+        font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(11 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
       }
     }
   }
@@ -634,7 +634,7 @@ FocusScope {
           width: parent.width
           wrapMode: Text.WordWrap
           text: confirma.texto; color: raiz.c.texto
-          font.family: raiz.c.fuente || "Segoe UI"; font.pixelSize: Math.round(13 * esc)
+          font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
         }
         Row {
           spacing: Math.round(8 * esc)

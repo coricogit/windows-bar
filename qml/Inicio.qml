@@ -50,7 +50,7 @@ FocusScope {
   component Texto: Text {
     color: raiz.c.texto
     font.family: raiz.t.fuente
-    font.pixelSize: 13
+    font.pixelSize: 13; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
     textFormat: Text.PlainText
     elide: Text.ElideRight
   }
@@ -59,11 +59,11 @@ FocusScope {
     property string extra
     signal pulsarExtra()
     width: cuerpo.width; height: 22
-    Texto { anchors.verticalCenter: parent.verticalCenter; text: parent.texto; color: raiz.c.tenue; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1 }
+    Texto { anchors.verticalCenter: parent.verticalCenter; text: parent.texto; color: raiz.c.tenue; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true; font.letterSpacing: 1 }
     Texto {
       visible: parent.extra !== ""
       anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-      text: parent.extra; color: raiz.acento; font.pixelSize: 12
+      text: parent.extra; color: raiz.acento; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
       MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: parent.parent.pulsarExtra() }
     }
   }
@@ -77,7 +77,7 @@ FocusScope {
     radius: raiz.t.pixelado ? 0 : Math.round(lado * 0.3)
     color: Qt.rgba(marca.r, marca.g, marca.b, 0.16)
     border.width: 1; border.color: Qt.rgba(marca.r, marca.g, marca.b, 0.22)
-    Text { anchors.centerIn: parent; text: ins.glifo; font.family: "Segoe Fluent Icons"; font.pixelSize: Math.round(ins.lado * 0.5); color: ins.marca }
+    Text { anchors.centerIn: parent; text: ins.glifo; font.family: "Segoe Fluent Icons"; font.pixelSize: Math.round(ins.lado * 0.5); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); color: ins.marca }
   }
   component BotonGlifo: Rectangle {
     id: bg
@@ -91,7 +91,7 @@ FocusScope {
     Accessible.role: Accessible.Button; Accessible.name: nombre
     Keys.onReturnPressed: bg.pulsar()
     Keys.onSpacePressed: bg.pulsar()
-    Text { anchors.centerIn: parent; text: bg.glifo; font.family: "Segoe Fluent Icons"; font.pixelSize: 16; color: raiz.c.texto }
+    Text { anchors.centerIn: parent; text: bg.glifo; font.family: "Segoe Fluent Icons"; font.pixelSize: 16; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); color: raiz.c.texto }
     MouseArea { id: zg; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bg.pulsar() }
   }
 
@@ -120,7 +120,7 @@ FocusScope {
               + (saludo.nombre ? ", " + saludo.nombre : "")
         color: raiz.c.texto
         font.family: raiz.t.fuente
-        font.pixelSize: 19
+        font.pixelSize: 19; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
         font.bold: true
       }
       Text {
@@ -129,7 +129,7 @@ FocusScope {
         text: saludo.ahora.toLocaleDateString(Qt.locale(), "ddd d MMM")
         color: raiz.c.tenue
         font.family: raiz.t.fuente
-        font.pixelSize: 12
+        font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
       }
     }
 
@@ -138,13 +138,13 @@ FocusScope {
       radius: raiz.t.pixelado ? 0 : 19
       color: campo.activeFocus ? raiz.velo(0.12) : raiz.velo(0.07)
       border.width: campo.activeFocus ? 2 : 0; border.color: raiz.acento
-      Text { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "\uE721"; font.family: "Segoe Fluent Icons"; font.pixelSize: 13; color: raiz.c.tenue }
+      Text { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "\uE721"; font.family: "Segoe Fluent Icons"; font.pixelSize: 13; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); color: raiz.c.tenue }
       TextInput {
         id: campo
         x: 38; width: parent.width - x - 14
         anchors.verticalCenter: parent.verticalCenter
         color: raiz.c.texto; selectionColor: raiz.acento
-        font.family: raiz.t.fuente; font.pixelSize: 13
+        font.family: raiz.t.fuente; font.pixelSize: 13; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
         clip: true
         focus: true
         activeFocusOnTab: true
@@ -177,7 +177,7 @@ FocusScope {
             id: iconoRes
             visible: (modelData.icono || "") !== ""
             x: 10; anchors.verticalCenter: parent.verticalCenter
-            width: 24; height: 24; sourceSize: Qt.size(48, 48)
+            width: 24; height: 24; sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
             source: modelData.icono || ""
           }
           Text {
@@ -185,19 +185,19 @@ FocusScope {
             x: 14; anchors.verticalCenter: parent.verticalCenter
             text: ({ ajuste: "\uE713", archivos: "\uE8B7", cuenta: "\uE8EF", temporizador: "\uE916", concentracion: "\uE708",
                      ajustes_barra: "\uE771", espacio: "\uE8A9", guardar_espacio: "\uE74E" })[modelData.tipo] || "\uE721"
-            font.family: "Segoe Fluent Icons"; font.pixelSize: 16; color: raiz.acento
+            font.family: "Segoe Fluent Icons"; font.pixelSize: 16; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); color: raiz.acento
           }
           Column {
             x: 46; anchors.verticalCenter: parent.verticalCenter
             width: parent.width - x - 10
             Texto { width: parent.width; text: modelData.nombre; font.bold: index === raiz.elegido }
-            Texto { width: parent.width; text: modelData.detalle; color: raiz.c.tenue; font.pixelSize: 11; visible: text !== "" }
+            Texto { width: parent.width; text: modelData.detalle; color: raiz.c.tenue; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); visible: text !== "" }
           }
           MouseArea { id: zres; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                       onEntered: raiz.elegido = index; onClicked: inicio.usar(index) }
         }
       }
-      Texto { visible: inicio.resultados.length === 0; text: "Nada con «" + campo.text.trim() + "»."; color: raiz.c.tenue; font.pixelSize: 12; leftPadding: 10 }
+      Texto { visible: inicio.resultados.length === 0; text: "Nada con «" + campo.text.trim() + "»."; color: raiz.c.tenue; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); leftPadding: 10 }
     }
 
     Seccion { visible: !raiz.buscando; texto: "ANCLADOS"; extra: "Todas las aplicaciones  ›"; onPulsarExtra: inicio.todas() }
@@ -220,7 +220,7 @@ FocusScope {
           Image {
             anchors.horizontalCenter: parent.horizontalCenter; y: 10
             width: 32; height: 32
-            sourceSize: Qt.size(64, 64)
+            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
             source: modelData.icono || ""
             smooth: true; mipmap: true
           }
@@ -230,13 +230,13 @@ FocusScope {
             horizontalAlignment: Text.AlignHCenter
             // en dos líneas si hace falta («Explorador de archivos» ya no se corta en «Explorador de ...»)
             wrapMode: Text.Wrap; maximumLineCount: 2; lineHeight: 0.95
-            text: modelData.nombre; font.pixelSize: 11
+            text: modelData.nombre; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
           }
           MouseArea { id: za; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: inicio.abrir(index) }
         }
       }
     }
-    Texto { visible: !raiz.buscando && inicio.apps.length === 0; text: "Ancla programas a la barra (clic derecho en un botón) y saldrán aquí."; color: raiz.c.tenue; font.pixelSize: 12; width: parent.width; wrapMode: Text.Wrap }
+    Texto { visible: !raiz.buscando && inicio.apps.length === 0; text: "Ancla programas a la barra (clic derecho en un botón) y saldrán aquí."; color: raiz.c.tenue; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); width: parent.width; wrapMode: Text.Wrap }
 
     // Las carpetas de siempre, a un clic (2.1).
     Seccion { visible: !raiz.buscando; texto: "CARPETAS" }
@@ -254,7 +254,7 @@ FocusScope {
           Accessible.role: Accessible.Button; Accessible.name: "Abrir " + modelData.nombre
           Keys.onReturnPressed: inicio.abrir_carpeta(modelData.id)
           Insignia { x: 7; anchors.verticalCenter: parent.verticalCenter; glifo: modelData.glifo; lado: 26 }
-          Texto { x: 40; width: parent.width - x - 6; anchors.verticalCenter: parent.verticalCenter; text: modelData.nombre; font.pixelSize: 12 }
+          Texto { x: 40; width: parent.width - x - 6; anchors.verticalCenter: parent.verticalCenter; text: modelData.nombre; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }) }
           MouseArea { id: zc; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: inicio.abrir_carpeta(modelData.id) }
         }
       }
@@ -274,7 +274,7 @@ FocusScope {
           activeFocusOnTab: true
           Accessible.role: Accessible.Button; Accessible.name: "Abrir el espacio " + modelData
           Keys.onReturnPressed: { barra.abrir_espacio(modelData); ventana.cerrar() }
-          Texto { id: te; anchors.centerIn: parent; text: modelData; font.pixelSize: 12; font.bold: true }
+          Texto { id: te; anchors.centerIn: parent; text: modelData; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true }
           MouseArea { id: ze; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                       onClicked: { barra.abrir_espacio(modelData); ventana.cerrar() } }
         }
@@ -297,13 +297,13 @@ FocusScope {
             id: iconoRec
             visible: (modelData.icono || "") !== ""
             x: 10; anchors.verticalCenter: parent.verticalCenter
-            width: 22; height: 22; sourceSize: Qt.size(44, 44)
+            width: 22; height: 22; sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
             source: modelData.icono || ""; smooth: true; mipmap: true
           }
           Insignia { visible: !iconoRec.visible; x: 8; anchors.verticalCenter: parent.verticalCenter; glifo: "\uE8A5"; lado: 26 }
-          Texto { x: 42; width: parent.width - x - cuandoT.implicitWidth - 20; anchors.verticalCenter: parent.verticalCenter; text: modelData.nombre; font.pixelSize: 12 }
+          Texto { x: 42; width: parent.width - x - cuandoT.implicitWidth - 20; anchors.verticalCenter: parent.verticalCenter; text: modelData.nombre; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }) }
           Texto { id: cuandoT; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                  text: modelData.cuando || ""; color: raiz.c.tenue; font.pixelSize: 11 }
+                  text: modelData.cuando || ""; color: raiz.c.tenue; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }) }
           MouseArea { id: zr; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: inicio.abrir_reciente(index) }
         }
       }
@@ -336,10 +336,10 @@ FocusScope {
           text: inicio.nombreUsuario.split(" ").filter(function(x) { return x !== "" }).slice(0, 2)
                   .map(function(x) { return x[0].toUpperCase() }).join("")
           color: Qt.lighter(raiz.acento, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
-          font.family: raiz.t.fuente; font.pixelSize: 12; font.bold: true
+          font.family: raiz.t.fuente; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true
         }
       }
-      Texto { id: nombreT; x: 44; width: parent.width - x - 8; anchors.verticalCenter: parent.verticalCenter; text: inicio.nombreUsuario.replace(/(^|\s)(\S)/g, function(m, e, l) { return e + l.toLocaleUpperCase() }); font.pixelSize: 12 }
+      Texto { id: nombreT; x: 44; width: parent.width - x - 8; anchors.verticalCenter: parent.verticalCenter; text: inicio.nombreUsuario.replace(/(^|\s)(\S)/g, function(m, e, l) { return e + l.toLocaleUpperCase() }); font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }) }
       MouseArea { id: zcu; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: inicio.cuenta() }
     }
     Row {
@@ -375,7 +375,7 @@ FocusScope {
           activeFocusOnTab: true
           Accessible.role: Accessible.Button; Accessible.name: modelData[2]
           Keys.onReturnPressed: inicio.energia(modelData[0])
-          Text { x: 10; anchors.verticalCenter: parent.verticalCenter; text: modelData[1]; font.family: "Segoe Fluent Icons"; font.pixelSize: 14; color: raiz.c.texto }
+          Text { x: 10; anchors.verticalCenter: parent.verticalCenter; text: modelData[1]; font.family: "Segoe Fluent Icons"; font.pixelSize: 14; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); color: raiz.c.texto }
           Texto { x: 36; anchors.verticalCenter: parent.verticalCenter; text: modelData[2] }
           MouseArea { id: zen; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: inicio.energia(modelData[0]) }
         }

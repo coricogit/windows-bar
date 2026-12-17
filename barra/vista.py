@@ -16,7 +16,7 @@ from PySide6.QtCore import QPointF, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
-from . import registro, win
+from . import registro, temas, win
 
 dwm = win.dwmapi
 ANCHO, ALTO, MARGEN, CABEZA, HUECO = 240, 150, 8, 28, 6
@@ -147,7 +147,12 @@ class Vista(QWidget):
         self._esconder.stop()
         self._soltar()
         self.clave, self._sitio = clave, (poner, max_ancho, tema, exe, icono, esquinas)
-        self._icono = icono if icono is not None and not icono.isNull() else None
+        self._icono = None
+        if icono is not None and not icono.isNull():
+            # Reducido una vez con buen filtro a su tamaño en pantalla: el de 128 px pintado en 16 salía dentado.
+            lado = max(1, round(ICONO * self.devicePixelRatioF()))
+            self._icono = icono.scaled(lado, lado, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+            self._icono.setDevicePixelRatio(self.devicePixelRatioF())
         self.hwnds, self._titulos = [h for h, _ in ventanas], [t for _, t in ventanas]
         self._col, self._fuente = tema["colores"], tema["fuente"]
         self._encima, self._arrastra, self._zona = -1, -1, ""
@@ -380,6 +385,7 @@ class Vista(QWidget):
         p.drawLine(QPointF(12, 1.5), QPointF(self.width() - 12, 1.5))
         f = QFont(self._fuente)
         f.setPixelSize(12)
+        temas.letra_windows(f)
         p.setFont(f)
         for i, t in enumerate(self._tarjetas):
             encima = i == self._encima

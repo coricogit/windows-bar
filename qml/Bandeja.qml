@@ -61,14 +61,14 @@ FocusScope {
     Text {
       anchors.verticalCenter: parent.verticalCenter
       text: "Iconos ocultos" + (raiz.iconos.length > 0 ? "  ·  " + raiz.iconos.length : "")
-      color: raiz.c.texto; font.family: raiz.t.fuente; font.pixelSize: 12; font.bold: true
+      color: raiz.c.texto; font.family: raiz.t.fuente; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true
     }
     Rectangle {
       anchors { right: parent.right; verticalCenter: parent.verticalCenter }
       width: 26; height: 26; radius: raiz.pil(height)
       color: zaj.containsMouse ? raiz.velo(0.14) : "transparent"
       Accessible.role: Accessible.Button; Accessible.name: "Ajustes de la bandeja de Windows"
-      Text { anchors.centerIn: parent; text: "\uE713"; font.family: "Segoe Fluent Icons"; font.pixelSize: 13; color: raiz.c.tenue }
+      Text { anchors.centerIn: parent; text: "\uE713"; font.family: "Segoe Fluent Icons"; font.pixelSize: 13; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); color: raiz.c.tenue }
       MouseArea {
         id: zaj; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
         onClicked: { ventana.cerrar(); Qt.openUrlExternally("ms-settings:taskbar") }
@@ -105,12 +105,15 @@ FocusScope {
         Image {
           id: imgOculto
           anchors.centerIn: parent
-          // A su tamaño de verdad, píxel a píxel (16 a 100 %, 24 a 150 %...): antes se estiraban a 24 y
-          // se veían grandes y pixelados. Nunca más de 20 (los que vengan mayores se reducen con filtro).
+          // El icono del programa, el de Windows (grande y nítido, como en el dock), a 20 px y cargado a ese
+          // tamaño exacto. Si no lo hay (apps dentro de Python, iconos de Windows...), el que manda la app, a
+          // su tamaño de verdad, píxel a píxel (16 a 100 %): estirarlo lo pixelaba.
+          readonly property bool programa: (modelData.programa || "") !== ""
           readonly property real dpr: Screen.devicePixelRatio || 1
-          readonly property real lado: implicitWidth > 0 ? Math.min(20, implicitWidth / dpr) : 16
+          readonly property real lado: programa ? 20 : implicitWidth > 0 ? Math.min(20, implicitWidth / dpr) : 16
           width: lado; height: lado
-          source: modelData.icono === "" ? "" : modelData.icono + raiz.t.estiloBandeja
+          sourceSize: programa ? Qt.size(Math.round(20 * dpr), Math.round(20 * dpr)) : undefined
+          source: programa ? modelData.programa : modelData.icono === "" ? "" : modelData.icono + raiz.t.estiloBandeja
           smooth: !raiz.t.pixelado; mipmap: !raiz.t.pixelado
           cache: false
           scale: celda.encima ? 1.08 : 1
@@ -134,7 +137,7 @@ FocusScope {
           color: zch.containsMouse ? raiz.acento : raiz.velo(0.22)
           Accessible.role: Accessible.Button; Accessible.name: "Dejar " + modelData.tip + " a la vista"
           Text {
-            anchors.centerIn: parent; text: "\uE718"; font.family: "Segoe Fluent Icons"; font.pixelSize: 9
+            anchors.centerIn: parent; text: "\uE718"; font.family: "Segoe Fluent Icons"; font.pixelSize: 9; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
             color: zch.containsMouse ? (Qt.lighter(raiz.acento, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF") : raiz.c.texto
           }
           MouseArea {
@@ -155,7 +158,7 @@ FocusScope {
     text: raiz.iconos.length === 0 ? "No hay iconos ocultos."
           : raiz.tipEncima !== "" ? raiz.tipEncima.split("\n")[0] : "Chincheta o clic central: dejarlo en la barra"
     color: raiz.c.tenue
-    font.family: raiz.t.fuente; font.pixelSize: 11
+    font.family: raiz.t.fuente; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
     elide: Text.ElideRight
   }
 }

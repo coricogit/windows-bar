@@ -37,6 +37,22 @@ BASE = {
 # negrita), con el tamaño óptico de Windows (barra.pyw, letra_de_windows), y el altavoz de Windows en el
 # volumen (sin glifos salía «♪ 64%»). Lo del tema queda en «fuentePropia», «tamanoPropio» y «negritaPropia».
 FUENTE_WINDOWS = "Segoe UI Variable"
+
+
+def opsz(px):
+    """El corte de Segoe UI Variable que usa Windows 11 (escala de Fluent) para ese tamaño en px: Small (8)
+    hasta 12 px, Text (10,5) hasta 19 y Display (36) desde 20, para títulos. QML hace lo mismo en cada texto."""
+    return 36 if px >= 20 else 10.5 if px > 12 else 8
+
+
+def letra_windows(f):
+    """El QFont, con el corte de Windows para su tamaño y el ajuste a la rejilla de DirectWrite (solo vertical):
+    para lo que se dibuja con QPainter (buscador, estante, isla, vista previa). Devuelve el mismo QFont."""
+    from PySide6.QtGui import QFont
+    if f.pixelSize() > 0:
+        f.setVariableAxis(QFont.Tag("opsz"), opsz(f.pixelSize()))
+    f.setHintingPreference(QFont.HintingPreference.PreferVerticalHinting)
+    return f
 TAMANO_WINDOWS = 12
 
 

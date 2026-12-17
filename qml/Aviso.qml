@@ -39,7 +39,7 @@ Item {
       text: aviso.texto
       color: barra.tema.colores.texto
       font.family: barra.tema.fuente
-      font.pixelSize: Math.round(12 * barra.escala)
+      font.pixelSize: Math.round(12 * barra.escala); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
       textFormat: Text.PlainText
       HoverHandler { id: sobreGlobo }
     }
