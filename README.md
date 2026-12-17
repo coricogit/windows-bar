@@ -6,6 +6,34 @@ igual que Windows 11, con transparencia regulable y una isla dinámica con lo qu
 oscuro de Windows, su color de acento, el alto contraste, las animaciones y el tamaño del texto. Reemplaza a la de
 Windows sin cambiar archivos del sistema ni inyectar código: solo la oculta mientras está abierta.
 
+## Instalar
+
+Necesita Windows 11 de 64 bits; no pide administrador y trae Python y Qt. Se desinstala desde *Configuración > Aplicaciones*.
+
+Abre PowerShell (sin administrador), pega esto y pulsa Intro:
+
+```powershell
+irm https://raw.githubusercontent.com/coricogit/windows-bar/main/instalar.ps1 | iex
+```
+
+Funciona también con Smart App Control activado: descarga el `.zip` de la última versión, comprueba su SHA-256 y lo
+instala, sin ningún `.exe` sin firmar.
+
+**O con el instalador**: `Windows-Bar-Setup-<versión>.exe` de
+[Releases](https://github.com/coricogit/windows-bar/releases/latest). No está firmado: Smart App Control lo bloquea, y sin él
+Windows puede avisar (*Más información > Ejecutar de todas formas*).
+
+Las dos dejan lo mismo. Lo que se ejecuta después va firmado por sus autores (Python y Qt). La copia instalada se actualiza
+sola: mira este repositorio cada pocas horas, comprueba la descarga y la instala cuando llevas un par de minutos sin tocar el
+equipo. Solo acepta versiones firmadas con la clave de quien publica, que no está en GitHub (`barra/firma.py`). Si falla,
+vuelve la versión anterior. Se quita en el menú (*Actualizar sola*).
+
+Desde el código: `py -m pip install PySide6_Essentials`, y después
+
+- **Abrir:** `Iniciar barra.bat` (o *Windows Bar* en el menú Inicio)
+- **Cerrar:** clic derecho en el reloj → *Salir y volver a la barra de Windows*
+- **Emergencia:** `Ctrl+Alt+Mayús+B`, o `Restaurar barra de Windows.bat`
+
 ## Novedades
 
 - **2.0.1**: el buscador de Alt+Espacio queda encima del dock, separado, en vez de taparlo a medias.
@@ -117,31 +145,6 @@ Windows sin cambiar archivos del sistema ni inyectar código: solo la oculta mie
 - **1.0.7**: los iconos de las aplicaciones ya no salen del revés.
 - **1.0.6**: buscador (Alt+Espacio o el campo «Buscar»), programas que piden atención en naranja y medidores que se
   adaptan al alto de la barra.
-
-## Instalar
-
-Necesita Windows 11 de 64 bits; no pide administrador y trae Python y Qt. Se desinstala desde *Configuración > Aplicaciones*.
-
-**Con Smart App Control activado**, o si lo prefieres, en PowerShell:
-
-```powershell
-irm https://raw.githubusercontent.com/coricogit/windows-bar/main/instalar.ps1 | iex
-```
-
-**Con el instalador**: `Windows-Bar-Setup-<versión>.exe` de
-[Releases](https://github.com/coricogit/windows-bar/releases/latest). No está firmado: Smart App Control lo bloquea, y sin él
-Windows puede avisar (*Más información > Ejecutar de todas formas*).
-
-Las dos dejan lo mismo. Lo que se ejecuta después va firmado por sus autores (Python y Qt). La copia instalada se actualiza
-sola: mira este repositorio cada pocas horas, comprueba la descarga y la instala cuando llevas un par de minutos sin tocar el
-equipo. Solo acepta versiones firmadas con la clave de quien publica, que no está en GitHub (`barra/firma.py`). Si falla,
-vuelve la versión anterior. Se quita en el menú (*Actualizar sola*).
-
-Desde el código: `py -m pip install PySide6_Essentials`, y después
-
-- **Abrir:** `Iniciar barra.bat` (o *Windows Bar* en el menú Inicio)
-- **Cerrar:** clic derecho en el reloj → *Salir y volver a la barra de Windows*
-- **Emergencia:** `Ctrl+Alt+Mayús+B`, o `Restaurar barra de Windows.bat`
 
 ## Uso
 
