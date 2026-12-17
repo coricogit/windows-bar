@@ -112,20 +112,33 @@ def brillo_de_lado(pixeles, lado, n=40):
     return sum(v) / len(v)
 
 
+def alfa_de(nivel):
+    """Lo que tapa el dock con esa opacidad (Barra → Opacidad), de 0 a 1. Desde 2.1, más sólido:
+    las intermedias tapan más (la de 50 %, el 70 %) para que el dock se lea como una pieza y no
+    como un velo; «Transparente» sigue dejándolo ver todo."""
+    if nivel >= 100:
+        return 1.0
+    if nivel <= 0:
+        return 0.0
+    return 0.4 + 0.6 * nivel / 100
+
+
 def con_opacidad(t, nivel, detras):
     """El tema con su fondo más o menos transparente. `detras`: lo claro que es
     el fondo de escritorio ahí. El texto pasa a oscuro si hace falta."""
     if not t["translucida"] or nivel >= 100:
         return t
-    a = max(0, nivel) / 100
+    a = alfa_de(nivel)
     col = dict(t["colores"])
     base = brillo(rgb(col["isla"] if t["forma"] == "islas" else col["fondo"]))
-    for k in ("fondo", "fondo2", "isla", "borde"):
+    for k in ("fondo", "fondo2", "isla"):
         col[k] = _con_alfa(col[k], a)
-    if nivel < 80:                  # el gris se perdería sobre una imagen
+    # El filo apenas se apaga: es lo que dibuja la forma del dock sobre cualquier fondo.
+    col["borde"] = _con_alfa(col["borde"], max(a, 0.9) if nivel > 0 else a)
+    if a < 0.88:                    # el gris se perdería sobre una imagen
         x, y = rgb(col["texto"]), rgb(col["tenue"])
         col["tenue"] = "#%02X%02X%02X" % tuple(round((0.75 * i + 0.25 * j) * 255) for i, j in zip(x[:3], y[:3]))
-    return {**t, "colores": col, "opacidad": nivel, "contorno": nivel < 60,
+    return {**t, "colores": col, "opacidad": nivel, "contorno": a < 0.6,
             "clara": base * a + detras * (1 - a) > 0.5}
 
 

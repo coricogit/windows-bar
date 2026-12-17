@@ -153,11 +153,12 @@ Item {
 
   // La sombra del dock, para despegarlo del fondo: unos aros que se apagan hacia fuera (solo fuera de él:
   // con el dock translúcido no lo oscurecen). En Píxel, una sombra dura de 3 px, a su estilo. Cabe en el margen (3 px).
+  // Desde 2.1, más marcada y algo caída hacia abajo: el dock pesa, no flota como un velo.
   Item {
     visible: root.unica && !!root.t.dock && !root.t.altoContraste
     x: isla.x; y: isla.y; width: isla.width; height: isla.height
     Repeater {
-      model: root.t.pixelado ? [] : [[1, 0.18], [2, 0.1], [3, 0.05]]
+      model: root.t.pixelado ? [] : [[1, 0.32], [2, 0.17], [3, 0.08]]
       Rectangle {
         x: -modelData[0]; y: -modelData[0] + 1
         width: parent.width + 2 * modelData[0]; height: parent.height + 2 * modelData[0]
@@ -190,6 +191,25 @@ Item {
       tinte: root.c.isla
       fuerza: root.t.acrilicoFuerza || 0
       radios: [isla.radius, isla.radius, isla.radius, isla.radius]
+    }
+
+    // El filo de luz por dentro: arriba más claro y abajo algo más oscuro, como una pieza con
+    // volumen. En Píxel y con alto contraste, no (tienen su estilo).
+    Rectangle {
+      visible: !root.t.pixelado && !root.t.altoContraste
+      z: 2
+      anchors { fill: parent; margins: root.t.borde }
+      radius: Math.max(0, isla.radius - root.t.borde)
+      color: "transparent"
+      border.width: 1
+      border.color: Qt.rgba(1, 1, 1, root.t.clara ? 0.35 : 0.07)
+    }
+    Rectangle {
+      visible: !root.t.pixelado && !root.t.altoContraste
+      z: 2
+      x: isla.radius; width: isla.width - 2 * isla.radius
+      y: root.t.borde; height: 1
+      color: Qt.rgba(1, 1, 1, root.t.clara ? 0.6 : 0.13)
     }
 
     // Prisma: el filo de la isla se tiñe con el color del programa activo.

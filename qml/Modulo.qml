@@ -1177,7 +1177,9 @@ Loader {
              : "
 " + ahora.toLocaleDateString(Qt.locale(), mod.tema.compacto || mod.tema.pixelado || mod.alto < 56 ? "d/M" : "d MMM"))
       tam: 13            // en vertical, también legible (antes podía bajar con el tema)
-      ancho: mod.v ? mod.alto : cara.implicitWidth + (estilo === "pastilla" ? 28 : mod.tema.compacto ? 14 : 20)
+      // Con avisos sin ver, sitio para su globo a la derecha: así no tapa la hora.
+      readonly property real hueco: sinVer.visible ? sinVer.width - 4 : 0
+      ancho: mod.v ? mod.alto : cara.implicitWidth + hueco + (estilo === "pastilla" ? 28 : mod.tema.compacto ? 14 : 24)
       Rectangle {        // En pastilla: la hora sobre el color de acento
         visible: hora.estilo === "pastilla" && !mod.v
         anchors.centerIn: parent
@@ -1257,6 +1259,7 @@ Loader {
         id: cara
         visible: !mod.v
         anchors.centerIn: parent
+        anchors.horizontalCenterOffset: -hora.hueco / 2
       Grid {
         id: esfera
         anchors.verticalCenter: parent.verticalCenter
@@ -1270,6 +1273,8 @@ Loader {
           color: hora.tinta
           font.family: hora.letra
           font.bold: hora.estilo !== "windows"
+          // Cifras del mismo ancho: la píldora no cambia de tamaño cada minuto.
+          font.features: { "tnum": 1 }
           // En temas con un fondo muy dibujado (bosque), una sombra suave para que se lea.
           style: mod.tema.sombraReloj && hora.estilo !== "pastilla" ? Text.Raised : Text.Normal
           styleColor: "#B0000000"
@@ -1282,8 +1287,10 @@ Loader {
           visible: hora.conFecha
           text: (hora.estilo === "una_linea" ? "·  " : "")
                 + hora.ahora.toLocaleDateString(Qt.locale(), hora.formatoFecha)
-          color: hora.estilo === "una_linea" ? mod.c.tenue : hora.tinta
-          opacity: mod.tema.sombraReloj || hora.estilo === "windows" || hora.estilo === "pastilla" ? 1 : 0.88
+          // La fecha, un paso por debajo de la hora: en el color tenue del tema (en pastilla, sobre el acento).
+          color: hora.estilo === "pastilla" || hora.estilo === "windows" ? hora.tinta : mod.c.tenue
+          opacity: 1
+          font.features: { "tnum": 1 }
           style: mod.tema.sombraReloj && hora.estilo !== "pastilla" ? Text.Raised : Text.Normal
           styleColor: "#B0000000"
           font.family: hora.letra
@@ -1307,9 +1314,10 @@ Clic: calendario · Clic central: notificaciones"
         id: sinVer
         readonly property int n: barra.historial.sinVer
         visible: !!mod.tema.relojVivo && n > 0 && !mod.v
-        anchors { right: parent.right; top: parent.top; rightMargin: 1; topMargin: mod.tema.compacto ? 1 : 3 }
-        width: Math.max(16, numSinVer.implicitWidth + 8); height: 16
-        radius: mod.tema.pixelado ? 0 : 8
+        // En la esquina de arriba a la derecha, junto a la hora (Modulo: hora.hueco le deja sitio).
+        anchors { right: parent.right; top: parent.top; rightMargin: 3; topMargin: mod.tema.compacto ? 1 : 5 }
+        width: Math.max(15, numSinVer.implicitWidth + 7); height: 15
+        radius: mod.tema.pixelado ? 0 : height / 2
         color: mod.c.alerta || "#E5484D"
         border.width: 1.5; border.color: mod.c.fondo
         Accessible.role: Accessible.Button
@@ -1320,7 +1328,7 @@ Clic: calendario · Clic central: notificaciones"
           anchors.centerIn: parent
           text: sinVer.n > 9 ? "9+" : sinVer.n
           color: Qt.lighter(sinVer.color, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
-          font.family: mod.tema.fuente; font.pixelSize: 10; font.bold: true
+          font.family: "Segoe UI Variable Text"; font.pixelSize: 9; font.bold: true
         }
         MouseArea {
           anchors.fill: parent; anchors.margins: -3
