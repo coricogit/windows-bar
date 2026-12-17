@@ -41,6 +41,9 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **2.1.4**: **Prisma, en un solo color**. La ventana activa se marca solo con su raya, del color de su icono (también
+  la raya que se desliza), sin el halo ni la raya del acento de Windows encima, y el borde del dock ya no cambia de
+  color con cada ventana.
 - **2.1.3**: **la vista previa, renovada, y la bandeja nítida**.
   - **Música en la vista previa**: al pasar el ratón por Spotify, Chrome, Edge... (el programa que pone la música),
     una fila con la canción y anterior, pausa o seguir y siguiente.
