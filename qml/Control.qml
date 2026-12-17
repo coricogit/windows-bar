@@ -1,14 +1,13 @@
 import QtQuick
 
-// El centro de mando (barra/controles.py y barra/modos.py), con las pestañas de Núcleo Bar:
-// - Modos: los modos de un clic, el Turbo y, debajo, el panel de control de siempre (Wi-Fi, Bluetooth,
-//   modo avión, volumen, brillo, sonido, música), la carga del equipo y los modos automáticos.
+// El panel de la barra (barra/controles.py y barra/modos.py), en cuatro pestañas (2.1):
+// - Sonido: el volumen, el mezclador (cada programa con su volumen), la salida, el micrófono y la música.
+// - Rápido: Wi-Fi, Bluetooth, modo avión, enfoque y juego, el brillo y la batería del mouse.
+// - Modos: los modos de un clic, el Turbo, la carga del equipo y los modos automáticos.
 // - Foco: el temporizador y el pomodoro, la concentración y lo que llevas hoy.
-// - Dispositivos: el mouse (lo que lee Dareu Mouse), las salidas de sonido, el micrófono y Bluetooth.
-// - Buscar: órdenes («turbo 30», «foco 45», «vol 50», «juego», «10 min»); lo demás va al buscador.
-// Dos estilos (Funciones → Panel de control): «tarjetas» (cuadrícula, como Windows 11) y «lista» (filas
-// que se despliegan). Toma la forma, la letra, los colores y la opacidad del tema. Teclado: Tab entre
-// piezas, Intro o Espacio, Ctrl+Tab cambia de pestaña, Esc cierra.
+// Dos estilos (Funciones → Panel de control): «tarjetas» (cuadrícula, como Windows 11) y «lista». Toma la
+// forma, la letra, los colores y la opacidad del tema. Teclado: Tab entre piezas, Intro o Espacio,
+// Ctrl+Tab cambia de pestaña, Esc cierra.
 FocusScope {
   id: raiz
   readonly property var t: barra.tema
@@ -26,9 +25,11 @@ FocusScope {
   readonly property color sobreAcento: Qt.lighter(acento, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
   readonly property var cancion: barra.cancion
   readonly property var m: modos.estado
-  readonly property var pestanas: [["modos", "Modos", "\uE945"], ["foco", "Foco", "\uE916"], ["dispositivos", "Dispositivos", "\uE772"], ["buscar", "Buscar", "\uE721"]]
-  readonly property string pest: e.pestana || "modos"
+  readonly property var pestanas: [["sonido", "Sonido", "\uE767"], ["rapido", "Rápido", "\uE701"], ["modos", "Modos", "\uE945"], ["foco", "Foco", "\uE916"]]
+  readonly property string pest: e.pestana || "sonido"
   readonly property bool portada: e.pagina === "" && pest === "modos"
+  readonly property bool enSonido: e.pagina === "" && pest === "sonido"
+  readonly property bool enRapido: e.pagina === "" && pest === "rapido"
   property var disp: ({})
   property string respuesta: ""
   // El color de cada modo, de los del tema (como en Núcleo Bar): foco el acento, juego el rojo de
@@ -45,9 +46,9 @@ FocusScope {
     var ids = pestanas.map(function(x) { return x[0] })
     control.pestana(ids[(ids.indexOf(pest) + paso + ids.length) % ids.length])
   }
-  onPestChanged: { respuesta = ""; if (pest === "dispositivos") disp = modos.dispositivos() }
+  onPestChanged: { respuesta = ""; if (pest === "rapido") disp = modos.dispositivos() }
   Component.onCompleted: disp = modos.dispositivos()
-  width: lista ? 340 : 372
+  width: lista ? 348 : 380
   height: cuerpo.height + 28
   focus: true
   Keys.onEscapePressed: if (e.pagina !== "") control.pagina(""); else control.cerrar()
@@ -77,6 +78,28 @@ FocusScope {
     font.pixelSize: 16
     color: raiz.c.texto
   }
+  // Iconos 2.1: cada glifo en su insignia, un cuadrado redondeado teñido de su color (o del acento),
+  // como los ajustes de Windows 11. Encendida: lleno del color y el glifo en contraste.
+  component Insignia: Rectangle {
+    id: ins
+    property string glifo
+    property color marca: raiz.acento
+    property bool llena: false
+    property real lado: 28
+    width: lado; height: lado
+    radius: raiz.t.pixelado ? 0 : Math.round(lado * 0.3)
+    color: llena ? marca : Qt.rgba(marca.r, marca.g, marca.b, 0.16)
+    border.width: llena ? 0 : 1
+    border.color: Qt.rgba(marca.r, marca.g, marca.b, 0.22)
+    Behavior on color { ColorAnimation { duration: 140 } }
+    Text {
+      anchors.centerIn: parent
+      text: ins.glifo
+      font.family: "Segoe Fluent Icons"
+      font.pixelSize: Math.round(ins.lado * 0.5)
+      color: ins.llena ? (Qt.lighter(ins.marca, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF") : ins.marca
+    }
+  }
   // Una tarjeta que se enciende y apaga; con `flecha`, abre su página.
   component Tarjeta: Rectangle {
     id: tj
@@ -104,9 +127,15 @@ FocusScope {
     Keys.onRightPressed: if (tj.flecha !== "") tj.abrir()
     Behavior on color { ColorAnimation { duration: 140 } }
     MouseArea { id: zt; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tj.pulsar() }
-    Glifo { x: 14; anchors.verticalCenter: parent.verticalCenter; text: tj.glifo; color: tj.encendida ? raiz.sobreAcento : raiz.c.texto }
+    Insignia {
+      x: 12; anchors.verticalCenter: parent.verticalCenter
+      glifo: tj.glifo; lado: 30
+      marca: tj.encendida ? raiz.sobreAcento : raiz.c.texto
+      llena: false
+      opacity: tj.encendida ? 1 : 0.9
+    }
     Column {
-      x: 42; anchors.verticalCenter: parent.verticalCenter
+      x: 50; anchors.verticalCenter: parent.verticalCenter
       width: parent.width - x - (tj.flecha !== "" ? 34 : 10)
       Texto { width: parent.width; text: tj.titulo; font.bold: true; font.pixelSize: 13; color: tj.encendida ? raiz.sobreAcento : raiz.c.texto }
       Texto { width: parent.width; visible: text !== ""; text: tj.detalle; font.pixelSize: 11; color: tj.encendida ? raiz.sobreAcento : raiz.c.tenue; opacity: tj.encendida ? 0.85 : 1 }
@@ -131,28 +160,40 @@ FocusScope {
     property string nombre
     signal mover(int v)
     signal glifoPulsado()
-    height: 34
+    property string icono: ""          // en vez del glifo, la imagen de un programa (el mezclador)
+    property color marca: raiz.acento
+    height: 36
     activeFocusOnTab: true
     Accessible.role: Accessible.Slider
     Accessible.name: nombre + " " + valor + " %"
     Keys.onLeftPressed: dz.mover(Math.max(0, valor - 5))
     Keys.onRightPressed: dz.mover(Math.min(100, valor + 5))
-    Glifo {
+    Insignia {
+      visible: dz.icono === ""
       anchors.verticalCenter: parent.verticalCenter
-      text: dz.glifo
-      MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: dz.glifoPulsado() }
+      glifo: dz.glifo; lado: 30; marca: dz.marca
+      MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: dz.glifoPulsado() }
+    }
+    Image {
+      visible: dz.icono !== ""
+      anchors.verticalCenter: parent.verticalCenter; x: 3
+      width: 24; height: 24; sourceSize: Qt.size(48, 48)
+      source: dz.icono; smooth: true; mipmap: true
+      opacity: dz.valor === 0 ? 0.45 : 1
+      MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: dz.glifoPulsado() }
     }
     Item {
       id: pista
-      x: 30; width: parent.width - x - 44; height: parent.height
-      Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 4; radius: 2; color: raiz.velo(0.16) }
-      Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width * dz.valor / 100; height: 4; radius: 2; color: raiz.acento }
+      x: 42; width: parent.width - x - 46; height: parent.height
+      Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; radius: 3; color: raiz.velo(0.14) }
+      Rectangle { anchors.verticalCenter: parent.verticalCenter; width: Math.max(6, parent.width * dz.valor / 100); height: 6; radius: 3; color: dz.marca }
       Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         x: parent.width * dz.valor / 100 - width / 2
-        width: zd.pressed || zd.containsMouse || dz.activeFocus ? 16 : 12; height: width; radius: raiz.t.pixelado ? 0 : width / 2
-        color: raiz.c.texto
-        border.width: dz.activeFocus ? 2 : 0; border.color: raiz.acento
+        width: zd.pressed || zd.containsMouse || dz.activeFocus ? 18 : 14; height: width; radius: raiz.t.pixelado ? 0 : width / 2
+        color: "#FFFFFF"
+        border.width: dz.activeFocus ? 2 : 1; border.color: dz.activeFocus ? raiz.acento : Qt.rgba(0, 0, 0, 0.25)
+        Behavior on width { NumberAnimation { duration: 90 } }
       }
       MouseArea {
         id: zd
@@ -165,7 +206,8 @@ FocusScope {
         onWheel: function(w) { dz.mover(Math.max(0, Math.min(100, dz.valor + (w.angleDelta.y > 0 ? 5 : -5)))) }
       }
     }
-    Texto { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: dz.valor + " %"; color: raiz.c.tenue; font.pixelSize: 12 }
+    Texto { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 40; horizontalAlignment: Text.AlignRight
+            text: dz.valor + " %"; color: raiz.c.tenue; font.pixelSize: 12; font.features: { "tnum": 1 } }
   }
   // Una fila pulsable (listas de redes y dispositivos, y el estilo «lista»).
   component Fila: Rectangle {
@@ -178,7 +220,7 @@ FocusScope {
     property bool encendida: false
     signal pulsar()
     width: parent ? parent.width : 300
-    height: 38
+    height: 42
     radius: raiz.r2
     color: marcada ? Qt.rgba(raiz.acento.r, raiz.acento.g, raiz.acento.b, 0.18) : zfl.containsMouse || activeFocus ? raiz.velo(0.1) : "transparent"
     border.width: activeFocus ? 2 : marcada ? 1 : 0
@@ -191,9 +233,10 @@ FocusScope {
     Keys.onReturnPressed: fl.pulsar()
     Keys.onSpacePressed: fl.pulsar()
     MouseArea { id: zfl; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: fl.pulsar() }
-    Glifo { visible: fl.glifo !== ""; x: 12; anchors.verticalCenter: parent.verticalCenter; text: fl.glifo; font.pixelSize: 14; color: fl.marcada ? raiz.acento : raiz.c.texto }
+    Insignia { visible: fl.glifo !== ""; x: 8; anchors.verticalCenter: parent.verticalCenter; glifo: fl.glifo; lado: 26
+               marca: fl.marcada ? raiz.acento : raiz.c.texto }
     Texto {
-      x: fl.glifo !== "" ? 38 : 12; anchors.verticalCenter: parent.verticalCenter
+      x: fl.glifo !== "" ? 44 : 12; anchors.verticalCenter: parent.verticalCenter
       width: parent.width - x - derechaT.implicitWidth - (fl.interruptor ? 52 : 18)
       text: (fl.marcada ? "✓  " : "") + fl.texto; font.bold: fl.marcada
     }
@@ -381,7 +424,7 @@ FocusScope {
     }
     Rectangle {          // el Turbo
       visible: raiz.portada
-      width: parent.width; height: 44
+      width: parent.width; height: 52
       radius: raiz.r2
       readonly property color rojo: "#FF6B6B"
       color: raiz.m.turbo ? Qt.rgba(rojo.r, rojo.g, rojo.b, 0.16) : raiz.velo(0.07)
@@ -392,17 +435,20 @@ FocusScope {
         width: Math.max(0, (parent.width - 2) * raiz.m.turboParte)
         color: parent.rojo
       }
-      Glifo { x: 12; anchors.verticalCenter: parent.verticalCenter; text: "\uEC4A"; color: raiz.m.turbo ? parent.rojo : raiz.c.texto }
+      Insignia { x: 12; anchors.verticalCenter: parent.verticalCenter; glifo: "\uEC4A"; marca: parent.rojo; llena: raiz.m.turbo; lado: 30 }
       Column {
-        x: 40; anchors.verticalCenter: parent.verticalCenter
-        Texto { text: "Turbo"; font.bold: true }
+        x: 50; anchors.verticalCenter: parent.verticalCenter
+        width: parent.width - x - chipTurbo.width - 70          // sin pisar la duración ni el interruptor
+        Texto { width: parent.width; text: "Turbo"; font.bold: true }
         Texto {
+          width: parent.width
           font.pixelSize: 11; color: raiz.c.tenue
           text: raiz.m.turbo ? (raiz.m.turboQueda >= 0 ? "Quedan " + raiz.reloj(raiz.m.turboQueda) + " · luego vuelve tu plan" : "Hasta que lo quites")
-                             : "Máximo rendimiento y vuelve tu plan al acabar"
+                             : "Máximo rendimiento, luego tu plan"
         }
       }
       Chip {
+        id: chipTurbo
         anchors { right: interruptorTurbo.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
         height: 26
         texto: raiz.m.turboMinutos > 0 ? raiz.m.turboMinutos + " min" : "Sin límite"; tenue: true; marca: raiz.c.tenue
@@ -431,81 +477,100 @@ FocusScope {
     }
     Rectangle { visible: raiz.portada; width: parent.width; height: 1; color: raiz.velo(0.1) }
 
-    // ======== estilo tarjetas: portada ========
-    Grid {
-      visible: !raiz.lista && raiz.portada
-      width: parent.width
-      columns: 2; columnSpacing: 8; rowSpacing: 8
-      Tarjeta {
-        width: (cuerpo.width - 8) / 2
-        glifo: ""; titulo: "Wi-Fi"; detalle: raiz.textoWifi; encendida: raiz.e.wifi; ocupada: raiz.e.ocupado === "wifi"
-        flecha: "wifi"; onPulsar: control.alternar_wifi(); onAbrir: control.pagina("wifi")
+    // ======== Sonido: el volumen, grande ========
+    Rectangle {
+      visible: raiz.enSonido
+      width: parent.width; height: 84; radius: raiz.r2
+      color: raiz.velo(0.06)
+      border.width: 1; border.color: raiz.velo(0.08)
+      Item {
+        x: 14; y: 10; width: parent.width - 28; height: 18
+        Texto { anchors.verticalCenter: parent.verticalCenter; text: raiz.e.silencio ? "Volumen · silenciado" : "Volumen"; font.bold: true }
+        Texto {
+          anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+          width: parent.width - 150; horizontalAlignment: Text.AlignRight
+          text: raiz.salida ? raiz.corto(raiz.salida.nombre) : "Sin salida de sonido"; color: raiz.c.tenue; font.pixelSize: 11
+        }
       }
-      Tarjeta {
-        width: (cuerpo.width - 8) / 2
-        glifo: ""; titulo: "Bluetooth"; detalle: raiz.e.radios ? (raiz.e.bluetooth ? "Encendido" : "Apagado") : "…"
-        encendida: raiz.e.bluetooth; ocupada: raiz.e.ocupado === "bluetooth"
-        flecha: "bt"; onPulsar: control.alternar_bluetooth(); onAbrir: control.abrir("ms-settings:bluetooth")
+      Deslizador {
+        x: 10; y: 38; width: parent.width - 24
+        glifo: raiz.e.silencio || raiz.e.volumen === 0 ? "\uE74F" : raiz.e.volumen < 34 ? "\uE993" : raiz.e.volumen < 67 ? "\uE994" : "\uE995"
+        nombre: "Volumen"
+        valor: raiz.e.volumen
+        marca: raiz.e.silencio ? raiz.c.tenue : raiz.acento
+        onMover: function(v) { control.poner_volumen(v) }
+        onGlifoPulsado: control.silenciar()
       }
-    }
-    Grid {
-      visible: !raiz.lista && raiz.portada
-      width: parent.width
-      columns: 3; columnSpacing: 8
-      Tarjeta {
-        width: (cuerpo.width - 16) / 3; height: 52
-        glifo: ""; titulo: "Avión"; encendida: raiz.e.avion; ocupada: raiz.e.ocupado === "avion"
-        onPulsar: control.alternar_avion()
-      }
-      Tarjeta {
-        width: (cuerpo.width - 16) / 3; height: 52
-        glifo: ""; titulo: "Enfoque"; encendida: barra.concentrado
-        onPulsar: barra.concentrarse(!barra.concentrado)
-      }
-      Tarjeta {
-        width: (cuerpo.width - 16) / 3; height: 52
-        glifo: ""; titulo: "Juego"; encendida: barra.modoJuego
-        onPulsar: barra.alternar_juego()
-      }
-    }
-    Deslizador {
-      visible: !raiz.lista && raiz.portada
-      width: parent.width
-      glifo: raiz.e.silencio || raiz.e.volumen === 0 ? "" : ""; nombre: "Volumen"
-      valor: raiz.e.volumen
-      onMover: function(v) { control.poner_volumen(v) }
-      onGlifoPulsado: control.silenciar()
-    }
-    Deslizador {
-      visible: !raiz.lista && raiz.portada && raiz.e.conBrillo
-      width: parent.width
-      glifo: ""; nombre: "Brillo"
-      valor: Math.max(0, raiz.e.brillo)
-      onMover: function(v) { control.poner_brillo(v) }
     }
     Fila {
-      visible: !raiz.lista && raiz.portada
-      glifo: ""; texto: raiz.salida ? raiz.corto(raiz.salida.nombre) : "Sin salida de sonido"; derecha: "Cambiar  ›"
+      visible: raiz.enSonido
+      glifo: "\uE7F5"; texto: raiz.salida ? raiz.corto(raiz.salida.nombre) : "Elegir la salida"
+      derecha: (raiz.e.salidas.length > 1 ? raiz.e.salidas.length + " salidas" : "") + "  ›"
       onPulsar: control.pagina("sonido")
     }
-
-    // ======== estilo lista: portada ========
-    Column {
-      visible: raiz.lista && raiz.portada
-      width: parent.width
-      spacing: 2
-      Fila { glifo: ""; texto: "Sonido"; derecha: (raiz.salida ? raiz.corto(raiz.salida.nombre) + " · " : "") + raiz.e.volumen + " %  ›"; onPulsar: control.pagina("sonido") }
-      Fila { glifo: ""; texto: "Wi-Fi · " + raiz.textoWifi; interruptor: true; encendida: raiz.e.wifi; onPulsar: control.pagina("wifi") }
-      Fila { glifo: ""; texto: "Bluetooth"; interruptor: true; encendida: raiz.e.bluetooth; onPulsar: control.alternar_bluetooth() }
-      Fila { glifo: ""; texto: "Modo avión"; interruptor: true; encendida: raiz.e.avion; onPulsar: control.alternar_avion() }
-      Fila { visible: raiz.e.conBrillo; glifo: ""; texto: "Pantalla"; derecha: "Brillo " + raiz.e.brillo + " %  ›"; onPulsar: control.pagina("pantalla") }
-      Fila { glifo: ""; texto: "Concentración"; interruptor: true; encendida: barra.concentrado; onPulsar: barra.concentrarse(!barra.concentrado) }
-      Fila { glifo: ""; texto: "Modo juego"; interruptor: true; encendida: barra.modoJuego; onPulsar: barra.alternar_juego() }
+    // El mezclador (2.1): cada programa con sonido abierto, con su icono y su volumen; los que suenan,
+    // primero y con un punto. Clic en el icono: silenciarlo o devolverlo a la mitad.
+    Item {
+      visible: raiz.enSonido
+      width: parent.width; height: 16
+      Seccion { anchors.verticalCenter: parent.verticalCenter; text: "MEZCLADOR" }
+      Texto {
+        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+        text: "Más  ›"; color: raiz.acento; font.pixelSize: 11
+        MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: control.abrir("ms-settings:apps-volume") }
+      }
     }
-
-    // ======== la música (los dos estilos) ========
+    Column {
+      visible: raiz.enSonido
+      width: parent.width
+      spacing: 4
+      Repeater {
+        model: raiz.e.apps || []
+        Item {
+          width: cuerpo.width; height: 50
+          Row {
+            x: 42; y: 2
+            spacing: 6
+            Texto { id: nombreApp; width: Math.min(implicitWidth, cuerpo.width - 110); text: modelData.nombre; font.pixelSize: 12; color: modelData.suena ? raiz.c.texto : raiz.c.tenue }
+            Rectangle { visible: modelData.suena; anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: raiz.acento }
+          }
+          Deslizador {
+            y: 14; width: parent.width
+            icono: modelData.icono || ""; glifo: "\uE8D6"
+            nombre: "Volumen de " + modelData.nombre
+            valor: modelData.nivel
+            marca: modelData.nivel === 0 ? raiz.c.tenue : raiz.acento
+            onMover: function(v) { control.poner_volumen_app(modelData.exe, v) }
+            onGlifoPulsado: control.poner_volumen_app(modelData.exe, modelData.nivel > 0 ? 0 : 50)
+          }
+        }
+      }
+      Texto {
+        visible: (raiz.e.apps || []).length === 0
+        width: parent.width; leftPadding: 4
+        text: "Ningún programa tiene el sonido abierto."; font.pixelSize: 11; color: raiz.c.tenue
+      }
+    }
+    Seccion { visible: raiz.enSonido && raiz.e.entradas.length > 0; text: "MICRÓFONO" }
+    Deslizador {
+      visible: raiz.enSonido && raiz.e.entradas.length > 0
+      width: parent.width
+      glifo: raiz.e.microSilencio ? "\uF781" : "\uE720"
+      nombre: "Micrófono"
+      valor: raiz.e.micro
+      marca: raiz.e.microSilencio ? raiz.c.tenue : raiz.acento
+      onMover: function(v) { control.poner_micro(v) }
+      onGlifoPulsado: control.silenciar_micro()
+    }
+    Texto {
+      visible: raiz.enSonido && raiz.e.entradas.length > 0
+      width: parent.width; leftPadding: 42
+      text: (raiz.e.microSilencio ? "Silenciado · " : "") + (raiz.entrada ? raiz.corto(raiz.entrada.nombre) : "")
+      font.pixelSize: 11; color: raiz.c.tenue
+    }
+    // ======== Sonido: la música ========
     Rectangle {
-      visible: raiz.portada && !!raiz.cancion.titulo
+      visible: raiz.enSonido && !!raiz.cancion.titulo
       width: parent.width; height: 72
       radius: raiz.r2
       color: raiz.velo(0.07)
@@ -545,6 +610,96 @@ FocusScope {
       }
     }
 
+    // ======== Rápido ========
+    // ======== Rápido: estilo tarjetas ========
+    Grid {
+      visible: !raiz.lista && raiz.enRapido
+      width: parent.width
+      columns: 2; columnSpacing: 8; rowSpacing: 8
+      Tarjeta {
+        width: (cuerpo.width - 8) / 2
+        glifo: ""; titulo: "Wi-Fi"; detalle: raiz.textoWifi; encendida: raiz.e.wifi; ocupada: raiz.e.ocupado === "wifi"
+        flecha: "wifi"; onPulsar: control.alternar_wifi(); onAbrir: control.pagina("wifi")
+      }
+      Tarjeta {
+        width: (cuerpo.width - 8) / 2
+        glifo: ""; titulo: "Bluetooth"; detalle: raiz.e.radios ? (raiz.e.bluetooth ? "Encendido" : "Apagado") : "…"
+        encendida: raiz.e.bluetooth; ocupada: raiz.e.ocupado === "bluetooth"
+        flecha: "bt"; onPulsar: control.alternar_bluetooth(); onAbrir: control.abrir("ms-settings:bluetooth")
+      }
+    }
+    Grid {
+      visible: !raiz.lista && raiz.enRapido
+      width: parent.width
+      columns: 3; columnSpacing: 8
+      Tarjeta {
+        width: (cuerpo.width - 16) / 3; height: 52
+        glifo: ""; titulo: "Avión"; encendida: raiz.e.avion; ocupada: raiz.e.ocupado === "avion"
+        onPulsar: control.alternar_avion()
+      }
+      Tarjeta {
+        width: (cuerpo.width - 16) / 3; height: 52
+        glifo: ""; titulo: "Enfoque"; encendida: barra.concentrado
+        onPulsar: barra.concentrarse(!barra.concentrado)
+      }
+      Tarjeta {
+        width: (cuerpo.width - 16) / 3; height: 52
+        glifo: ""; titulo: "Juego"; encendida: barra.modoJuego
+        onPulsar: barra.alternar_juego()
+      }
+    }
+    Deslizador {
+      visible: !raiz.lista && raiz.enRapido && raiz.e.conBrillo
+      width: parent.width
+      glifo: ""; nombre: "Brillo"
+      valor: Math.max(0, raiz.e.brillo)
+      onMover: function(v) { control.poner_brillo(v) }
+    }
+    // ======== Rápido: estilo lista ========
+    Column {
+      visible: raiz.lista && raiz.enRapido
+      width: parent.width
+      spacing: 2
+      Fila { glifo: ""; texto: "Sonido"; derecha: (raiz.salida ? raiz.corto(raiz.salida.nombre) + " · " : "") + raiz.e.volumen + " %  ›"; onPulsar: control.pagina("sonido") }
+      Fila { glifo: ""; texto: "Wi-Fi · " + raiz.textoWifi; interruptor: true; encendida: raiz.e.wifi; onPulsar: control.pagina("wifi") }
+      Fila { glifo: ""; texto: "Bluetooth"; interruptor: true; encendida: raiz.e.bluetooth; onPulsar: control.alternar_bluetooth() }
+      Fila { glifo: ""; texto: "Modo avión"; interruptor: true; encendida: raiz.e.avion; onPulsar: control.alternar_avion() }
+      Fila { visible: raiz.e.conBrillo; glifo: ""; texto: "Pantalla"; derecha: "Brillo " + raiz.e.brillo + " %  ›"; onPulsar: control.pagina("pantalla") }
+      Fila { glifo: ""; texto: "Concentración"; interruptor: true; encendida: barra.concentrado; onPulsar: barra.concentrarse(!barra.concentrado) }
+      Fila { glifo: ""; texto: "Modo juego"; interruptor: true; encendida: barra.modoJuego; onPulsar: barra.alternar_juego() }
+    }
+
+    // ======== Rápido: el mouse ========
+    Seccion { visible: raiz.enRapido; text: "DISPOSITIVOS" }
+    Rectangle {
+      readonly property var r: raiz.disp.raton || ({})
+      readonly property bool hay: r.bateria !== undefined
+      visible: raiz.enRapido
+      width: parent.width; height: 64; radius: raiz.r2
+      color: zr.containsMouse ? raiz.velo(0.12) : raiz.velo(0.07)
+      Insignia { x: 12; anchors.verticalCenter: parent.verticalCenter; glifo: "\uE962"; lado: 32 }
+      Column {
+        x: 48; anchors.verticalCenter: parent.verticalCenter
+        width: parent.width - x - 70
+        Texto { width: parent.width; text: "Dareu A950"; font.bold: true }
+        Texto {
+          width: parent.width; font.pixelSize: 11; color: raiz.c.tenue
+          text: !parent.parent.hay ? "Abre Dareu Mouse para verlo aquí"
+                : parent.parent.r.cargando ? "Cargando"
+                : parent.parent.r.horas > 0 ? (parent.parent.r.horas >= 48 ? "Unos " + Math.round(parent.parent.r.horas / 24) + " días más" : "Unas " + Math.round(parent.parent.r.horas) + " h más")
+                : "Aprendiendo cuánto dura"
+        }
+      }
+      Texto {
+        visible: parent.hay
+        anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+        text: (parent.r.cargando ? "⚡ " : "") + parent.r.bateria + " %"
+        font.pixelSize: 16; font.bold: true
+        color: !parent.r.cargando && parent.r.bateria <= 15 ? "#FF6B6B" : raiz.c.texto
+      }
+      MouseArea { id: zr; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (raiz.disp.app) control.abrir(raiz.disp.app) }
+    }
+    Fila { visible: raiz.enRapido; glifo: "\uE772"; texto: "Bluetooth y dispositivos"; derecha: "›"; onPulsar: control.abrir("ms-settings:bluetooth") }
     // ======== Modos: la carga y los automáticos ========
     Row {
       visible: raiz.portada
@@ -652,7 +807,7 @@ FocusScope {
         Texto {
           anchors.horizontalCenter: parent.horizontalCenter
           text: parent.parent.cu.texto ? (parent.parent.cu.pomodoro ? (parent.parent.cu.fase === "descanso" ? "Pomodoro · descanso" : "Pomodoro · trabajo") : "Temporizador")
-                                       : "Empieza uno abajo o escribe «25 min» en Buscar"
+                                       : "Empieza uno abajo"
           font.pixelSize: 11; color: raiz.c.tenue
         }
       }
@@ -695,111 +850,6 @@ FocusScope {
       Texto { visible: (raiz.m.hoy.lista || []).length === 0; text: "Aún no has pasado tiempo en ningún modo hoy."; font.pixelSize: 11; color: raiz.c.tenue; leftPadding: 4 }
     }
 
-    // ======== Dispositivos ========
-    Rectangle {
-      readonly property var r: raiz.disp.raton || ({})
-      readonly property bool hay: r.bateria !== undefined
-      visible: raiz.e.pagina === "" && raiz.pest === "dispositivos"
-      width: parent.width; height: 64; radius: raiz.r2
-      color: zr.containsMouse ? raiz.velo(0.12) : raiz.velo(0.07)
-      Glifo { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "\uE962"; font.pixelSize: 20 }
-      Column {
-        x: 48; anchors.verticalCenter: parent.verticalCenter
-        width: parent.width - x - 70
-        Texto { width: parent.width; text: "Dareu A950"; font.bold: true }
-        Texto {
-          width: parent.width; font.pixelSize: 11; color: raiz.c.tenue
-          text: !parent.parent.hay ? "Abre Dareu Mouse para verlo aquí"
-                : parent.parent.r.cargando ? "Cargando"
-                : parent.parent.r.horas > 0 ? (parent.parent.r.horas >= 48 ? "Unos " + Math.round(parent.parent.r.horas / 24) + " días más" : "Unas " + Math.round(parent.parent.r.horas) + " h más")
-                : "Aprendiendo cuánto dura"
-        }
-      }
-      Texto {
-        visible: parent.hay
-        anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-        text: (parent.r.cargando ? "⚡ " : "") + parent.r.bateria + " %"
-        font.pixelSize: 16; font.bold: true
-        color: !parent.r.cargando && parent.r.bateria <= 15 ? "#FF6B6B" : raiz.c.texto
-      }
-      MouseArea { id: zr; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (raiz.disp.app) control.abrir(raiz.disp.app) }
-    }
-    Seccion { visible: raiz.e.pagina === "" && raiz.pest === "dispositivos"; text: "SALIDA DE SONIDO" }
-    Column {
-      visible: raiz.e.pagina === "" && raiz.pest === "dispositivos"
-      width: parent.width; spacing: 2
-      Repeater {
-        model: raiz.e.salidas
-        Fila { glifo: "\uE7F5"; texto: modelData.nombre; marcada: modelData.predeterminado; onPulsar: control.poner_dispositivo(modelData.id) }
-      }
-    }
-    Seccion { visible: raiz.e.pagina === "" && raiz.pest === "dispositivos" && raiz.e.entradas.length > 0; text: "MICRÓFONO" }
-    Column {
-      visible: raiz.e.pagina === "" && raiz.pest === "dispositivos"
-      width: parent.width; spacing: 2
-      Repeater {
-        model: raiz.e.entradas
-        Fila { glifo: "\uE720"; texto: modelData.nombre; marcada: modelData.predeterminado; onPulsar: control.poner_dispositivo(modelData.id) }
-      }
-      Fila {
-        visible: raiz.e.entradas.length > 0
-        glifo: raiz.e.microSilencio ? "\uF781" : "\uE720"; texto: "Silenciar el micrófono"; interruptor: true; encendida: raiz.e.microSilencio
-        onPulsar: control.silenciar_micro()
-      }
-    }
-    Fila {
-      visible: raiz.e.pagina === "" && raiz.pest === "dispositivos"
-      glifo: "\uE702"; texto: "Bluetooth"; interruptor: true; encendida: raiz.e.bluetooth
-      onPulsar: control.alternar_bluetooth()
-    }
-    Fila { visible: raiz.e.pagina === "" && raiz.pest === "dispositivos"; glifo: "\uE772"; texto: "Dispositivos de Windows"; derecha: "›"; onPulsar: control.abrir("ms-settings:bluetooth") }
-
-    // ======== Buscar ========
-    Rectangle {
-      visible: raiz.e.pagina === "" && raiz.pest === "buscar"
-      width: parent.width; height: 40; radius: raiz.r2
-      color: raiz.velo(0.08)
-      border.width: orden.activeFocus ? 2 : 1; border.color: orden.activeFocus ? raiz.acento : raiz.velo(0.2)
-      Glifo { x: 12; anchors.verticalCenter: parent.verticalCenter; text: "\uE721"; font.pixelSize: 14; color: raiz.c.tenue }
-      TextInput {
-        id: orden
-        anchors { fill: parent; leftMargin: 38; rightMargin: 12 }
-        verticalAlignment: TextInput.AlignVCenter
-        color: raiz.c.texto; font.family: raiz.letra; font.pixelSize: 14
-        selectByMouse: true
-        activeFocusOnTab: true
-        focus: raiz.pest === "buscar"
-        Accessible.role: Accessible.EditableText; Accessible.name: "Orden o búsqueda"
-        function hacer(t) {
-          if (!t.trim()) return
-          var r = modos.ejecutar(t)
-          if (r !== "") { raiz.respuesta = r; text = "" }
-          else barra.buscar_texto(t)
-        }
-        Keys.onReturnPressed: hacer(text)
-        Keys.onEnterPressed: hacer(text)
-        Texto { visible: !parent.text; anchors.verticalCenter: parent.verticalCenter; text: "Una orden, o lo que quieras buscar"; color: raiz.c.tenue }
-      }
-    }
-    Texto {
-      visible: raiz.e.pagina === "" && raiz.pest === "buscar" && raiz.respuesta !== ""
-      width: parent.width; text: "✓  " + raiz.respuesta; color: raiz.acento; font.bold: true
-    }
-    Flow {
-      visible: raiz.e.pagina === "" && raiz.pest === "buscar"
-      width: parent.width; spacing: 6
-      Repeater {
-        model: ["juego", "foco", "relax", "estándar", "turbo 30", "turbo off", "foco 45", "vol 50", "10 min", "parar"]
-        Chip { texto: modelData; tenue: true; marca: raiz.c.tenue; onPulsar: orden.hacer(modelData) }
-      }
-    }
-    Texto {
-      visible: raiz.e.pagina === "" && raiz.pest === "buscar"
-      width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone
-      text: "Lo que no es una orden va al buscador de la barra: apps, configuración, ventanas abiertas y cuentas."
-      font.pixelSize: 11; color: raiz.c.tenue
-    }
-
     // ======== página: Wi-Fi ========
     Titulo { visible: raiz.e.pagina === "wifi"; texto: "Wi-Fi"; onVolver: control.pagina("") }
     Fila {
@@ -827,7 +877,7 @@ FocusScope {
     Fila { visible: raiz.e.pagina === "wifi"; glifo: ""; texto: "Más opciones de Wi-Fi"; derecha: "›"; onPulsar: control.abrir("ms-settings:network-wifi") }
 
     // ======== página: sonido ========
-    Titulo { visible: raiz.e.pagina === "sonido"; texto: "Sonido"; onVolver: control.pagina("") }
+    Titulo { visible: raiz.e.pagina === "sonido"; texto: "Salida y micrófono"; onVolver: control.pagina("") }
     Deslizador {
       visible: raiz.e.pagina === "sonido"
       width: parent.width
@@ -874,9 +924,9 @@ FocusScope {
     Fila { visible: raiz.e.pagina === "pantalla"; glifo: ""; texto: "Luz nocturna y más"; derecha: "›"; onPulsar: control.abrir("ms-settings:display") }
 
     // ======== pie ========
-    Rectangle { visible: raiz.portada; width: parent.width; height: 1; color: raiz.velo(0.1) }
+    Rectangle { visible: raiz.enRapido; width: parent.width; height: 1; color: raiz.velo(0.1) }
     Item {
-      visible: raiz.portada
+      visible: raiz.enRapido
       width: parent.width; height: 26
       Flow {
         width: parent.width - ajustesT.width - 10

@@ -489,14 +489,9 @@ class Barra(QObject):
                     registrar("sin aviso de ventanas que piden atención (RegisterShellHookWindow)")
             except Exception:
                 registrar("atención")
-            try:
-                self.atajo_buscar = buscador.Atajo(self.abrir_buscador)
-                self._poner_atajo_buscar()
-                self.animarCambio.connect(self._poner_atajo_buscar)
-                QTimer.singleShot(20_000, self._leer_apps)      # para que la primera vez ya esté
-                QTimer.singleShot(25_000, self._leer_radios)    # y el Wi-Fi y el Bluetooth de los accesos rápidos
-            except Exception:
-                registrar("atajo del buscador")
+            # 2.1: sin el buscador de Alt+Espacio (Windows ya tiene el suyo); las apps se siguen leyendo
+            # para la búsqueda del menú Inicio.
+            QTimer.singleShot(20_000, self._leer_apps)          # para que la primera vez ya esté
         self._t_raton = QTimer(self, interval=120, timeout=self._vigilar_raton)
         if self.ajustes["esconder"]:
             self._t_raton.start()
@@ -977,11 +972,7 @@ class Barra(QObject):
 
     # ----- buscador (barra/buscador.py) -----
     def _poner_atajo_buscar(self):
-        """Alt+Espacio mientras el buscador esté puesto; en modo juego se suelta, para no quitárselo al juego."""
-        if self.atajo_buscar:
-            quiere = self.ajustes["buscador"] and self._animar
-            if self.atajo_buscar.poner(quiere) != quiere and quiere:
-                registrar("Alt+Espacio ya lo usa otro programa: el buscador sigue en el clic central de Inicio")
+        """Desde 2.1 no hay atajo propio: Alt+Espacio queda libre para Windows y los demás programas."""
 
     def _set_vista_tareas(self, si):
         self.ajustes["vista_tareas"] = si
@@ -1070,37 +1061,21 @@ class Barra(QObject):
 
     @Slot()
     def abrir_buscador(self, texto=""):
+        """Desde 2.1, buscar es cosa de Windows (Win+S); con un texto, el menú Inicio de la barra, que busca
+        lo mismo dentro de él."""
         if self.vista or not self.paneles:
             return
-        if self._buscador is None:
-            self._buscador = buscador.Buscador(self._icono_resultado, self._usado, self._hacer_rapido, self._poner_nivel)
-        elif not texto and (self._buscador.isVisible() or time.monotonic() - self._buscador.cerrado < 0.3):
-            self._buscador.cerrar(self._animaciones() != "ninguna")          # vuelve al dock
-            return
-        if not self._apps_lista or time.monotonic() - self._apps_hora > 30:
-            self._leer_apps()                    # al momento con la lista vieja; la nueva llega sola
-        self._quitar_previa()
-        p = next((x for x in self.paneles if x.primaria), self.paneles[0])
-        x, y, an, al = p.zona_real()
-        ventanas = [{"id": str(i["hwnd"]), "nombre": i["nombre"], "titulo": i["titulo"], "icono": i["icono"]}
-                    for i in self._ventanas_info]
-        # El dock se hace buscador: sale de su rectángulo y crece hacia dentro de la pantalla.
-        dock = self._rect_dock(p)
-        if dock:
-            pantalla = p.pantalla.geometry().getRect()
-            lado = self.ajustes["posicion"]
-            poner = lambda an_, al_: buscador.junto_al_dock(dock, an_, al_, lado, pantalla)
-        else:
-            poner = self.sitio(x + an / 2, y + al / 2)
-        self._buscador.mostrar(poner, self._get_tema(), self._apps_lista,
-                               self.ajustes["lanzados"], ventanas, self.ajustes["pomodoro"], texto, self._escala,
-                               [e["nombre"] for e in self.ajustes["espacios"]], dock=dock,
-                               animar=self._animaciones() != "ninguna", rapidos=self._rapidos(),
-                               niveles=buscador.niveles(self._ctrl()._estado), archivos=buscador.recientes())
-        try:
-            self._ctrl().leer_rapido()          # el estado real llega enseguida (las radios, en un hilo)
-        except Exception:
-            registrar("accesos rápidos: leer")
+        if texto and self.ajustes["inicio"] == "barra":
+            p = self._principal()
+            if p:
+                x, y, an, al = p.zona_real()
+                self.abrir_inicio(x + an / 2, y + al / 2)
+                if self._inicio is not None and self._inicio.visible():
+                    raiz = self._inicio.raiz()
+                    if raiz is not None:
+                        raiz.setProperty("texto", texto)
+                return
+        win.press(0x5B, 0x53)
 
     def _ctrl(self):
         """Los controles de sonido y radios (barra/controles.py), compartidos por el panel y el buscador."""
@@ -2252,6 +2227,8 @@ class Barra(QObject):
         if self.ajustes["panel"] == "windows":
             self.accion("rapidos")
             return
+        if pagina in ("sonido", "rapido", "modos", "foco"):        # una pestaña del panel
+            self._pestana_pedida, pagina = pagina, ""
         self.abrir_control(x, y)
         if self._controles is not None and pagina:
             self._controles.pagina(pagina)
@@ -2683,9 +2660,8 @@ class Barra(QObject):
         # Isla dinámica, Atajos) no se repite aquí.
         funciones = [{"titulo": "Funciones", "tipo": "interruptores",
                       "ayuda": "Concentración, modo juego, isla dinámica y atajos (Win+1…, Win+T, Win+B) están en «Rápido», "
-                               "abajo a la izquierda. En el buscador también se escriben órdenes: «turbo 30», «foco 45», «juego».",
-                      "opciones": [marca("Buscador: Alt+Espacio hace crecer el dock", a["buscador"], self._set_buscador),
-                                   marca("Concentrarse durante el pomodoro", a["concentrar_pomodoro"], self._set_concentrar_pomodoro)]},
+                               "abajo a la izquierda. Buscar es el de Windows (Win+S), o escribe en el menú Inicio de la barra.",
+                      "opciones": [marca("Concentrarse durante el pomodoro", a["concentrar_pomodoro"], self._set_concentrar_pomodoro)]},
                      {"titulo": "En los botones", "tipo": "interruptores",
                       "ayuda": "Pasa el ratón por cada una para verla en la barra de arriba, con un ejemplo.",
                       "opciones": [visible("Prisma: la ventana activa brilla con el color de su icono", "prisma", self._set_prisma),
@@ -2708,7 +2684,7 @@ class Barra(QObject):
                       "opciones": [visible("Estante: deja archivos en la barra para tenerlos a mano", "estante", self._set_estante)]},
                      {"titulo": "Pomodoro", "tipo": "botones",
                       "opciones": [{"texto": "Pomodoro: {} + {} min".format(*a["pomodoro"]), "cierra": True,
-                                    "hacer": lambda: QTimer.singleShot(0, lambda: self.abrir_buscador("pomodoro "))}]}]
+                                    "hacer": lambda: QTimer.singleShot(0, lambda: self.modos.ejecutar("pomodoro"))}]}]
         # Barra: primero la forma (posición, opacidad, transparencia, esconderse); lo de menos, al final.
         tema_ = [{"titulo": "Tema", "tipo": "imagenes", "columnas": 3,
                   "opciones": [op(x["nombre"], k == el, lambda k=k: self.elegir(k), [["tema", k]], proporcion=PROPORCION_TEMA,
@@ -2732,7 +2708,7 @@ class Barra(QObject):
         espacios = [{"titulo": "Espacios", "tipo": "botones",
                      "ayuda": "Un espacio guarda los programas que tienes abiertos y dónde está cada ventana. Al abrirlo, "
                               "se abren los que falten y todo vuelve a su sitio. También con clic derecho en Inicio, "
-                              "Win+Alt+Q o escribiendo su nombre en el buscador.",
+                              "Win+Alt+Q o escribiendo su nombre en el menú Inicio.",
                      "opciones": [{"texto": "Guardar lo abierto como espacio…", "cierra": True,
                                    "hacer": lambda: QTimer.singleShot(0, self._pedir_espacio)}]}]
         for i, e in enumerate(a["espacios"]):
@@ -3046,7 +3022,7 @@ class Barra(QObject):
                 self._control.ocultar()
                 return
             self._controles.pagina("")
-            self._controles.pestana(getattr(self, "_pestana_pedida", "") or "modos")
+            self._controles.pestana(getattr(self, "_pestana_pedida", "") or "sonido")
             self._pestana_pedida = ""
             self._controles.leer()
             self._control.mostrar(self.sitio(x, y))

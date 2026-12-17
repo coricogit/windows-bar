@@ -23,7 +23,7 @@ Loader {
       alto: mod.alto
       colores: mod.c
       ancho: mod.tema.compacto ? 30 : 38
-      ayuda: "Inicio · Clic derecho: menú Win+X · Clic central: buscar"
+      ayuda: "Inicio · Clic derecho: menú Win+X · Clic central: buscar en Windows"
       onPulsado: function(b) {
         if (b === Qt.LeftButton) { var p = botonInicio.mapToGlobal(width / 2, height / 2); barra.abrir_inicio(p.x, p.y) }
         else barra.accion(b === Qt.RightButton ? "menu_inicio" : "buscador")
@@ -89,13 +89,13 @@ Loader {
     }
   }
 
-  Component {          // el campo «Buscar»: abre el buscador (barra/buscador.py)
+  Component {          // el campo «Buscar»: la búsqueda de Windows (Win+S)
     id: buscarC
     Item {
       id: campo
       Accessible.role: Accessible.Button
       Accessible.name: "Buscar"
-      Accessible.description: "Buscar aplicaciones, configuración y archivos, o escribir una orden (Alt+Espacio)"
+      Accessible.description: "La búsqueda de Windows (Win+S)"
       Accessible.focusable: true
       Accessible.onPressAction: barra.accion("buscador")
       // Automática: en barras estrechas (compacta, dock) solo la lupa, como hace Windows.
@@ -174,7 +174,7 @@ Loader {
           }
         }
       }
-      Aviso { texto: "Buscar o escribir una orden: «turbo 30», «foco 45», «juego», «vol 50», «10 min» (Alt+Espacio)"; fuente: raton }
+      Aviso { texto: "Buscar en Windows (Win+S) · Las órdenes («turbo 30», «10 min»…), en el menú Inicio"; fuente: raton }
       MouseArea {
         id: raton
         anchors.fill: parent

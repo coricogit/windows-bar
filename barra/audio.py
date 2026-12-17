@@ -204,6 +204,28 @@ def poner_volumen(exe, nivel):
     return puesto
 
 
+def programas():
+    """Los programas con sonido abierto, como en el Mezclador de volumen: [{"exe", "nivel", "suena"}],
+    uno por programa (aunque suene desde varios procesos o dispositivos), los que suenan primero.
+    Sin los sonidos del sistema ni la propia barra."""
+    propio, vistos = os.getpid(), {}
+    for ctl, pid, activa in _sesiones(SALIDA):
+        if not pid or pid == propio:
+            continue
+        exe = _nombre_exe(pid)
+        if not exe:
+            continue
+        d = vistos.get(os.path.normcase(exe))
+        if d is None:
+            with _Nivel(ctl) as n:
+                nivel = n.leer() if n else None
+            if nivel is None:
+                continue
+            d = vistos[os.path.normcase(exe)] = {"exe": exe, "nivel": nivel, "suena": False}
+        d["suena"] = d["suena"] or activa
+    return sorted(vistos.values(), key=lambda d: (not d["suena"], os.path.basename(d["exe"]).lower()))
+
+
 def cambiar_volumen_si(cual, paso):
     """Como cambiar_volumen, pero para los programas cuyo .exe cumple `cual(exe)` (el reproductor que
     suena, cuando solo se sabe su nombre o su paquete de la Tienda)."""
