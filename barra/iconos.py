@@ -70,5 +70,5 @@ def color_propio(img):
     if not opacos or peso_total < 0.6 or sat / opacos < 0.12:
         return ""
     h = (math.atan2(sy, sx) / (2 * math.pi)) % 1.0
-    r, g, b = colorsys.hsv_to_rgb(h, 0.62, 0.98)
+    r, g, b = colorsys.hsv_to_rgb(h, 0.55, 0.95)        # algo menos neón (antes 0.62, 0.98)
     return "#%02X%02X%02X" % (round(r * 255), round(g * 255), round(b * 255))

@@ -212,19 +212,8 @@ Item {
       color: Qt.rgba(1, 1, 1, root.t.clara ? 0.6 : 0.13)
     }
 
-    // Prisma: el filo de la isla se tiñe con el color del programa activo.
-    Rectangle {
-      anchors.fill: parent
-      z: 2               // sobre el acrílico y el paisaje
-      color: "transparent"
-      radius: isla.radius
-      border.width: Math.max(1, root.t.borde)
-      border.color: barra.tonoActivo || "transparent"
-      visible: opacity > 0
-      opacity: root.t.prisma && barra.tonoActivo !== "" ? 0.55 : 0
-      Behavior on opacity { NumberAnimation { duration: 300 } }
-      Behavior on border.color { ColorAnimation { duration: 300 } }
-    }
+    // Prisma (2.1.4): el filo de la isla ya no se tiñe con el color del programa activo: cambiaba el
+    // borde de todo el dock a cada ventana. El color va solo en el programa (su raya y su halo).
 
     // El degradado, por dentro: en el mismo rectángulo deja huecos junto al borde.
     Rectangle {

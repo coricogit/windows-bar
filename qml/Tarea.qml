@@ -98,7 +98,7 @@ Item {
     opacity: encendido ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
     readonly property real ancho: (tarea.v ? tarea.height : tarea.width) * 1.1
-    readonly property real largo: (tarea.v ? tarea.width : tarea.height) * 1.15
+    readonly property real largo: (tarea.v ? tarea.width : tarea.height) * 0.85      // más bajo: luz al pie, no una mancha
     readonly property real cx: !tarea.v ? tarea.width / 2 : tarea.tema.lado === "izquierda" ? 0 : tarea.width
     readonly property real cy: tarea.v ? tarea.height / 2 : tarea.tema.lado === "arriba" ? 0 : tarea.height
     Repeater {
@@ -111,7 +111,7 @@ Item {
         y: halo.cy - height / 2
         radius: Math.min(width, height) / 2
         color: tarea.tono || "transparent"
-        opacity: 0.15
+        opacity: 0.075             // seis capas: ~0.4 en el centro (antes ~0.6, una mancha de color)
       }
     }
   }
@@ -220,7 +220,11 @@ Item {
       width: tarea.tema.dock ? (indicador.resaltada ? 16 : 4) : (indicador.resaltada ? 24 : 6)
       height: tarea.tema.dock ? 4 : (tarea.tema.compacto ? 2 : 3) + (indicador.resaltada ? 1 : 0)
       radius: tarea.tema.pixelado ? 0 : height / 2
-      color: indicador.resaltada ? (tarea.c.acento_grafico || tarea.c.acento) : tarea.c.tenue      // una marca, no texto: basta 3:1 (temas.con_accesible)
+      // Con Prisma, la activa del color de su icono, como su halo (más oscuro en los temas claros).
+      readonly property string tono: tarea.tema.prisma ? tarea.tono : ""
+      color: !indicador.resaltada ? tarea.c.tenue
+             : tono !== "" ? (tarea.tema.clara ? Qt.darker(tono, 1.7) : tono)
+             : (tarea.c.acento_grafico || tarea.c.acento)      // una marca, no texto: basta 3:1 (temas.con_accesible)
       Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
       Behavior on color { ColorAnimation { duration: 140 } }
     }
