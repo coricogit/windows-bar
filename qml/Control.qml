@@ -136,17 +136,22 @@ FocusScope {
     Behavior on color { ColorAnimation { duration: 140 } }
     MouseArea { id: zt; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tj.pulsar() }
     Insignia {
-      x: 12; anchors.verticalCenter: parent.verticalCenter
+      x: tj.estrecha ? 10 : 12; anchors.verticalCenter: parent.verticalCenter
       glifo: tj.glifo; lado: 30
       marca: tj.encendida ? raiz.sobreAcento : raiz.c.texto
       llena: false
       opacity: tj.encendida ? 1 : 0.9
     }
+    // Con letras anchas (la monoespaciada de Tokyo), el texto se encoge un poco antes de cortarse:
+    // «Enfoque» cabe entero y del nombre del Wi-Fi se ve más. Más estrecha, la insignia se acerca.
+    readonly property bool estrecha: width < 140
     Column {
-      x: 50; anchors.verticalCenter: parent.verticalCenter
-      width: parent.width - x - (tj.flecha !== "" ? 34 : 10)
-      Texto { width: parent.width; text: tj.titulo; font.bold: true; font.pixelSize: 13; color: tj.encendida ? raiz.sobreAcento : raiz.c.texto }
-      Texto { width: parent.width; visible: text !== ""; text: tj.detalle; font.pixelSize: 11; color: tj.encendida ? raiz.sobreAcento : raiz.c.tenue; opacity: tj.encendida ? 0.85 : 1 }
+      x: tj.estrecha ? 46 : 50; anchors.verticalCenter: parent.verticalCenter
+      width: parent.width - x - (tj.flecha !== "" ? 34 : tj.estrecha ? 6 : 10)
+      Texto { width: parent.width; text: tj.titulo; font.bold: true; font.pixelSize: 13; color: tj.encendida ? raiz.sobreAcento : raiz.c.texto
+              fontSizeMode: Text.HorizontalFit; minimumPixelSize: 10 }
+      Texto { width: parent.width; visible: text !== ""; text: tj.detalle; font.pixelSize: 11; color: tj.encendida ? raiz.sobreAcento : raiz.c.tenue; opacity: tj.encendida ? 0.85 : 1
+              fontSizeMode: Text.HorizontalFit; minimumPixelSize: 9 }
     }
     Rectangle {
       visible: tj.flecha !== ""
