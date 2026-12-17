@@ -1,6 +1,6 @@
 """Los iconos de los programas: van con su dibujo original (sin temas no se adaptan a nada).
 
-`color_propio()` saca el color que más se ve en un icono, para Prisma (el halo del programa activo).
+`color_propio()` saca el color que más se ve en un icono, para Prisma (la raya del programa activo).
 `recortar()` los deja todos del mismo tamaño a la vista.
 """
 from PySide6.QtCore import QPoint, Qt
@@ -44,7 +44,7 @@ def con_iconos(t, cual=""):
 
 
 def color_propio(img):
-    """El color que más se ve en un icono (Prisma: el halo del programa activo), vivo y claro para que
+    """El color que más se ve en un icono (Prisma: la raya del programa activo), vivo y claro para que
     luzca sobre la barra, o "" si el icono es gris, blanco o negro. Se mira reducido a 16 × 16: es
     una vez por icono y cuesta menos de un milisegundo."""
     import colorsys
