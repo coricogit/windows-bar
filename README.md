@@ -36,6 +36,8 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **2.1.1**: clave de firma nueva para las actualizaciones. Si tienes una versión anterior, reinstálala una vez con el
+  comando de PowerShell; desde ahí se actualiza sola.
 - **2.1.0**: **un dock más sólido y menús nuevos**.
   - **Más sólido**: con la opacidad a medias el dock tapa más (el 50 % tapa el 70 %) y difumina más lo de detrás; el
     filo no se apaga, la sombra es más marcada y lleva un filo de luz por dentro. Las píldoras se distinguen mejor.
