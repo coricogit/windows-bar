@@ -552,9 +552,9 @@ Loader {
         x: rejilla.px(estanteBoton.visible ? 1 : 0); y: rejilla.py(estanteBoton.visible ? 1 : 0)
         width: rejilla.celda
         height: mod.v ? width : mod.alto
-        Rectangle {
+        Rectangle {          // a la medida de los iconos de la bandeja (antes, casi el doble)
           anchors.centerIn: parent
-          width: parent.width - 4; height: width
+          width: Math.min(parent.width - 4, 22); height: width
           radius: mod.tema.pixelado ? 0 : width / 2
           readonly property color tono: mic.mudo ? (mod.c.alerta || "#E5484D") : "#FF9926"
           color: Qt.rgba(tono.r, tono.g, tono.b, zmic.containsMouse ? 0.32 : mic.mudo ? 0.26 : 0.2)
@@ -1077,6 +1077,8 @@ Loader {
         x: 12
         spacing: 7
         Item {
+          // Con música, las barritas ya dicen que suena: sin la nota delante (eran dos iconos seguidos).
+          visible: actividad.a.id !== "musica" || !!actividad.a.imagen
           anchors.verticalCenter: parent.verticalCenter
           width: 24; height: 24
           Canvas {           // lo que lleva: un aro que se llena alrededor del icono
