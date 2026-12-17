@@ -1173,6 +1173,10 @@ Loader {
                                             : estilo === "segundos" ? mod.tema.reloj.replace(/mm$/, "mm:ss") : mod.tema.reloj
       readonly property string formatoFecha: ({ windows: "dd/MM/yyyy", una_linea: "ddd d MMM", pastilla: "ddd d" })[estilo]
                                              || mod.tema.fecha
+      // Con el anillo mostrando el número del día, la fecha no lo repite: «jue. · enero» en vez de
+      // «jue. 15 ene.» (con la cuenta atrás en el anillo, vuelve la fecha entera).
+      readonly property string formatoSinDia: conAro && !barra.cuenta.texto && /(^|[^d])d{1,2}([^d]|$)/.test(formatoFecha)
+                                              ? (/ddd/.test(formatoFecha) ? "ddd · MMMM" : "MMMM yyyy") : formatoFecha
       readonly property string letra: estilo === "windows" ? "Segoe UI Variable Text" : mod.tema.fuente
       readonly property color acento: mod.c.acento
       readonly property color tinta: estilo === "pastilla" ? (acento.hslLightness > 0.6 ? "#000000" : "#FFFFFF") : mod.c.texto
@@ -1370,7 +1374,7 @@ Loader {
         Texto {
           visible: hora.conFecha
           text: (hora.estilo === "una_linea" ? "·  " : "")
-                + hora.ahora.toLocaleDateString(Qt.locale(), hora.formatoFecha)
+                + hora.ahora.toLocaleDateString(Qt.locale(), hora.formatoSinDia)
           // La fecha, un paso por debajo de la hora: en el color tenue del tema (en pastilla, sobre el acento).
           color: hora.estilo === "pastilla" || hora.estilo === "windows" ? hora.tinta : mod.c.tenue
           opacity: 1

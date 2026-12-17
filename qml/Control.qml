@@ -756,20 +756,25 @@ FocusScope {
     Fila { visible: raiz.enRapido; glifo: "\uE772"; texto: "Bluetooth y dispositivos"; derecha: "›"; onPulsar: control.abrir("ms-settings:bluetooth") }
     // ======== Modos: la carga y los automáticos ========
     Row {
+      id: carga
       visible: raiz.portada
       width: parent.width
       spacing: 6
+      // Sin la temperatura de la GPU (el equipo no la da), tres cifras a todo lo ancho en vez de un «–».
+      readonly property bool conTemp: raiz.m.gpuTemp >= 0
+      readonly property real ancho: (cuerpo.width - (conTemp ? 18 : 12)) / (conTemp ? 4 : 3)
       Repeater {
         model: [["CPU", barra.datos.cpu, 85], ["GPU", barra.datos.gpu, 90], ["RAM", barra.datos.ram, 90]]
         Cifra {
-          width: (cuerpo.width - 18) / 4
+          width: carga.ancho
           valor: modelData[1] >= 0 ? modelData[1] + " %" : "–"; nombre: modelData[0]
           marca: modelData[1] >= modelData[2] ? "#FF6B6B" : raiz.c.texto
         }
       }
       Cifra {
-        width: (cuerpo.width - 18) / 4
-        valor: raiz.m.gpuTemp >= 0 ? raiz.m.gpuTemp + " °C" : "–"; nombre: "GPU °C"
+        visible: carga.conTemp
+        width: carga.ancho
+        valor: raiz.m.gpuTemp + " °C"; nombre: "GPU °C"
         marca: raiz.m.gpuTemp >= 0 && raiz.m.temperatura > 0 && raiz.m.gpuTemp >= raiz.m.temperatura ? "#FF6B6B" : raiz.c.texto
       }
     }
@@ -847,15 +852,17 @@ FocusScope {
     Rectangle {
       readonly property var cu: barra.cuenta
       visible: raiz.e.pagina === "" && raiz.pest === "foco"
-      width: parent.width; height: 92; radius: raiz.pil(height)
+      // Sin temporizador, una franja baja (lo de hoy ya va abajo, en HOY); con él, la cuenta en grande.
+      width: parent.width; height: cu.texto ? 92 : 50; radius: raiz.pil(height)
       color: raiz.velo(0.07)
+      Behavior on height { enabled: barra.mover; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
       Column {
         anchors.centerIn: parent
-        spacing: 2
+        spacing: parent.cu.texto ? 2 : 0
         Texto {
           anchors.horizontalCenter: parent.horizontalCenter
           text: parent.parent.cu.texto || "Sin temporizador"
-          font.pixelSize: parent.parent.cu.texto ? 30 : 16; font.bold: true
+          font.pixelSize: parent.parent.cu.texto ? 30 : 14; font.bold: true
           color: parent.parent.cu.fase === "descanso" ? (raiz.c.acento2 || raiz.acento) : raiz.c.texto
         }
         Texto {
