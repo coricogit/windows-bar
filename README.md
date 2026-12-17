@@ -28,6 +28,11 @@ sola: mira este repositorio cada pocas horas, comprueba la descarga y la instala
 equipo. Solo acepta versiones firmadas con la clave de quien publica, que no está en GitHub (`barra/firma.py`). Si falla,
 vuelve la versión anterior. Se quita en el menú (*Actualizar sola*).
 
+**¿Tienes una versión anterior a la 2.1.1?** No se actualizará sola: desde la 2.1.1 las versiones van firmadas con una
+clave nueva, y las anteriores solo aceptan las claves viejas. Seguirá funcionando, pero sin actualizarse. Reinstálala una
+vez con el mismo comando de PowerShell de arriba: cierra la barra vieja, pone la nueva y la abre, y tus ajustes (tema,
+anclados...) se quedan como estaban. Desde ahí, las versiones nuevas llegan solas.
+
 Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 - **Abrir:** `Iniciar barra.bat` (o *Windows Bar* en el menú Inicio)
