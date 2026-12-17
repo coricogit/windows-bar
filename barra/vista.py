@@ -2,7 +2,11 @@
 grupo. Las dibuja el propio Windows (DWM), así que aquí no se captura nada.
 
 Debajo de cada miniatura, una fila con el volumen del programa (si tiene sonido
-abierto) y «Fijar arriba» (la ventana siempre visible)."""
+abierto) y «Fijar arriba» (la ventana siempre visible).
+
+2.1.3: a juego con los menús: esquinas redondeadas de Windows 11, borde suave con un filo
+de luz arriba, el icono del programa junto al título, tarjetas en cápsula al pasar el
+ratón y la X y la chincheta en su círculo."""
 import ctypes
 from ctypes import wintypes as w
 
@@ -16,6 +20,8 @@ dwm = win.dwmapi
 ANCHO, ALTO, MARGEN, CABEZA, HUECO = 240, 150, 8, 28, 6
 MIN_ANCHO, LISTA_ANCHO = 150, 320
 ACCIONES = 30          # la fila de debajo de cada miniatura
+BORDE = 6              # aire entre las tarjetas y el borde de la ventanita
+ICONO = 16             # el icono del programa, junto al título
 BOTON = 22             # «Fijar arriba»
 
 
@@ -95,15 +101,18 @@ class Vista(QWidget):
         self._col, self._fuente, self._sitio = {}, "Segoe UI", None
         self._encima, self._en_x, self._zona = -1, False, ""
         self._exe, self._volumen, self._suena, self._fijadas, self._fila = "", None, False, [], 0
+        self._icono = None              # QImage del programa (o None)
         self._arrastra = -1             # la tarjeta cuyo volumen se está arrastrando
         self._esconder = QTimer(self, singleShot=True, interval=220, timeout=self.ocultar)
 
     # ----- mostrar y ocultar -----
-    def mostrar(self, clave, ventanas, poner, max_ancho, tema, exe=""):
-        """`ventanas` es [(hwnd, título)]; `poner(ancho, alto)` da la esquina; `exe`, el programa."""
+    def mostrar(self, clave, ventanas, poner, max_ancho, tema, exe="", icono=None, esquinas=2):
+        """`ventanas` es [(hwnd, título)]; `poner(ancho, alto)` da la esquina; `exe`, el programa;
+        `icono`, su QImage; `esquinas`, el redondeo de DWM de los menús (temas.forma_menus)."""
         self._esconder.stop()
         self._soltar()
-        self.clave, self._sitio = clave, (poner, max_ancho, tema, exe)
+        self.clave, self._sitio = clave, (poner, max_ancho, tema, exe, icono, esquinas)
+        self._icono = icono if icono is not None and not icono.isNull() else None
         self.hwnds, self._titulos = [h for h, _ in ventanas], [t for _, t in ventanas]
         self._col, self._fuente = tema["colores"], tema["fuente"]
         self._encima, self._arrastra, self._zona = -1, -1, ""
@@ -125,11 +134,16 @@ class Vista(QWidget):
             # Las minimizadas a veces solo dan su barra de título: mejor sin imagen.
             tamanos.append((tam.cx, tam.cy) if tam.cy > 60 else (0, 0))
         extra = ACCIONES if self.acciones else 0
-        self._tarjetas, rects, ancho, alto = disponer(tamanos, max_ancho, extra)
+        self._tarjetas, rects, ancho, alto = disponer(tamanos, max_ancho - 2 * BORDE, extra)
+        # Un poco de aire alrededor, para que las esquinas redondeadas no corten las tarjetas.
+        self._tarjetas = [t.translated(BORDE, BORDE) for t in self._tarjetas]
+        rects = [q.translated(BORDE, BORDE) if not q.isEmpty() else q for q in rects]
+        ancho, alto = ancho + 2 * BORDE, alto + 2 * BORDE
         # En la lista (no caben las miniaturas) no hay fila de acciones.
         self._fila = extra if self._tarjetas and self._tarjetas[0].height() > CABEZA else 0
         self.setGeometry(QRect(*poner(ancho, alto), ancho, alto))
         self.show()
+        win.esquinas(int(self.winId()), esquinas)
         r = self.devicePixelRatioF()
         for mini, q in zip(self._minis, rects):
             if mini and not q.isEmpty():
@@ -282,36 +296,53 @@ class Vista(QWidget):
         fondo = QColor(c["fondo"])
         fondo.setAlpha(255)
         p.fillRect(self.rect(), fondo)
+        texto = QColor(c["texto"])
+
+        def velo(a):
+            k = QColor(texto)
+            k.setAlphaF(a)
+            return k
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        # El borde de los menús: suave (el del tema si lo tiene) y un filo de luz arriba, como el dock.
+        borde = c.get("borde")
+        p.setPen(QPen(borde if borde is not None and borde.alphaF() > 0.05 else velo(0.14), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5))
+        p.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        p.drawLine(QPointF(12, 1.5), QPointF(self.width() - 12, 1.5))
         f = QFont(self._fuente)
         f.setPixelSize(12)
         p.setFont(f)
         for i, t in enumerate(self._tarjetas):
             encima = i == self._encima
-            if encima:
-                p.fillRect(t, c["encima"])
-            p.setPen(c["texto"])
+            if encima:                                 # la tarjeta, en su cápsula
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(velo(0.08))
+                p.drawRoundedRect(QRectF(t).adjusted(0, 0, -0.5, -0.5), 10, 10)
             sonido = 18 if self._suena else 0          # un altavoz junto a la X: este programa está sonando
-            zona = QRect(t.left() + MARGEN, t.top(), t.width() - CABEZA - MARGEN - sonido, CABEZA)
+            izq = t.left() + MARGEN
+            if self._icono is not None:                # el icono del programa, antes del título
+                p.drawImage(QRectF(izq, t.top() + (CABEZA - ICONO) / 2, ICONO, ICONO), self._icono)
+                izq += ICONO + 7
+            zona = QRect(izq, t.top(), t.right() - CABEZA - sonido - izq, CABEZA)
             titulo = self._titulos[i] if i < len(self._titulos) else ""
+            p.setPen(texto if encima else velo(0.85))
             p.drawText(zona, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                        QFontMetrics(f).elidedText(titulo, Qt.TextElideMode.ElideRight, zona.width()))
             z = self._zona_x(t)
             en_x = encima and self._en_x
-            if en_x:
-                p.fillRect(z.adjusted(3, 3, -3, -3), c["alerta"])
-            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            m = QPointF(z.center())
+            if en_x or encima:                         # la X, en su círculo (rojo bajo el ratón)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(c["alerta"] if en_x else velo(0.1))
+                p.drawEllipse(m, 9, 9)
             if sonido:
                 self._altavoz(p, QRect(z.left() - sonido, z.top(), sonido, CABEZA), c["acento"], True)
-            p.setPen(QPen(fondo if en_x else c["tenue"], 1.4))
-            m = z.center()
-            p.drawLine(m.x() - 4, m.y() - 4, m.x() + 4, m.y() + 4)
-            p.drawLine(m.x() + 4, m.y() - 4, m.x() - 4, m.y() + 4)
+            p.setPen(QPen(QColor("#FFFFFF") if en_x else c["tenue"], 1.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            p.drawLine(QPointF(m.x() - 3.5, m.y() - 3.5), QPointF(m.x() + 3.5, m.y() + 3.5))
+            p.drawLine(QPointF(m.x() + 3.5, m.y() - 3.5), QPointF(m.x() - 3.5, m.y() + 3.5))
             if self._fila:
                 self._dibujar_fila(p, i, t, c, fondo)
-            p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        p.setPen(QPen(c["acento"]))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawRect(self.rect().adjusted(0, 0, -1, -1))
         p.end()
 
     @staticmethod
@@ -359,7 +390,7 @@ class Vista(QWidget):
             caja.setAlphaF(1.0 if fijada else 0.12)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(caja)
-            p.drawRoundedRect(QRectF(fijar), 6, 6)
+            p.drawRoundedRect(QRectF(fijar), BOTON / 2, BOTON / 2)
         color = QColor(fondo) if fijada else QColor(c["texto"] if sobre else c["tenue"])
         p.setPen(QPen(color, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         p.setBrush(Qt.BrushStyle.NoBrush)

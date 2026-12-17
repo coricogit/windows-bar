@@ -1819,7 +1819,10 @@ class Barra(QObject):
         self._previa_desde = time.monotonic()
         pantalla = QGuiApplication.screenAt(QPoint(round(x), round(y))) or self.app.primaryScreen()
         ancho = pantalla.geometry().width() - 24 - (self.alto() if self._get_tema()["vertical"] else 0)
-        self.previa.mostrar(clave, ventanas, self.sitio(x, y), ancho, self._get_tema(), f.get("exe") or "")
+        partes = (f.get("icono") or "").split("/")           # image://iconos/<nombre>/<revisión>
+        icono = self.almacen.get(partes[3]) if len(partes) >= 5 else None
+        self.previa.mostrar(clave, ventanas, self.sitio(x, y), ancho, self._get_tema(), f.get("exe") or "",
+                            icono, self.esquinas_menus())
 
     def _quitar_previa(self):
         self._apuntado = None
