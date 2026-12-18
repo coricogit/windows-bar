@@ -1964,6 +1964,10 @@ class Modos(unittest.TestCase):
     def test_disparadores(self):
         self.assertTrue(self.m.hay_juego([r"C:\Program Files (x86)\Steam\steamapps\common\Hades\Hades.exe"]))
         self.assertTrue(self.m.hay_juego([r"D:\Riot Games\VALORANT\live\VALORANT.exe"]))
+        # LoL: el lobby no es partida; la partida, sí
+        self.assertFalse(self.m.hay_juego([r"F:\Riot Games\League of Legends\LeagueClientUx.exe",
+                                           r"F:\Riot Games\League of Legends\LeagueClientUxRender.exe"]))
+        self.assertTrue(self.m.hay_juego([r"F:\Riot Games\League of Legends\Game\League of Legends.exe"]))
         self.assertFalse(self.m.hay_juego([r"C:\Program Files\Steam\steam.exe", ""]))
         # los lanzadores viven en las mismas carpetas y no son juegos
         self.assertFalse(self.m.hay_juego([r"C:\Users\x\AppData\Local\Epic Games\Launcher\EpicGamesLauncher.exe",

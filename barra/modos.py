@@ -44,7 +44,9 @@ CARGA_CPU, CARGA_GPU = 85, 90         # % a partir del que sale la etiqueta de c
 JUEGOS = re.compile(r"\\steamapps\\common\\|\\epic games\\|\\riot games\\|\\xboxgames\\|\\gog galaxy\\games\\"
                     r"|\\ubisoft game launcher\\games\\|\\ea games\\|\\minecraft", re.I)
 # Los lanzadores no son juegos, aunque vivan en la misma carpeta (Epic Games\Launcher, Riot Games\Riot Client...).
-LANZADORES = re.compile(r"\\epic games\\launcher\\|\\riot games\\riot client\\|\\minecraft launcher\\", re.I)
+# En League of Legends, el cliente (el lobby) está en su carpeta y la partida en League of Legends\Game.
+LANZADORES = re.compile(r"\\epic games\\launcher\\|\\riot games\\riot client\\|\\minecraft launcher\\"
+                        r"|\\league of legends\\(?!game\\)", re.I)
 LLAMADAS = re.compile(r"discord|zoom|teams|slack|signal|telegram|skype|whatsapp|webex|element"
                       r"|chrome|msedge|firefox|brave|opera|vivaldi|zen", re.I)
 
