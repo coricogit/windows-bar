@@ -37,9 +37,10 @@ FocusScope {
   Rectangle {
     anchors.fill: parent
     radius: raiz.radio
-    color: raiz.fondo
+    color: "transparent"          // lo pinta VidrioMenu: el escritorio difuminado y el color encima
     border.width: 1
     border.color: raiz.c.borde && Qt.lighter(raiz.c.borde, 1.0).a > 0.05 ? raiz.c.borde : raiz.velo(0.14)
+    VidrioMenu { fondo: raiz.fondo; radio: raiz.radio }
     Rectangle {          // el filo de luz de arriba, como el dock
       visible: !raiz.t.pixelado
       x: raiz.radio; width: parent.width - 2 * raiz.radio; y: 1; height: 1
