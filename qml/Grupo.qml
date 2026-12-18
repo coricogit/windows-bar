@@ -91,8 +91,9 @@ Rectangle {
     readonly property color base: grupo.temaPieza.colores.isla
     color: grupo.tema.dock ? Qt.tint(Qt.rgba(base.r, base.g, base.b, 0.96), Qt.rgba(tinta.r, tinta.g, tinta.b, 0.12))
                            : Qt.rgba(tinta.r, tinta.g, tinta.b, grupo.temaPieza.clara ? 0.06 : 0.075)
-    border.width: 1
-    border.color: Qt.rgba(tinta.r, tinta.g, tinta.b, grupo.tema.dock ? 0.15 : 0.07)
+    // En el dock, sin borde: el relleno ya la separa (más limpio); fuera de él, un filo suave.
+    border.width: grupo.tema.dock ? 0 : 1
+    border.color: Qt.rgba(tinta.r, tinta.g, tinta.b, 0.07)
     Rectangle {
       visible: !grupo.tema.pixelado
       x: parent.radius; width: parent.width - 2 * parent.radius

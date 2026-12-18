@@ -231,6 +231,7 @@ FocusScope {
         model: d.rapidos || []
         AjustesPieza {
           forma: "interruptor"
+          fondoPropio: true
           o: modelData
           width: Math.floor((rapidos.width - (rapidos.n - 1) * rapidos.spacing) / rapidos.n)
           height: Math.round(38 * esc)
@@ -251,7 +252,7 @@ FocusScope {
   Rectangle {
     id: previa
     x: raiz.xDer; y: raiz.m
-    width: raiz.anDer; height: Math.round(170 * esc)
+    width: raiz.anDer; height: Math.round(118 * esc)
     radius: Math.round(8 * esc)
     clip: true
     gradient: Gradient { GradientStop { position: 0; color: "#2E4A66" } GradientStop { position: 0.6; color: "#5E4A72" } GradientStop { position: 1; color: "#8E5E6E" } }
@@ -408,7 +409,7 @@ FocusScope {
     Column {
       id: columna
       width: lista.width
-      spacing: Math.round(14 * esc)
+      spacing: Math.round(18 * esc)
       Repeater {
         id: repSecciones
         model: raiz.seccionesAhora
@@ -416,11 +417,11 @@ FocusScope {
           id: sec
           readonly property var s: modelData
           width: columna.width
-          spacing: Math.round(8 * esc)
+          spacing: Math.round(6 * esc)
           Text {
             text: sec.s.titulo
             color: raiz.c.texto || "#FFFFFF"
-            font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(15 * esc); font.variableAxes: ({ "opsz": (Math.round(15 * esc)) >= 20 ? 36 : (Math.round(15 * esc)) > 12 ? 10.5 : 8 }); font.bold: true
+            font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(14 * esc); font.variableAxes: ({ "opsz": (Math.round(14 * esc)) >= 20 ? 36 : (Math.round(14 * esc)) > 12 ? 10.5 : 8 }); font.bold: true
             Accessible.role: Accessible.Heading
             Accessible.name: text
           }
@@ -432,18 +433,31 @@ FocusScope {
             color: raiz.c.tenue || "#A0A0A0"
             font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(12 * esc); font.variableAxes: ({ "opsz": (Math.round(12 * esc)) >= 20 ? 36 : (Math.round(12 * esc)) > 12 ? 10.5 : 8 })
           }
-          Flow {
+          // Cada sección, en su tarjeta; los interruptores, una fila cada uno (como Configuración de Windows).
+          Rectangle {
+            id: tarjeta
+            readonly property bool filas: sec.s.tipo === "interruptores"
+            readonly property real pad: Math.round((filas ? 4 : 12) * esc)
             width: parent.width
-            spacing: Math.round(8 * esc)
+            height: cont.height + 2 * pad
+            radius: Math.round(8 * esc)
+            color: raiz.c.tarjeta
+          Flow {
+            id: cont
+            x: tarjeta.pad; y: tarjeta.pad
+            width: parent.width - 2 * tarjeta.pad
+            spacing: tarjeta.filas ? 0 : Math.round(8 * esc)
             Repeater {
               model: sec.s.opciones
               AjustesPieza {
                 o: modelData
                 forma: ({ imagenes: "baldosa", posicion: "baldosa", interruptores: "interruptor", botones: "boton" })[sec.s.tipo] || "opcion"
+                width: tarjeta.filas ? cont.width : implicitWidth
+                raya: tarjeta.filas && index > 0
                 seccion: sec.s.titulo
                 c: raiz.c; esc: raiz.esc
                 columnas: sec.s.columnas || 4
-                ancho: columna.width
+                ancho: cont.width
                 imagen: raiz.nuevas[modelData.id] || modelData.imagen || ""
                 onActivar: raiz.hacer(function() { menu.pulsar(modelData.id) })
                 onProbar: { raiz.probando = modelData.texto; menu.probar(modelData.id) }
@@ -452,6 +466,7 @@ FocusScope {
                 onActiveFocusChanged: if (activeFocus) { if (!raiz.quieta) lista.mostrar(this); raiz.focoId = modelData.id }
               }
             }
+          }
           }
         }
       }

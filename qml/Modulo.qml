@@ -1479,9 +1479,8 @@ Clic: calendario · Clic central: notificaciones"
         anchors.centerIn: parent
         width: filaEtq.implicitWidth + 8; height: Math.min(etiquetasReloj.height - 10, 32)
         radius: mod.tema.pixelado ? 0 : height / 2
-        color: Qt.rgba(marca.r, marca.g, marca.b, 0.16)
-        border.width: 1
-        border.color: Qt.rgba(marca.r, marca.g, marca.b, 0.6)
+        // Teñida, sin contorno: se ve el estado sin que grite.
+        color: Qt.rgba(marca.r, marca.g, marca.b, 0.2)
         Row {
           id: filaEtq
           anchors.centerIn: parent
