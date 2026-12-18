@@ -529,7 +529,6 @@ class Buscador(QWidget):
         self.espacios = list(espacios)
         self._col, self._fuente = tema["colores"], tema["fuente"]
         self._esc = max(1.0, min(2.0, escala))
-        c = self._col
         f = QFont(self._fuente)
         f.setPixelSize(round(17 * self._esc))
         temas.letra_windows(f)

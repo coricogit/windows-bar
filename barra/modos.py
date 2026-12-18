@@ -739,6 +739,9 @@ if QObject is not object:
             dia = time.strftime("%Y-%m-%d")
             if dia != self._hoy["dia"]:
                 self._hoy = hoy_vacio(dia)
+                # Lo de antes de las doce era de ayer: hoy empieza a contar a medianoche.
+                t = time.localtime(ahora)
+                self._desde = max(self._desde, time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1)))
             ident = self.a["activo"]
             if ident:
                 self._hoy["modos"][ident] = self._hoy["modos"].get(ident, 0) + int(ahora - self._desde)

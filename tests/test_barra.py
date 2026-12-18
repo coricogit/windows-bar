@@ -360,6 +360,24 @@ class Programas(unittest.TestCase):
         self.assertEqual(programas.nombre("C:\\no\\existe.exe"), "Existe")
         self.assertEqual(programas.principal("C:\\a\\b.exe"), "C:\\a\\b.exe")
 
+    def test_programa_con_su_python(self):
+        # RGB, Mini pantalla...: llevan su Python en <programa>\\python y su .ico al lado; no se llaman «Python»
+        d = tempfile.mkdtemp()
+        try:
+            app = os.path.join(d, "Mi App")
+            os.makedirs(os.path.join(app, "python"))
+            open(os.path.join(app, "MiApp.ico"), "wb").close()
+            exe = os.path.join(app, "python", "pythonw.exe")
+            self.assertEqual(programas.app_con_python(exe), ("Mi App", os.path.join(app, "MiApp.ico")))
+            self.assertEqual(programas.nombre(exe), "Mi App")
+            sin_ico = os.path.join(d, "Otra", "python", "python.exe")
+            self.assertEqual(programas.app_con_python(sin_ico), ("Otra", ""))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        self.assertIsNone(programas.app_con_python("C:\\Python313\\pythonw.exe"))       # un Python suelto
+        self.assertIsNone(programas.app_con_python("C:\\App\\python\\app.exe"))
+        self.assertIsNone(programas.app_con_python(""))
+
     @staticmethod
     def v(h, clave, z=0, **k):
         return {"hwnd": h, "clave": clave, "nombre": clave.title(), "titulo": f"t{h}", "icono": "", "activa": False,
@@ -1880,6 +1898,18 @@ class RetoquesVisuales(unittest.TestCase):
         self.assertTrue(c.contains(QPointF(1, 1)))          # arriba izquierda: recta
         self.assertFalse(c.contains(QPointF(99, 1)))        # arriba derecha: redondeada
         self.assertTrue(c.contains(QPointF(50, 20)))
+
+
+class LetraSinBucles(unittest.TestCase):
+    def test_el_eje_no_lee_el_tamano(self):
+        # font.variableAxes que lee font.pixelSize se vuelve a pedir al cambiar (bucle de enlaces en cada texto)
+        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for n in os.listdir(os.path.join(raiz, "qml")):
+            with open(os.path.join(raiz, "qml", n), encoding="utf-8") as f:
+                for i, linea in enumerate(f, 1):
+                    if "font.variableAxes" in linea:
+                        eje = linea.split("font.variableAxes", 1)[1].split(";")[0]
+                        self.assertNotIn("font.pixelSize", eje, f"{n}:{i}")
 
 
 class Modos(unittest.TestCase):

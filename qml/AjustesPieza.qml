@@ -98,7 +98,7 @@ FocusScope {
       anchors.centerIn: parent
       text: o.glifo || ""
       font.family: "Segoe Fluent Icons"
-      font.pixelSize: Math.round(20 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+      font.pixelSize: Math.round(20 * esc); font.variableAxes: ({ "opsz": (Math.round(20 * esc)) >= 20 ? 36 : (Math.round(20 * esc)) > 12 ? 10.5 : 8 })
       color: pieza.c.tenue
     }
     // Posición: la pantalla con la barra en ese lado.
@@ -133,7 +133,7 @@ FocusScope {
       anchors { right: parent.right; top: parent.top; margins: Math.round(5 * esc) }
       width: Math.round(18 * esc); height: width; radius: width / 2
       color: pieza.c.acento
-      Text { anchors.centerIn: parent; text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: Math.round(10 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); color: pieza.c.sobreAcento }
+      Text { anchors.centerIn: parent; text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: Math.round(10 * esc); font.variableAxes: ({ "opsz": (Math.round(10 * esc)) >= 20 ? 36 : (Math.round(10 * esc)) > 12 ? 10.5 : 8 }); color: pieza.c.sobreAcento }
     }
   }
 
@@ -157,7 +157,7 @@ FocusScope {
     width: Math.round(18 * esc); height: width; radius: Math.round(4 * esc)
     color: pieza.elegido ? pieza.c.acento : "transparent"
     border.width: 2; border.color: pieza.elegido ? pieza.c.acento : pieza.c.tenue
-    Text { visible: pieza.elegido; anchors.centerIn: parent; text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: Math.round(11 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); color: pieza.c.sobreAcento }
+    Text { visible: pieza.elegido; anchors.centerIn: parent; text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: Math.round(11 * esc); font.variableAxes: ({ "opsz": (Math.round(11 * esc)) >= 20 ? 36 : (Math.round(11 * esc)) > 12 ? 10.5 : 8 }); color: pieza.c.sobreAcento }
   }
   // Categoría: icono a la izquierda y el nombre al lado.
   Text {
@@ -166,7 +166,7 @@ FocusScope {
     anchors.verticalCenter: parent.verticalCenter
     text: o.glifo || ""
     font.family: "Segoe Fluent Icons"
-    font.pixelSize: Math.round(15 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+    font.pixelSize: Math.round(15 * esc); font.variableAxes: ({ "opsz": (Math.round(15 * esc)) >= 20 ? 36 : (Math.round(15 * esc)) > 12 ? 10.5 : 8 })
     color: pieza.elegido ? pieza.c.sobreAcento : pieza.c.texto
   }
   Text {
@@ -174,7 +174,7 @@ FocusScope {
     text: (forma === "opcion" && pieza.elegido ? "✓  " : "") + (o.texto || "")
     color: (forma === "categoria" && pieza.elegido) || pieza.destacado ? pieza.c.sobreAcento : pieza.c.texto
     font.family: pieza.c.fuente || "Segoe UI Variable"
-    font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+    font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": (Math.round(13 * esc)) >= 20 ? 36 : (Math.round(13 * esc)) > 12 ? 10.5 : 8 })
     font.bold: (forma === "baldosa" || forma === "categoria") && pieza.elegido || pieza.destacado
     elide: Text.ElideRight
     width: forma === "baldosa" ? parent.width : forma === "interruptor" ? Math.min(implicitWidth, parent.width - x - Math.round(8 * esc)) : implicitWidth

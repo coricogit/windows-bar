@@ -29,6 +29,27 @@ def principal(exe):
 GENERICOS = ("", "explorer.exe", "python.exe", "pythonw.exe", "javaw.exe", "rundll32.exe")
 
 
+def app_con_python(exe, _cache={}):
+    """Un programa hecho en Python que lleva su propio Python dentro (…\\RGB\\python\\pythonw.exe):
+    (su nombre, la ruta de su .ico o ""), o None. Sin esto, todos se llaman «Python» y llevan su icono."""
+    if os.path.basename(exe or "").lower() not in ("python.exe", "pythonw.exe"):
+        return None
+    if exe not in _cache:
+        carpeta = os.path.dirname(exe)
+        app = os.path.dirname(carpeta)
+        nombre = os.path.basename(app)
+        r = None
+        # Un Python instalado aparte (…\\Python313\\pythonw.exe) no es de ningún programa.
+        if os.path.basename(carpeta).lower() == "python" and nombre and len(app) > 3:
+            try:
+                icos = sorted(f for f in os.listdir(app) if f.lower().endswith(".ico"))
+            except OSError:
+                icos = []
+            r = (nombre, os.path.join(app, icos[0]) if icos else "")
+        _cache[exe] = r
+    return _cache[exe]
+
+
 def clave_bandeja(exe, guid, tip):
     """Identifica un icono de la bandeja entre sesiones. Vale el nombre del
     archivo (la carpeta cambia al actualizarse), salvo en los que sirven a
@@ -70,6 +91,10 @@ def elegir(descripcion, producto, archivo):
 
 def nombre(exe):
     if exe not in _nombres:
+        propio = app_con_python(exe)
+        if propio:
+            _nombres[exe] = propio[0]
+            return propio[0]
         try:
             datos = _datos(exe) if exe else ("", "")
         except (OSError, ValueError):

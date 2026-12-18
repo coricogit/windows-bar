@@ -168,7 +168,7 @@ Item {
     text: tarea.titulo.charAt(0).toUpperCase()
     color: tarea.c.texto
     font.family: tarea.tema.fuente
-    font.pixelSize: 18; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+    font.pixelSize: 18; font.variableAxes: ({ "opsz": 10.5 })
   }
 
   // Indicador de abierta / activa, el mismo en todos los temas (como Windows 11): una raya
@@ -220,7 +220,7 @@ Item {
       text: modelData
       color: tarea.activa ? tarea.c.acento : tarea.c.tenue
       font.family: tarea.tema.fuente
-      font.pixelSize: tarea.tema.tamano + 4; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+      font.pixelSize: tarea.tema.tamano + 4; font.variableAxes: ({ "opsz": (tarea.tema.tamano + 4) >= 20 ? 36 : (tarea.tema.tamano + 4) > 12 ? 10.5 : 8 })
     }
   }
 
@@ -359,7 +359,7 @@ Item {
       anchors.verticalCenterOffset: -1
       text: nivel.valor + "%"
       color: "#FFFFFF"
-      font.pixelSize: 9; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+      font.pixelSize: 9; font.variableAxes: ({ "opsz": 8 })
       font.family: tarea.tema.fuente
     }
     Timer { id: nivelFin; interval: 1200; onTriggered: nivel.visible = false }

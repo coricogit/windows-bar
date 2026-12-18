@@ -84,8 +84,9 @@ class Controles(QObject):
             out = []
             for a in audio.programas():
                 icono = ""
+                propio = programas.app_con_python(a["exe"])      # RGB, Mini pantalla...: no «Python»
                 try:
-                    nombre = b.almacen.de_archivo(a["exe"])
+                    nombre = b.almacen.de_archivo(propio[1] if propio and propio[1] else a["exe"])
                     icono = b.almacen.url(nombre) if nombre else ""
                 except Exception:
                     pass
