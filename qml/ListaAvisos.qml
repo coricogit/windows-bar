@@ -21,7 +21,7 @@ Column {
     width: lista.width
     text: "Nada por aquí."
     color: lista.c.tenue
-    font.family: lista.letra; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+    font.family: lista.letra; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
     padding: 8
   }
   Repeater {
@@ -54,7 +54,7 @@ Column {
         visible: !img.visible
         x: 12; y: 15
         text: lista.glifo(fila.a)
-        font.family: "Segoe Fluent Icons"; font.pixelSize: 16; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+        font.family: "Segoe Fluent Icons"; font.pixelSize: 16; font.variableAxes: ({ "opsz": 10.5 })
         color: fila.a.tipo === "error" ? (lista.c.alerta || "#E5484D") : lista.acento
       }
       Column {
@@ -62,10 +62,11 @@ Column {
         x: 42; y: 9
         width: parent.width - x - 44
         Text {
-          width: parent.width
+          // Hasta 8 px antes de la hora (que va a 30 px del borde; la columna acaba a 44).
+          width: parent.width - Math.max(0, horaAviso.implicitWidth - 6)
           text: fila.a.titulo
           color: lista.c.texto
-          font.family: lista.letra; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true
+          font.family: lista.letra; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); font.bold: true
           elide: Text.ElideRight
         }
         Text {
@@ -73,22 +74,23 @@ Column {
           width: parent.width
           text: fila.a.detalle || ""
           color: lista.c.tenue
-          font.family: lista.letra; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+          font.family: lista.letra; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 })
           wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
         }
       }
       Text {
+        id: horaAviso
         anchors.right: parent.right; anchors.rightMargin: 30; y: 10
         text: fila.a.hora_texto
         color: lista.c.tenue
-        font.family: lista.letra; font.pixelSize: 10; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+        font.family: lista.letra; font.pixelSize: 10; font.variableAxes: ({ "opsz": 8 })
       }
       Rectangle {          // quitarlo
         anchors.right: parent.right; anchors.rightMargin: 6; y: 6
         width: 20; height: 20; radius: 10
         color: zx.containsMouse ? lista.velo(0.16) : "transparent"
         Accessible.role: Accessible.Button; Accessible.name: "Quitar este aviso"
-        Text { anchors.centerIn: parent; text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: 9; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); color: lista.c.tenue }
+        Text { anchors.centerIn: parent; text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: 9; font.variableAxes: ({ "opsz": 8 }); color: lista.c.tenue }
         MouseArea { id: zx; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: barra.historial.quitar(fila.a.id) }
       }
       Row {
@@ -102,7 +104,7 @@ Column {
             width: tb.implicitWidth + 18; height: 22; radius: 11
             color: index === 0 ? lista.acento : zb.containsMouse ? lista.velo(0.16) : lista.velo(0.09)
             Accessible.role: Accessible.Button; Accessible.name: modelData
-            Text { id: tb; anchors.centerIn: parent; text: modelData; font.family: lista.letra; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true
+            Text { id: tb; anchors.centerIn: parent; text: modelData; font.family: lista.letra; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }); font.bold: true
                    color: index === 0 ? (Qt.lighter(lista.acento, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF") : lista.c.texto }
             MouseArea { id: zb; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: barra.historial.pulsar(fila.a.id, index) }

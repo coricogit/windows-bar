@@ -291,6 +291,11 @@ class Almacen:
                 return hecho
         # Lo que corre dentro de otro programa (Java, Python, las apps web de Chrome...): su identificador de
         # aplicación de Windows, si lo pone, da su icono grande; el de la ventana es de 32 px y se vería borroso.
+        propio = programas.app_con_python(exe)
+        if propio and propio[1]:                 # lleva su Python dentro y su .ico al lado: grande y nítido
+            hecho = self.de_archivo(propio[1])
+            if hecho:
+                return hecho
         if exe and os.path.basename(exe).lower() in ANFITRIONES:
             ident = win.app_id(hwnd)
             bmp = win.store_icon(ident, TAM_ICONO) if ident else None
@@ -3338,7 +3343,8 @@ class Panel:
         if pantalla:
             v.setScreen(pantalla)
             self.colocar()
-            pantalla.geometryChanged.connect(lambda *_: self.colocar())
+            self._al_mover = lambda *_: self.colocar()
+            pantalla.geometryChanged.connect(self._al_mover)
             barra.temaCambio.connect(self.colocar)
         url = QUrl.fromLocalFile(os.path.join(AQUI, "qml", "Barra.qml"))
         comp = self._comp = QQmlComponent(barra.motor, url)
@@ -3349,6 +3355,17 @@ class Panel:
 
     def colocar(self):
         self.view.setGeometry(QRect(*self.zona_real()))
+
+    def cerrar(self):
+        """Al cambiar las pantallas: la vista y su árbol de QML fuera del todo. Solo cerrada, seguía
+        viva con sus temporizadores y enlaces, y cada encendido de un monitor dejaba otra más."""
+        if self.pantalla:
+            for senal, f in ((self.barra.temaCambio, self.colocar), (self.pantalla.geometryChanged, self._al_mover)):
+                try:
+                    senal.disconnect(f)
+                except (RuntimeError, TypeError):      # la pantalla ya no existe: Qt lo soltó solo
+                    pass
+        desmontar([self])
 
     def esconder(self, si):
         if si != self.escondida:
@@ -3692,16 +3709,19 @@ def main():
         return 2
 
     def pantallas(*_):
-        for p in barra.paneles:
-            barra.temaCambio.disconnect(p.colocar)
-            p.view.close()
+        viejos = list(barra.paneles)
         barra.paneles[:] = [Panel(barra, s, s == app.primaryScreen()) for s in app.screens()]
+        for p in viejos:
+            p.cerrar()
         barra._zonas_vidrio()
         for p in barra.paneles:
             p.view.show()
 
-    app.screenAdded.connect(lambda *_: QTimer.singleShot(800, pantallas))
-    app.screenRemoved.connect(lambda *_: QTimer.singleShot(800, pantallas))
+    # Un monitor que se apaga y vuelve avisa dos veces: se rehace una sola vez, 800 ms después del último.
+    espera = QTimer(app, singleShot=True, interval=800)
+    espera.timeout.connect(pantallas)
+    app.screenAdded.connect(lambda *_: espera.start())
+    app.screenRemoved.connect(lambda *_: espera.start())
     for p in barra.paneles:
         p.view.show()
     reemplazo = Reemplazo(barra)

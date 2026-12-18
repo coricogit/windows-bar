@@ -72,15 +72,16 @@ FocusScope {
   Rectangle {
     anchors.fill: parent
     radius: raiz.radio
-    color: raiz.estilo === "hora" ? raiz.fondoHora : raiz.fondo
+    color: "transparent"          // lo pinta VidrioMenu: el escritorio difuminado y el color encima
     border.width: 1
     border.color: raiz.c.borde && Qt.lighter(raiz.c.borde, 1.0).a > 0.05 ? raiz.c.borde : raiz.velo(0.14)
+    VidrioMenu { fondo: raiz.estilo === "hora" ? raiz.fondoHora : raiz.fondo; radio: raiz.radio }
   }
 
   component Texto: Text {
     color: raiz.tinta
     font.family: raiz.letra
-    font.pixelSize: 13; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+    font.pixelSize: 13; font.variableAxes: ({ "opsz": 10.5 })
     textFormat: Text.PlainText
   }
   component Chip: Rectangle {
@@ -95,7 +96,7 @@ FocusScope {
     Accessible.role: Accessible.Button; Accessible.name: texto
     Keys.onReturnPressed: ch.pulsar()
     Keys.onSpacePressed: ch.pulsar()
-    Texto { id: tc; anchors.centerIn: parent; text: ch.texto; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: ch.fuerte; color: ch.fuerte ? raiz.sobre(raiz.acento) : raiz.c.texto }
+    Texto { id: tc; anchors.centerIn: parent; text: ch.texto; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); font.bold: ch.fuerte; color: ch.fuerte ? raiz.sobre(raiz.acento) : raiz.c.texto }
     MouseArea { id: zc; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ch.pulsar() }
   }
   // Un día: hoy con un aro (o relleno) del acento, el elegido con fondo suave, un puntito si hubo pomodoro.
@@ -119,7 +120,7 @@ FocusScope {
     Texto {
       anchors.centerIn: parent
       text: di.d.getDate()
-      font.pixelSize: 13; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+      font.pixelSize: 13; font.variableAxes: ({ "opsz": 10.5 })
       font.bold: di.hoy
       color: di.hoy && raiz.estilo === "hora" ? (raiz.pastilla ? raiz.fondoHora : raiz.sobre(raiz.acento)) : raiz.tinta
       opacity: di.fuera ? 0.4 : 1
@@ -142,7 +143,7 @@ FocusScope {
       width: 7 * me.lado; height: 30
       Texto { anchors.verticalCenter: parent.verticalCenter; x: 4
               text: Qt.locale().standaloneMonthName(raiz.mes, Locale.LongFormat).replace(/^./, function(x) { return x.toUpperCase() }) + (raiz.anio !== raiz.ahora.getFullYear() ? " " + raiz.anio : "")
-              font.bold: true; font.pixelSize: 14; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }) }
+              font.bold: true; font.pixelSize: 14; font.variableAxes: ({ "opsz": 10.5 }) }
       Row {
         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
         spacing: 2
@@ -154,14 +155,14 @@ FocusScope {
             activeFocusOnTab: true
             Accessible.role: Accessible.Button; Accessible.name: modelData[2]
             Keys.onReturnPressed: raiz.pasar(modelData[1])
-            Text { anchors.centerIn: parent; text: modelData[0]; font.family: "Segoe Fluent Icons"; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); color: raiz.tinta }
+            Text { anchors.centerIn: parent; text: modelData[0]; font.family: "Segoe Fluent Icons"; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }); color: raiz.tinta }
             MouseArea { id: zf; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.pasar(modelData[1]) }
           }
         }
       }
     }
     Row {
-      Repeater { model: 7; Texto { width: me.lado; horizontalAlignment: Text.AlignHCenter; text: raiz.nombreDia(index).toUpperCase(); color: raiz.tenue; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }) } }
+      Repeater { model: 7; Texto { width: me.lado; horizontalAlignment: Text.AlignHCenter; text: raiz.nombreDia(index).toUpperCase(); color: raiz.tenue; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }) } }
     }
     Grid {
       columns: 7
@@ -179,21 +180,21 @@ FocusScope {
     // ===== cabecera: la hora grande (tarjeta y hoy) o compacta (hora) =====
     Column {
       visible: raiz.estilo !== "hora"
-      Texto { text: Qt.formatTime(raiz.ahora, raiz.t.reloj || "HH:mm"); font.pixelSize: 34; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true }
+      Texto { text: Qt.formatTime(raiz.ahora, raiz.t.reloj || "HH:mm"); font.pixelSize: 34; font.variableAxes: ({ "opsz": 36 }); font.bold: true }
       Texto { text: raiz.ahora.toLocaleDateString(Qt.locale(), Locale.LongFormat); color: raiz.tenue }
     }
     Item {
       visible: raiz.estilo === "hora"
       width: parent.width; height: 30
-      Texto { anchors.verticalCenter: parent.verticalCenter; text: Qt.formatTime(raiz.ahora, raiz.t.reloj || "HH:mm"); font.pixelSize: 20; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true }
-      Texto { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; color: raiz.tenue; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+      Texto { anchors.verticalCenter: parent.verticalCenter; text: Qt.formatTime(raiz.ahora, raiz.t.reloj || "HH:mm"); font.pixelSize: 20; font.variableAxes: ({ "opsz": 36 }); font.bold: true }
+      Texto { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; color: raiz.tenue; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
               text: raiz.ahora.toLocaleDateString(Qt.locale(), "ddd d MMM") }
     }
 
     // ===== «hora»: la semana, y el mes al desplegarlo =====
     Column {
       visible: raiz.estilo === "hora" && !raiz.mesAbierto
-      Row { Repeater { model: 7; Texto { width: 34; horizontalAlignment: Text.AlignHCenter; text: raiz.nombreDia(index).toUpperCase(); color: raiz.tenue; font.pixelSize: 11; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }) } } }
+      Row { Repeater { model: 7; Texto { width: 34; horizontalAlignment: Text.AlignHCenter; text: raiz.nombreDia(index).toUpperCase(); color: raiz.tenue; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }) } } }
       Row { Repeater { model: raiz.semana; Dia { d: modelData; lado: 34 } } }
     }
     Mes { visible: raiz.estilo === "hora" && raiz.mesAbierto; lado: 34 }
@@ -221,9 +222,9 @@ FocusScope {
         readonly property int tomates: { var n = 0; for (var i = 0; i < delDia.length; i++) if (delDia[i].titulo.indexOf("Pomodoro hecho") === 0) n++; return n }
         Item {
           width: parent.width; height: 26
-          Texto { anchors.verticalCenter: parent.verticalCenter; font.bold: true; font.pixelSize: 14; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+          Texto { anchors.verticalCenter: parent.verticalCenter; font.bold: true; font.pixelSize: 14; font.variableAxes: ({ "opsz": 10.5 })
                   text: raiz.mismoDia(raiz.elegido, raiz.ahora) ? "Hoy" : raiz.elegido.toLocaleDateString(Qt.locale(), "dddd d") }
-          Texto { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; color: raiz.tenue; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+          Texto { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; color: raiz.tenue; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
                   text: colHoy.tomates > 0 ? "🍅 × " + colHoy.tomates : "" }
         }
         Flickable {
@@ -235,7 +236,7 @@ FocusScope {
         }
         Texto {
           visible: colHoy.delDia.length > 0
-          text: "Borrar lo de este día"; color: raiz.acento; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+          text: "Borrar lo de este día"; color: raiz.acento; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
           MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: barra.historial.vaciar(raiz.iso(raiz.elegido)) }
         }
       }
@@ -257,12 +258,12 @@ FocusScope {
         spacing: 12
         Texto {
           visible: barra.historial.sinVer > 0 && raiz.estilo !== "hoy"
-          text: "Avisos (" + barra.historial.sinVer + ") ›"; color: raiz.acento; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: true
+          text: "Avisos (" + barra.historial.sinVer + ") ›"; color: raiz.acento; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); font.bold: true
           MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: barra.abrir_avisos() }
         }
         Texto {           // con avisos sin ver, ellos; si no, las notificaciones de Windows (no caben los dos)
           visible: !(barra.historial.sinVer > 0 && raiz.estilo !== "hoy")
-          text: "Notificaciones ›"; color: raiz.acento; font.pixelSize: 12; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+          text: "Notificaciones ›"; color: raiz.acento; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
           MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: { ventana.cerrar(); barra.accion("avisos") } }
         }
       }

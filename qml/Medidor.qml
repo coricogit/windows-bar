@@ -110,13 +110,13 @@ Row {
     visible: med.apilado
     anchors.verticalCenter: parent.verticalCenter
     spacing: Math.round(-2.5 * med.f)
-    Texto { text: med.nombre; color: med.c.tenue; font.pixelSize: med.letraNombre; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: false }
+    Texto { text: med.nombre; color: med.c.tenue; font.pixelSize: med.letraNombre; font.variableAxes: ({ "opsz": (med.letraNombre) >= 20 ? 36 : (med.letraNombre) > 12 ? 10.5 : 8 }); font.bold: false }
     Texto {
       text: med.valor + "%"
       width: medida.width
       color: med.valor >= 85 ? med.c.alerta : med.c.texto
-      font.pixelSize: med.letra; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
-      TextMetrics { id: medida; text: "00%"; font.family: med.tema.fuente; font.pixelSize: med.letra; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.bold: med.tema.negrita }
+      font.pixelSize: med.letra; font.variableAxes: ({ "opsz": (med.letra) >= 20 ? 36 : (med.letra) > 12 ? 10.5 : 8 })
+      TextMetrics { id: medida; text: "00%"; font.family: med.tema.fuente; font.pixelSize: med.letra; font.variableAxes: ({ "opsz": (med.letra) >= 20 ? 36 : (med.letra) > 12 ? 10.5 : 8 }); font.bold: med.tema.negrita }
       Rectangle {        // una raya que crece
         visible: med.estilo === "linea"
         y: parent.height - 1
@@ -132,12 +132,12 @@ Row {
     visible: med.v
     width: med.v ? med.alto : 0
     spacing: 0
-    Texto { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: med.nombre; color: med.c.tenue; font.pixelSize: 9; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }) }
+    Texto { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: med.nombre; color: med.c.tenue; font.pixelSize: 9; font.variableAxes: ({ "opsz": 8 }) }
     Texto {
       width: parent.width
       horizontalAlignment: Text.AlignHCenter
       text: med.valor + "%"
-      font.pixelSize: Math.min(med.tema.tamano, 12); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+      font.pixelSize: Math.min(med.tema.tamano, 12); font.variableAxes: ({ "opsz": (Math.min(med.tema.tamano, 12)) >= 20 ? 36 : (Math.min(med.tema.tamano, 12)) > 12 ? 10.5 : 8 })
       color: med.valor >= 85 ? med.c.alerta : med.c.texto
     }
     Item {
@@ -167,7 +167,7 @@ Row {
         color: Qt.rgba(med.tono.r, med.tono.g, med.tono.b, 0.35)
         Behavior on width { NumberAnimation { duration: 300 } }
       }
-      Texto { id: letra; anchors.centerIn: parent; text: med.nombre + " " + med.valor + "%"; color: med.c.texto; font.pixelSize: Math.max(9, Math.round((med.tema.tamano - 1) * med.f)); font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }) }
+      Texto { id: letra; anchors.centerIn: parent; text: med.nombre + " " + med.valor + "%"; color: med.c.texto; font.pixelSize: Math.max(9, Math.round((med.tema.tamano - 1) * med.f)); font.variableAxes: ({ "opsz": (Math.max(9, Math.round((med.tema.tamano - 1) * med.f))) >= 20 ? 36 : (Math.max(9, Math.round((med.tema.tamano - 1) * med.f))) > 12 ? 10.5 : 8 }) }
     }
   }
 }

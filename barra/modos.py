@@ -44,7 +44,9 @@ CARGA_CPU, CARGA_GPU = 85, 90         # % a partir del que sale la etiqueta de c
 JUEGOS = re.compile(r"\\steamapps\\common\\|\\epic games\\|\\riot games\\|\\xboxgames\\|\\gog galaxy\\games\\"
                     r"|\\ubisoft game launcher\\games\\|\\ea games\\|\\minecraft", re.I)
 # Los lanzadores no son juegos, aunque vivan en la misma carpeta (Epic Games\Launcher, Riot Games\Riot Client...).
-LANZADORES = re.compile(r"\\epic games\\launcher\\|\\riot games\\riot client\\|\\minecraft launcher\\", re.I)
+# En League of Legends, el cliente (el lobby) está en su carpeta y la partida en League of Legends\Game.
+LANZADORES = re.compile(r"\\epic games\\launcher\\|\\riot games\\riot client\\|\\minecraft launcher\\"
+                        r"|\\league of legends\\(?!game\\)", re.I)
 LLAMADAS = re.compile(r"discord|zoom|teams|slack|signal|telegram|skype|whatsapp|webex|element"
                       r"|chrome|msedge|firefox|brave|opera|vivaldi|zen", re.I)
 
@@ -739,6 +741,9 @@ if QObject is not object:
             dia = time.strftime("%Y-%m-%d")
             if dia != self._hoy["dia"]:
                 self._hoy = hoy_vacio(dia)
+                # Lo de antes de las doce era de ayer: hoy empieza a contar a medianoche.
+                t = time.localtime(ahora)
+                self._desde = max(self._desde, time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1)))
             ident = self.a["activo"]
             if ident:
                 self._hoy["modos"][ident] = self._hoy["modos"].get(ident, 0) + int(ahora - self._desde)

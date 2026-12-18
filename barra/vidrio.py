@@ -229,11 +229,27 @@ class Fondo(QObject):
 fondo = None          # lo pone la barra al arrancar
 
 
+def acrilico_menu(img):
+    """El acrílico de un menú: el escritorio en manchas suaves de color. En dos pasos (a 1/24 y a 1/4)
+    para que no se noten los cuadros al ampliar tanto."""
+    if img.isNull():
+        return img
+    an, al = img.width(), img.height()
+    t = Qt.TransformationMode.SmoothTransformation
+    x = img.scaled(max(1, an // 24), max(1, al // 24), Qt.AspectRatioMode.IgnoreAspectRatio, t)
+    x = x.scaled(max(1, an // 4), max(1, al // 4), Qt.AspectRatioMode.IgnoreAspectRatio, t)
+    return x.scaled(an, al, Qt.AspectRatioMode.IgnoreAspectRatio, t)
+
+
 class Acrilico(QQuickPaintedItem):
     """Lo que hay detrás de una barra translúcida, muy difuminado (como el acrílico de
     Windows), con el color de la barra encima. Opaco: va bajo el contenido y tapa el
-    relleno de su pieza, así que pinta él mismo ese color (`tinte`)."""
+    relleno de su pieza, así que pinta él mismo ese color (`tinte`).
+
+    Con `propia` (los menús: sonido, iconos ocultos, Inicio...): no usa la franja de la barra,
+    sino una foto de tu escritorio justo detrás de él, hecha al abrirse, en otro hilo."""
     cambio = Signal()
+    _foto = Signal(object, object)          # (clave, imagen difuminada), desde el hilo de la foto
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -241,12 +257,57 @@ class Acrilico(QQuickPaintedItem):
         self._fuerza = 1.0                           # 0: lo de detrás tal cual; 1: todo difuminado
         self._radios = [0.0, 0.0, 0.0, 0.0]          # arriba izq., arriba der., abajo der., abajo izq.
         self._medido = None
+        self._propia = False
+        self._img, self._clave, self._pedida = QImage(), None, None
+        self._abierto = False                        # propia: el menú estaba a la vista en la última vuelta
         self._t = QTimer(self, interval=600, timeout=self._mirar)      # se mueve al crecer las vecinas
         self._t.start()
         self.setAntialiasing(True)
         self.cambio.connect(self.update)
+        self._foto.connect(self._poner_foto)
         if fondo:
             fondo.cambio.connect(self.update)
+
+    def _get_propia(self):
+        return self._propia
+
+    def _set_propia(self, v):
+        v = bool(v)
+        if v != self._propia:
+            self._propia = v
+            self._medido = None
+            self._t.setInterval(150 if v else 600)     # un menú: la foto en cuanto se abre
+            self.cambio.emit()
+            self._mirar()
+
+    propia = Property(bool, _get_propia, _set_propia, notify=cambio)
+
+    def _pedir_foto(self, x, y, an, al):
+        v = self.window()
+        f = v.devicePixelRatio() if v is not None else 1.0
+        clave = (round(x * f), round(y * f), max(1, round(an * f)), max(1, round(al * f)))
+        if clave in (self._clave, self._pedida):
+            return
+        self._pedida = clave
+
+        def hacer():
+            try:
+                img = acrilico_menu(foto_escritorio(*clave))
+            except Exception:
+                registro.fallo("vidrio: foto del menú")
+                img = QImage()
+            try:
+                self._foto.emit(clave, img)
+            except RuntimeError:          # el menú ya se soltó
+                pass
+        threading.Thread(target=hacer, daemon=True).start()
+
+    def _poner_foto(self, clave, img):
+        if clave != self._pedida:         # llegó tarde: ya se pidió otra
+            return
+        self._pedida = None
+        self._clave, self._img = clave, img
+        self.update()
 
     def _get_tinte(self):
         return self._tinte
@@ -293,9 +354,18 @@ class Acrilico(QQuickPaintedItem):
     def _mirar(self):
         if not self.isVisible():
             return
+        if self._propia:
+            abierto = self.window() is not None and self.window().isVisible()
+            if abierto and not self._abierto:        # se acaba de abrir: otra foto (lo de detrás pudo cambiar)
+                self._medido = self._clave = None
+            self._abierto = abierto
+            if not abierto:
+                return
         ahora = tuple(round(x) for x in self._posicion()) + (round(self.width()), round(self.height()))
         if ahora != self._medido:
             self._medido = ahora
+            if self._propia and ahora[2] > 1 and ahora[3] > 1:
+                self._pedir_foto(*ahora)
             self.update()
 
     def paint(self, p):
@@ -306,6 +376,18 @@ class Acrilico(QQuickPaintedItem):
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         p.setPen(Qt.PenStyle.NoPen)
         forma = camino_esquinas(QRectF(0, 0, an, al), self._radios)
+        if self._propia:
+            tinte = QColor(self._tinte)
+            if self._img.isNull():            # la foto aún no ha llegado: casi opaco, nunca transparente
+                tinte.setAlphaF(max(tinte.alphaF(), 0.96))
+            else:
+                p.save()
+                p.setClipPath(forma)
+                p.drawImage(QRectF(0, 0, an, al), self._img)
+                p.restore()
+            p.setBrush(tinte)
+            p.drawPath(forma)
+            return
         gx, gy = self._posicion()
         zona, f = fondo.franja(gx + an / 2, gy + al / 2) if fondo else (None, None)
         if f and "acrilica" in f:

@@ -45,11 +45,11 @@ Item {
       text: boton.glifo
       color: et.color
       font.family: "Segoe Fluent Icons"
-      font.pixelSize: 15; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 })
+      font.pixelSize: 15; font.variableAxes: ({ "opsz": 10.5 })
       font.bold: false
       font.letterSpacing: 5
     }
-    Texto { id: et; horizontalAlignment: boton.alineado; color: boton.colores.texto; font.pixelSize: boton.tam; font.variableAxes: ({ "opsz": font.pixelSize >= 20 ? 36 : font.pixelSize > 12 ? 10.5 : 8 }); font.family: boton.fuente }
+    Texto { id: et; horizontalAlignment: boton.alineado; color: boton.colores.texto; font.pixelSize: boton.tam; font.variableAxes: ({ "opsz": (boton.tam) >= 20 ? 36 : (boton.tam) > 12 ? 10.5 : 8 }); font.family: boton.fuente }
   }
   Aviso { texto: boton.ayuda; fuente: raton }
   MouseArea {
