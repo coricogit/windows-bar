@@ -41,6 +41,12 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **2.1.8**: **más limpia, con acrílico y menos errores**. Los menús (sonido, iconos ocultos, Inicio, calendario,
+  avisos, isla) llevan detrás tu escritorio difuminado y ya no se ven transparentes. Ajustes en tarjetas con
+  interruptores como los de Windows 11; el dock, con cápsulas sin borde. RGB, Mini pantalla y otros programas con
+  su propio Python salen con su nombre e icono. El modo Juego automático de League of Legends solo se pone en
+  partida. Arreglos: las barras viejas al cambiar de monitor, un aviso largo que pisaba la hora y el conteo de hoy
+  a medianoche.
 - **2.1.7**: **Ajustes revisado**. «Restablecer» se ve en modo claro, «Color del botón Inicio» ya no se confunde
   con «Botón Inicio», y las miniaturas de los temas se rehacen con la letra y los iconos nuevos.
 - **2.1.6**: **iconos nítidos y modo claro**. Todos los iconos se cargan al tamaño exacto al que se ven, y el menú
