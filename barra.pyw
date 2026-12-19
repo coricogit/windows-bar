@@ -517,6 +517,9 @@ class Barra(QObject):
         self.modos = modos.Modos(self, os.path.join(DATOS, "hoy.json"))
         # Isla dinámica (formato Isla): lo que está pasando, ordenado (barra/actividades.py), y su panel.
         self._actividades, self._panel_isla = [], None
+        # El globo de la música: si el ratón está sobre [el círculo, el globo]; se va un poco después de salir.
+        self._globo, self._globo_sobre = None, [False, False]
+        self._globo_cierra = QTimer(self, singleShot=True, interval=300, timeout=self._cerrar_globo)
         self._piden = False             # algún programa pide atención: la línea de acento late
         for s in (self.cuentaCambio, self.musicaCambio, self.datosCambio, self.progresoCambio, self.concentracionCambio,
                   self.temaCambio, self.modos.cambio):
@@ -1422,10 +1425,54 @@ class Barra(QObject):
     def abrir_isla(self, x, y):
         """Clic en la pastilla de la isla: el panel con todo lo que está en marcha."""
         self._quitar_previa()
+        if self._globo is not None:
+            self._globo.ocultar()
         try:
             self._emergente("_panel_isla", "PanelIsla.qml", "Isla dinámica").alternar(self.sitio(x, y))
         except Exception:
             registrar("panel de la isla")
+
+    # ----- el globo de la música (2.3): un mini reproductor encima del círculo, sin que la barra crezca -----
+    @Slot(float, float)
+    def globo_musica(self, x, y):
+        """El ratón lleva un momento sobre el círculo de la música: sale el globo (sin quitar el foco)."""
+        self._globo_sobre[0] = True
+        self._globo_cierra.stop()
+        if self._hay_menu_abierto():
+            return
+        try:
+            if self._globo is None:
+                self._globo = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "Globo.qml"),
+                                                  {"barra": self}, "Música", foco=False)
+            if not self._globo.visible():
+                self._globo.mostrar(self.sitio(x, y))
+        except Exception:
+            registrar("globo de la música")
+
+    @Slot(bool)
+    def musica_encima(self, si):
+        """El ratón entra o sale del círculo de la música."""
+        self._globo_sobre[0] = si
+        self._globo_tal()
+
+    @Slot(bool)
+    def globo_encima(self, si):
+        """El ratón entra o sale del globo."""
+        self._globo_sobre[1] = si
+        self._globo_tal()
+
+    def _globo_tal(self):
+        if any(self._globo_sobre):
+            self._globo_cierra.stop()
+        else:
+            self._globo_cierra.start()
+
+    def _cerrar_globo(self):
+        if self._globo is not None and not any(self._globo_sobre):
+            self._globo.ocultar()
+
+    def _hay_menu_abierto(self):
+        return any(e is not None and e.visible() for e in (self._panel_isla, self._calendario, self._lista_avisos))
 
     @Slot(str, str)
     def hacer_actividad(self, ident, que):

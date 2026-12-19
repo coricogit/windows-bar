@@ -58,9 +58,11 @@ def _filas(o):
 
 class Emergente(QObject):
     abiertaCambio = Signal(bool)
-    def __init__(self, motor, archivo, propiedades, titulo):
-        """`propiedades`: {nombre: objeto} que ve el QML (además de `barra`, que ya está en el motor)."""
+    def __init__(self, motor, archivo, propiedades, titulo, foco=True):
+        """`propiedades`: {nombre: objeto} que ve el QML (además de `barra`, que ya está en el motor).
+        Sin `foco` (el globo de la música), la ventana sale sin quitárselo a nadie y no se cierra sola."""
         super().__init__()
+        self.foco = foco
         self._motor, self._archivo, self._props, self._titulo = motor, archivo, propiedades, titulo
         self.vista, self._ctx, self._comp = None, None, None
         self._poner = None
@@ -72,7 +74,8 @@ class Emergente(QObject):
     def _crear(self):
         v = QQuickView(self._motor, None)
         v.setFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
-                   | Qt.WindowType.NoDropShadowWindowHint)
+                   | Qt.WindowType.NoDropShadowWindowHint
+                   | (Qt.WindowType.Widget if self.foco else Qt.WindowType.WindowDoesNotAcceptFocus))
         v.setColor(QColor(0, 0, 0, 0))
         v.setTitle(self._titulo)
         ctx = QQmlContext(self._motor.rootContext())
@@ -117,6 +120,12 @@ class Emergente(QObject):
         self._abierta(True)
         self._entrada()
         v.show()
+        if not self.foco:
+            try:
+                win.sin_marco(int(v.winId()))
+            except Exception:
+                registro.fallo(self._titulo + ": sin marco")
+            return
         v.requestActivate()
         try:
             if not win.user32.SetForegroundWindow(int(v.winId())):
@@ -187,7 +196,7 @@ class Emergente(QObject):
         self.vista.setGeometry(x, y, an, al)
 
     def _activa(self):
-        if self.vista is not None and not self.vista.isActive() and self.vista.isVisible():
+        if self.foco and self.vista is not None and not self.vista.isActive() and self.vista.isVisible():
             self.ocultar()
 
     @Slot()

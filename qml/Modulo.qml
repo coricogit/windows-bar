@@ -777,8 +777,23 @@ Loader {
       // Rediseño 2.2: la música, mínima. En reposo solo la portada con un aro que se llena con la canción;
       // con el ratón encima se abre (título, pausa y siguiente).
       readonly property bool esMusica: a.id === "musica"
-      readonly property bool mini: esMusica && !sobreAct.hovered
-      HoverHandler { id: sobreAct }     // sigue «encima» también sobre pausa y siguiente
+      // 2.3 (maqueta): el círculo no crece nunca; al dejar el ratón un momento encima sale el globo
+      // (qml/Globo.qml), un mini reproductor flotante. Fuera de la maqueta, se abre como en 2.2.
+      readonly property bool globo: esMusica && mq
+      readonly property bool mini: esMusica && (globo || !sobreAct.hovered)
+      HoverHandler {     // sigue «encima» también sobre pausa y siguiente
+        id: sobreAct
+        onHoveredChanged: {
+          if (!actividad.globo) return
+          if (hovered) esperaGlobo.restart()
+          else { esperaGlobo.stop(); barra.musica_encima(false) }
+        }
+      }
+      Timer {
+        id: esperaGlobo
+        interval: 250
+        onTriggered: { var p = actividad.mapToGlobal(actividad.width / 2, actividad.height / 2); barra.globo_musica(p.x, p.y) }
+      }
       property real parteMusica: 0
       function medirMusica() {
         var c = barra.cancion, d = c.duracion || 0
@@ -965,7 +980,7 @@ Loader {
       property int fase: 0
       Timer { interval: 250; repeat: true; running: actividad.hay && actividad.a.id === "musica" && barra.mover
               onTriggered: actividad.fase++ }
-      Aviso { texto: actividad.todas.map(function(x) { return x.titulo }).join(" · ") + " · Clic: abrir"; fuente: zact }
+      Aviso { texto: actividad.globo ? "" : actividad.todas.map(function(x) { return x.titulo }).join(" · ") + " · Clic: abrir"; fuente: zact }
       MouseArea {
         id: zact
         z: -1                    // debajo de pausa y siguiente
