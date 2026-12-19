@@ -41,6 +41,12 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **2.3.0**: **menús de Windows 11 y vidrio de verdad**. Vuelve la píldora (y, si la quieres, el modo islas en
+  Ajustes → Barra: el tiempo, tus programas y el estado en tres piezas). El vidrio de Windows difumina de verdad lo
+  que hay detrás. La música, en un globo pequeño al pasar el ratón. Inicio, Ajustes rápidos (seis botones, rutinas,
+  brillo y volumen), Calendario con avisos y el tiempo, el panel de la música, los iconos ocultos y la vista previa,
+  rehechos al estilo Fluent. Ajustes más simple: cinco categorías y cada ajuste en su tarjeta con una frase que
+  explica qué hace. Animaciones Fluent y el botón Inicio vuelve a abrir su menú.
 - **2.2.0**: **rediseño Material**. Una sola píldora flotante de 56 px como la maqueta: Inicio, tus programas
   con una cápsula que se desliza hasta el activo, la música en un chip mínimo (un disco que gira con su aro de
   progreso, que se abre al pasar el ratón), Wi-Fi y sonido, y la hora. La letra de Windows en todos los temas y
