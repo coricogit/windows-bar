@@ -707,7 +707,8 @@ class Barra(QObject):
         t = temas.con_busqueda(t, False)
         t = temas.con_vista_tareas(t, self.ajustes["vista_tareas"])
         t = temas.con_alineacion(t, True)          # el dock, siempre en el centro
-        t = temas.con_maqueta(t)                   # 2.2: igual que la maqueta (una píldora, sin tiempo ni medidores)
+        # 2.2: igual que la maqueta (una píldora, sin medidores); 2.3: o en islas, con el tiempo en la primera.
+        t = temas.con_maqueta(t, self.ajustes["dock_islas"])
         # El acento del fondo de pantalla (Funciones), si tiene algún color vivo; el contraste, justo después.
         if self.ajustes["acento_fondo"] and self._tono_fondo and not self._contraste:
             t = temas.con_acento_fondo(t, self._camaleon)
@@ -738,7 +739,8 @@ class Barra(QObject):
         op = self._opacidad() if t["translucida"] else 100
         acrilico = bool(a["acrilico"] and t["translucida"] and 0 < op < 100 and not self._contraste)
         if t.get("maqueta"):        # 2.2: la maqueta manda (una píldora con su raya, sin cápsulas ni aro en la hora)
-            return {**self._con_retoques({**t, "maqueta": False}), "maqueta": True, "separar": True, "islasDock": False,
+            islas = bool(a["dock_islas"] and t["unica"])
+            return {**self._con_retoques({**t, "maqueta": False}), "maqueta": True, "separar": not islas, "islasDock": islas,
                     "anilloReloj": False, "capsulas": False}
         return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, temas.alfa_de(op) / 0.6) if acrilico else 0.0,
                 "separar": bool(a["separar"] and t["unica"] and not a["dock_islas"]),
@@ -2823,10 +2825,10 @@ class Barra(QObject):
                                          lambda v: self._set_retoque("compacta", v))]),
                                 marca("Logo de Windows de siempre en Inicio", a["logo_windows"],
                                       lambda v: self._set_retoque("logo_windows", v)),
+                                marca("Islas: el tiempo, tus programas y el estado en tres piezas", a["dock_islas"],
+                                      lambda v: self._set_retoque("dock_islas", v)),
                                 *([] if maqueta else
-                                  [marca("Islas: el dock en tres piezas que se juntan al acercar el ratón", a["dock_islas"],
-                                         lambda v: self._set_retoque("dock_islas", v)),
-                                   marca("Separar zonas con una raya (sin islas)", a["separar"],
+                                  [marca("Separar zonas con una raya (sin islas)", a["separar"],
                                          lambda v: self._set_retoque("separar", v))])]}]
         widgets = [*([] if maqueta else
                      [{"titulo": "En la barra", "tipo": "interruptores",

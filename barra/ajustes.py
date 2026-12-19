@@ -19,7 +19,7 @@ DEFECTO = {"tema": "original", "formatos": {}, "auto": False, "tema_dia": "origi
            "progreso": True, "anillo_reloj": True, "acento_fondo": False, "pilas": True,
            "marca_desliza": True, "marcas": True,
            # 2.2: el dock en tres islas que se juntan al acercar el ratón (Barra → Más).
-           "dock_islas": False,
+           "dock_islas": True,
     # El dock compacto, de 40 px (2.2): ocupa menos pantalla.
     "compacta": True,
     # El icono de Windows de siempre en el botón de Inicio, en vez del dibujado por el tema.

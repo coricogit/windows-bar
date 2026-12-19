@@ -1680,7 +1680,7 @@ Clic: calendario · Clic central: notificaciones"
       Accessible.name: barra.tiempo.hay ? "Tiempo en " + barra.tiempo.ciudad + ": " + barra.tiempo.grados + ", " + barra.tiempo.texto : "Widgets"
       Accessible.onPressAction: barra.accion("widgets")
       readonly property real ancho: mod.tema.clima === "emoji" ? icono.implicitWidth : dibujo.width
-      width: mod.v ? mod.alto : ancho + (barra.tiempo.hay ? datos.width + 5 : 0) + 14
+      width: mod.v ? mod.alto : ancho + (barra.tiempo.hay ? datos.width + 5 : 0) + (mod.tema.maqueta ? 22 : 14)
       height: mod.v ? 40 : mod.alto
       Rectangle {
         anchors { fill: parent; topMargin: mod.tema.compacto ? 2 : 4; bottomMargin: mod.tema.compacto ? 2 : 4 }
@@ -1712,8 +1712,12 @@ Clic: calendario · Clic central: notificaciones"
         visible: barra.tiempo.hay
         x: mod.v ? (parent.width - width) / 2 : 12 + wid.ancho
         y: mod.v ? parent.height - height - 1 : (parent.height - height) / 2
-        // Solo los grados: la descripción («Nublado») a 9 px no se leía; va en el aviso.
-        Texto { text: barra.tiempo.grados; color: mod.c.texto; font.pixelSize: mod.v ? 10 : 14; font.variableAxes: ({ "opsz": (mod.v ? 10 : 14) >= 20 ? 36 : (mod.v ? 10 : 14) > 12 ? 10.5 : 8 }) }
+        // Solo los grados: la descripción («Nublado») a 9 px no se leía; va en el aviso. En la maqueta
+        // (isla del tiempo, 2.3), los grados en negrita y debajo la descripción, a 11 px.
+        Texto { text: barra.tiempo.grados; color: mod.c.texto; font.pixelSize: mod.v ? 10 : mod.tema.maqueta ? 13 : 14
+                font.bold: !!mod.tema.maqueta; _opsz: 8 }
+        Texto { visible: !!mod.tema.maqueta && !mod.v && barra.tiempo.texto !== ""; text: barra.tiempo.texto
+                color: mod.c.tenue; font.pixelSize: 11; _opsz: 8 }
       }
       Aviso { texto: "Widgets" + (barra.tiempo.hay ? " · " + barra.tiempo.ciudad + ": " + barra.tiempo.grados + ", " + barra.tiempo.texto : " · La ciudad del tiempo se elige en el menú"); fuente: zw }
       MouseArea {

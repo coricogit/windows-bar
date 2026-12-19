@@ -473,13 +473,16 @@ def con_compacta(t, si):
 RADIO_MAQUETA = {"original": 24, "aurora": 28, "bosque": 28, "minimo": 12, "pixel": 0, "sakura": 28, "tokyo": 16}
 
 
-def con_maqueta(t):
+def con_maqueta(t, islas=False):
+    """2.2: la barra igual que la maqueta. Con `islas` (2.3), en tres piezas: el tiempo, Inicio y los
+    programas, y el estado (música, bandeja, red y sonido, la hora)."""
     if not t.get("dock") or t.get("vertical"):
         return t
     tiene = {x for grupos in t["modulos"].values() for g in grupos for x in g}
     derecha = [["isla"]] + ([["bandeja", "volumen"]] if "volumen" in tiene or "bandeja" in tiene else []) + [["reloj"]]
     rb = 0 if t["pixelado"] or t.get("corchetes") else RADIO_MAQUETA.get(t.get("id"), min(max(t["radio"], 12), 28))
-    return {**t, "modulos": {"izquierda": [], "centro": [["inicio", "tareas"]], "derecha": derecha}, "centrado": True,
+    izquierda = [["widgets"]] if islas else []
+    return {**t, "modulos": {"izquierda": izquierda, "centro": [["inicio", "tareas"]], "derecha": derecha}, "centrado": True,
             "maqueta": True, "alto": 56, "icono": 24, "margen": 12, "relleno": 0, "aire": 0, "separacion": 6,
             "separacionZonas": 21, "lupa": 0, "compactaDock": False, "islasDock": False, "capsulas": False,
             "anilloReloj": False, "hora": "windows", "fecha": "dd/MM/yyyy", "separar": True,
