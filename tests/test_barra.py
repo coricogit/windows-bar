@@ -851,7 +851,7 @@ class Tiempo(unittest.TestCase):
         def r(codigo, grados=21.6, dia=1):
             return tiempo.leer_tiempo(json.dumps({"current": {"weather_code": codigo, "temperature_2m": grados, "is_day": dia}}))
         self.assertEqual(r(0), {"hay": True, "icono": "☀️", "grados": "22°", "texto": "Despejado",
-                                "tipo": "despejado", "noche": False})
+                                "tipo": "despejado", "noche": False, "horas": []})
         self.assertTrue(r(0, 5, 0)["noche"])
         self.assertEqual(r(0, -0.4, 0)["grados"], "0°")
         self.assertEqual([r(c)["texto"] for c in (3, 45, 61, 75, 95, 500)], ["Nublado", "Niebla", "Lluvia", "Nieve", "Tormenta", "Tormenta"])
