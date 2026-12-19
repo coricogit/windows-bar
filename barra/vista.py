@@ -403,10 +403,10 @@ class Vista(QWidget):
         p.setFont(f)
         for i, t in enumerate(self._tarjetas):
             encima = i == self._encima
-            if encima:                                 # la tarjeta, en su cápsula
-                p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(velo(0.10))                # 2.2: la de Material, más redonda
-                p.drawRoundedRect(QRectF(t).adjusted(0, 0, -0.5, -0.5), 14, 14)
+            if encima:                                 # la tarjeta bajo el ratón, un tono más clara
+                p.setPen(QPen(velo(0.06), 1))
+                p.setBrush(velo(0.08))                # 2.3, Fluent: 6 px, como Windows 11
+                p.drawRoundedRect(QRectF(t).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
             sonido = 18 if self._suena else 0          # un altavoz junto a la X: este programa está sonando
             izq = t.left() + MARGEN
             if self._icono is not None:                # el icono del programa, antes del título
@@ -420,15 +420,16 @@ class Vista(QWidget):
             z = self._zona_x(t)
             en_x = encima and self._en_x
             m = QPointF(z.center())
-            if en_x or encima:                         # la X, en su círculo (rojo bajo el ratón)
+            if en_x:                                   # la X: roja bajo el ratón, como cerrar en Windows 11
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(c["alerta"] if en_x else velo(0.1))
-                p.drawEllipse(m, 9, 9)
+                p.setBrush(QColor("#C42B1C"))
+                p.drawRoundedRect(QRectF(m.x() - 12, m.y() - 11, 24, 22), 4, 4)
             if sonido:
                 self._altavoz(p, QRect(z.left() - sonido, z.top(), sonido, CABEZA), c["acento"], True)
-            p.setPen(QPen(QColor("#FFFFFF") if en_x else c["tenue"], 1.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-            p.drawLine(QPointF(m.x() - 3.5, m.y() - 3.5), QPointF(m.x() + 3.5, m.y() + 3.5))
-            p.drawLine(QPointF(m.x() + 3.5, m.y() - 3.5), QPointF(m.x() - 3.5, m.y() + 3.5))
+            p.setPen(QPen(QColor("#FFFFFF") if en_x else (texto if encima else c["tenue"]), 1.2, Qt.PenStyle.SolidLine,
+                          Qt.PenCapStyle.RoundCap))
+            p.drawLine(QPointF(m.x() - 4, m.y() - 4), QPointF(m.x() + 4, m.y() + 4))
+            p.drawLine(QPointF(m.x() + 4, m.y() - 4), QPointF(m.x() - 4, m.y() + 4))
             if self._fila:
                 self._dibujar_fila(p, i, self._sin_musica(t), c, fondo)
             if self._mus:
@@ -457,10 +458,10 @@ class Vista(QWidget):
             principal = nombre == "pausa"
             if principal or sobre:                      # pausa, lleno del acento; los otros, al pasar
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(c["acento"] if principal else velo(0.12))
+                p.setBrush(c["acento"] if principal else velo(0.1))
                 if principal and sobre:
                     p.setBrush(c["acento"].lighter(112))
-                p.drawEllipse(QRectF(b))
+                p.drawRoundedRect(QRectF(b), 4, 4)         # 2.3, Fluent: botones a 4 px
             glifo = GLIFOS["pausa" if m.get("sonando") else "seguir"] if principal else GLIFOS[nombre]
             p.setPen(QColor("#000000" if c["acento"].lightnessF() > 0.6 else "#FFFFFF") if principal
                      else (c["texto"] if sobre else c["tenue"]))
@@ -492,16 +493,21 @@ class Vista(QWidget):
             self._altavoz(p, altavoz, c["texto"] if activo else c["tenue"], self._volumen > 0)
             m = barra.center().y()
             pista = QColor(c["texto"])
-            pista.setAlphaF(0.18)
+            pista.setAlphaF(0.22)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(pista)
-            p.drawRoundedRect(QRectF(barra.left(), m - 3, barra.width(), 6), 3, 3)       # 2.2: pista gruesa
+            p.drawRoundedRect(QRectF(barra.left(), m - 2, barra.width(), 4), 2, 2)       # 2.3, Fluent: pista fina
             lleno = barra.width() * self._volumen / 100
-            p.setBrush(c.get("acento_grafico", c["acento"]))
-            p.drawRoundedRect(QRectF(barra.left(), m - 3, max(6, lleno), 6), 3, 3)
-            if activo:
-                p.setBrush(c["texto"])
-                p.drawEllipse(QPointF(barra.left() + lleno, m), 6, 6)
+            acento = c.get("acento_grafico", c["acento"])
+            p.setBrush(acento)
+            p.drawRoundedRect(QRectF(barra.left(), m - 2, max(4, lleno), 4), 2, 2)
+            bola = QPointF(barra.left() + lleno, m)       # la bolita: un aro del fondo con su punto del acento
+            p.setPen(QPen(pista, 1))
+            p.setBrush(fondo)
+            p.drawEllipse(bola, 8, 8)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(acento)
+            p.drawEllipse(bola, 5.5 if activo else 4.5, 5.5 if activo else 4.5)
             p.setPen(c["tenue"])
             p.drawText(QRect(barra.right() + 7, barra.top(), 40, barra.height()),
                        Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, f"{self._volumen} %")
@@ -512,7 +518,7 @@ class Vista(QWidget):
             caja.setAlphaF(1.0 if fijada else 0.12)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(caja)
-            p.drawRoundedRect(QRectF(fijar), BOTON / 2, BOTON / 2)
+            p.drawRoundedRect(QRectF(fijar), 4, 4)
         color = QColor(fondo) if fijada else QColor(c["texto"] if sobre else c["tenue"])
         p.setPen(QPen(color, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         p.setBrush(Qt.BrushStyle.NoBrush)

@@ -3836,7 +3836,8 @@ def hacer_miniaturas(app):
             app.quit()
             return
         barra._elegido = ids[i]
-        barra.ajustes.update(formatos={}, alineacion="centro", icono="tema", posicion="abajo")
+        # En una píldora (sin islas): así la miniatura empieza por Inicio y los programas, como siempre.
+        barra.ajustes.update(formatos={}, alineacion="centro", icono="tema", posicion="abajo", dock_islas=False)
         barra._momento = "dia"
         barra._aplicar_tema(ids[i])
         panel.view.setGeometry(-6000, -6000, 1920, barra.alto())

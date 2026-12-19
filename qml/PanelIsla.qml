@@ -8,8 +8,8 @@ FocusScope {
   readonly property var t: barra.tema
   readonly property var c: t.colores
   readonly property var todas: barra.actividades || []
-  readonly property real radio: t.pixelado ? 0 : Math.min(Math.max(t.radio, 12), 22)
-  readonly property real r2: t.pixelado ? 0 : Math.max(8, radio - 6)
+  readonly property real radio: t.pixelado ? 0 : 12          // 2.3, Fluent: las esquinas de Windows 11
+  readonly property real r2: t.pixelado ? 0 : 8
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   function tinta(tono) {
     return tono === "aviso" ? (c.atencion || "#E8912D") : tono === "alerta" ? (c.alerta || "#E5484D")
@@ -59,8 +59,8 @@ FocusScope {
   Item {
     id: cabeza
     x: 18; y: 12; width: parent.width - 36; height: 28
-    Text { anchors.verticalCenter: parent.verticalCenter; text: "EN MARCHA"; color: raiz.c.tenue
-           font.family: raiz.t.fuente; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }); font.bold: true; font.letterSpacing: 1 }
+    Text { anchors.verticalCenter: parent.verticalCenter; text: "En marcha"; color: raiz.c.texto
+           font.family: raiz.t.fuente; font.pixelSize: 14; font.variableAxes: ({ "opsz": 10.5 }); font.bold: true }
   }
   Column {
     id: lista

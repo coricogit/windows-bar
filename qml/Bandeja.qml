@@ -11,10 +11,10 @@ FocusScope {
   readonly property var t: barra.tema
   readonly property var c: t.colores
   readonly property var iconos: barra.bandejaOculta
-  readonly property real radio: t.pixelado ? 0 : Math.min(Math.max(t.radio, 10), 18)
+  readonly property real radio: t.pixelado ? 0 : 8          // 2.3, Fluent: como el de iconos ocultos de Windows 11
   readonly property real r2: t.pixelado ? 0 : Math.max(6, radio - 6)
   // A juego con la barra (2.1): lo que es de una línea, en cápsula como las del dock; lo alto, redondeado.
-  function pil(h) { return t.pixelado ? 0 : h <= 52 ? h / 2 : Math.max(r2, 16) }
+  function pil(h) { return t.pixelado ? 0 : 6 }
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property color fondo: { var k = Qt.lighter(c.fondo, 1.0); return Qt.rgba(k.r, k.g, k.b, Math.max(t.translucida ? 0.9 : 0.97, k.a)) }
   readonly property color acento: c.acento_grafico || c.acento
@@ -25,7 +25,7 @@ FocusScope {
   onAbiertaChanged: if (abierta) elegido = -1
   readonly property string tipEncima: elegido >= 0 && elegido < iconos.length ? iconos[elegido].tip : ""
   width: Math.max(columnas * (celda + 4) + 24, 196)
-  height: cabeza.height + rejilla.height + pie.height + 38 + 22         // 22: el paisaje del tema, al pie (con aire: no tapa la ayuda)
+  height: cabeza.height + rejilla.height + pie.height + 38 + (t.fondoUrl ? 22 : 0)         // 22: el paisaje del tema, al pie (con aire: no tapa la ayuda)
   focus: true
   Keys.onEscapePressed: ventana.cerrar()
   Keys.onRightPressed: elegido = Math.min(iconos.length - 1, elegido + 1)

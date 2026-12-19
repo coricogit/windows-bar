@@ -11,8 +11,13 @@ FocusScope {
   readonly property var t: barra.tema
   readonly property var c: t.colores
   readonly property string estilo: barra.estiloCalendario
-  readonly property real radio: t.pixelado ? 0 : Math.min(Math.max(t.radio, 10), 22)
-  readonly property real r2: t.pixelado ? 0 : Math.max(6, radio - 6)
+  // 2.3, Fluent: las esquinas de Windows 11 (12 el menú, 6 lo de dentro).
+  readonly property real radio: t.pixelado ? 0 : 12
+  readonly property real r2: t.pixelado ? 0 : 6
+  readonly property color pieColor: t.clara ? Qt.rgba(0, 0, 0, 0.04) : Qt.rgba(0, 0, 0, 0.16)
+  // 2.3: en «tarjeta», los últimos avisos en su propia tarjeta, encima del calendario (como Windows 11).
+  readonly property var ultimos: estilo === "tarjeta" ? barra.historial.todos.slice(0, 2) : []
+  readonly property real arriba: ultimos.length > 0 ? tarjetaAvisos.height + 10 : 0
   readonly property string letra: t.fuente
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property color fondo: { var k = Qt.lighter(c.fondo, 1.0); return Qt.rgba(k.r, k.g, k.b, Math.max(t.translucida ? 0.86 : 0.96, k.a)) }
@@ -53,8 +58,8 @@ FocusScope {
   function nombreDia(i) { return Qt.locale().standaloneDayName((primero + i) % 7, Locale.NarrowFormat) }
   function mover(dias) { var e = new Date(elegido.getFullYear(), elegido.getMonth(), elegido.getDate() + dias); elegido = e; anio = e.getFullYear(); mes = e.getMonth() }
 
-  width: estilo === "hoy" ? 640 : estilo === "hora" ? 268 : 330
-  height: cuerpo.height + 28
+  width: estilo === "hoy" ? 640 : estilo === "hora" ? 268 : 360
+  height: arriba + cuerpo.height + 32 + (pieCal.visible ? pieCal.height : 0)
   focus: true
   Keys.onEscapePressed: ventana.cerrar()
   Keys.onLeftPressed: mover(-1)
@@ -70,12 +75,42 @@ FocusScope {
   Accessible.name: "Calendario. " + ahora.toLocaleDateString(Qt.locale(), Locale.LongFormat)
 
   Rectangle {
-    anchors.fill: parent
+    id: cajaCal
+    y: raiz.arriba; width: parent.width; height: parent.height - y
     radius: raiz.radio
-    color: "transparent"          // lo pinta VidrioMenu: el escritorio difuminado y el color encima
+    color: "transparent"          // lo pinta VidrioMenu: el color del tema
     border.width: 1
     border.color: raiz.c.borde && Qt.lighter(raiz.c.borde, 1.0).a > 0.05 ? raiz.c.borde : raiz.velo(0.14)
     VidrioMenu { fondo: raiz.estilo === "hora" ? raiz.fondoHora : raiz.fondo; radio: raiz.radio }
+  }
+
+  // ===== 2.3: los últimos avisos, en su tarjeta =====
+  Rectangle {
+    id: tarjetaAvisos
+    visible: raiz.ultimos.length > 0
+    width: parent.width
+    height: cabAv.height + listaUlt.height + 34
+    radius: raiz.radio
+    color: "transparent"
+    border.width: 1
+    border.color: raiz.c.borde && Qt.lighter(raiz.c.borde, 1.0).a > 0.05 ? raiz.c.borde : raiz.velo(0.14)
+    VidrioMenu { fondo: raiz.fondo; radio: raiz.radio }
+    Item {
+      id: cabAv
+      x: 14; y: 12; width: parent.width - 28; height: 28
+      Texto { anchors.verticalCenter: parent.verticalCenter; text: "Avisos"; font.bold: true; font.pixelSize: 14 }
+      Rectangle {
+        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+        width: tq.implicitWidth + 20; height: 28; radius: raiz.t.pixelado ? 0 : 4
+        color: zq.pressed ? raiz.velo(0.04) : zq.containsMouse ? raiz.velo(0.1) : raiz.velo(0.06)
+        border.width: 1; border.color: raiz.velo(0.06)
+        Accessible.role: Accessible.Button; Accessible.name: "Ver todos los avisos"
+        Texto { id: tq; anchors.centerIn: parent; text: "Ver todos"; font.pixelSize: 12 }
+        MouseArea { id: zq; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: barra.abrir_avisos() }
+      }
+    }
+    ListaAvisos { id: listaUlt; x: 12; y: cabAv.y + cabAv.height + 8; width: parent.width - 24; avisos: raiz.ultimos
+                  c: raiz.c; letra: raiz.letra; r2: raiz.r2; acento: raiz.acento }
   }
 
   component Texto: Text {
@@ -89,9 +124,9 @@ FocusScope {
     property string texto
     property bool fuerte: false
     signal pulsar()
-    width: tc.implicitWidth + 22; height: 30; radius: raiz.t.pixelado ? 0 : 15
-    color: fuerte ? raiz.acento : zc.containsMouse || activeFocus ? raiz.velo(0.16) : raiz.velo(0.08)
-    border.width: activeFocus ? 2 : 0; border.color: raiz.c.texto
+    width: tc.implicitWidth + 24; height: 30; radius: raiz.t.pixelado ? 0 : 15
+    color: fuerte ? raiz.acento : zc.containsMouse || activeFocus ? raiz.velo(0.1) : "transparent"
+    border.width: activeFocus ? 2 : 1; border.color: activeFocus ? raiz.c.texto : fuerte ? raiz.acento : raiz.velo(0.14)
     activeFocusOnTab: true
     Accessible.role: Accessible.Button; Accessible.name: texto
     Keys.onReturnPressed: ch.pulsar()
@@ -112,13 +147,13 @@ FocusScope {
       anchors.centerIn: parent
       width: Math.min(parent.width, parent.height) - 6; height: width
       radius: raiz.t.pixelado ? 0 : width / 2
-      // Material: el día elegido, relleno del acento (crece un poco al elegirlo); hoy, con un aro.
-      readonly property bool lleno: di.elegido && !di.hoy && raiz.estilo !== "hora"
+      // 2.3, Fluent (como el calendario de Windows 11): hoy, relleno del acento; el elegido, con un aro.
+      readonly property bool lleno: di.hoy
       color: di.hoy && raiz.estilo === "hora" ? (raiz.pastilla ? raiz.tinta : raiz.acento)
              : lleno ? raiz.acento : zd.containsMouse ? raiz.velo(0.1) : "transparent"
-      border.width: di.hoy && raiz.estilo !== "hora" ? 2 : 0
+      border.width: di.elegido && !di.hoy ? 1.5 : 0
       border.color: raiz.acento
-      scale: lleno ? 1 : 0.92
+      scale: lleno || di.elegido ? 1 : 0.92
       Behavior on scale { enabled: barra.mover; NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
       Behavior on color { ColorAnimation { duration: 150 } }
     }
@@ -129,7 +164,7 @@ FocusScope {
       font.pixelSize: 13; font.variableAxes: ({ "opsz": 10.5 })
       font.bold: di.hoy
       color: di.hoy && raiz.estilo === "hora" ? (raiz.pastilla ? raiz.fondoHora : raiz.sobre(raiz.acento))
-             : di.elegido && !di.hoy && raiz.estilo !== "hora" ? raiz.sobre(raiz.acento) : raiz.tinta
+             : di.hoy ? raiz.sobre(raiz.acento) : raiz.tinta
       opacity: di.fuera ? 0.4 : 1
     }
     Rectangle {
@@ -169,7 +204,7 @@ FocusScope {
       }
     }
     Row {
-      Repeater { model: 7; Texto { width: me.lado; horizontalAlignment: Text.AlignHCenter; text: raiz.nombreDia(index).toUpperCase(); color: raiz.tenue; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }) } }
+      Repeater { model: 7; Texto { width: me.lado; height: 24; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter; text: raiz.nombreDia(index).toUpperCase(); color: raiz.tenue; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }) } }
     }
     Grid {
       columns: 7
@@ -181,16 +216,24 @@ FocusScope {
   Column {
     id: cuerpo
     objectName: "escalon"          // 2.2: sus filas entran escalonadas (barra/emergente.py)
-    x: 14; y: 14
+    x: 14; y: raiz.arriba + 16
     width: raiz.width - 28
     spacing: 10
 
-    // ===== cabecera: la hora grande (tarjeta y hoy) o compacta (hora) =====
-    Column {
+    // ===== cabecera: la fecha (tarjeta y hoy, 2.3 como Windows 11) o la hora compacta (hora) =====
+    Item {
       visible: raiz.estilo !== "hora"
-      Texto { text: Qt.formatTime(raiz.ahora, raiz.t.reloj || "HH:mm"); font.pixelSize: 34; font.variableAxes: ({ "opsz": 36 }); font.bold: true }
-      Texto { text: raiz.ahora.toLocaleDateString(Qt.locale(), Locale.LongFormat); color: raiz.tenue }
+      width: parent.width; height: 24
+      Texto { x: 4; anchors.verticalCenter: parent.verticalCenter; font.bold: true; font.pixelSize: 14
+              text: raiz.ahora.toLocaleDateString(Qt.locale(), "dddd, d 'de' MMMM") }
+      Texto { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; color: raiz.tenue; font.features: { "tnum": 1 }
+              text: Qt.formatTime(raiz.ahora, raiz.t.reloj || "HH:mm") }
     }
+    Rectangle { visible: raiz.estilo !== "hora"; width: parent.width; height: 1; color: raiz.velo(0.08) }
+
+    // ===== «tarjeta»: el mes (el tiempo y los temporizadores, debajo) =====
+    Mes { visible: raiz.estilo === "tarjeta"; lado: (cuerpo.width) / 7 }
+
     // 2.2: el tiempo de las próximas horas (si hay ciudad elegida), en tarjetitas.
     Row {
       id: horas
@@ -202,8 +245,9 @@ FocusScope {
         model: horas.lista
         Rectangle {
           width: (horas.width - (horas.lista.length - 1) * horas.spacing) / horas.lista.length; height: 64
-          radius: raiz.r2 + 4
-          color: index === 0 ? Qt.rgba(Qt.lighter(raiz.acento, 1.0).r, Qt.lighter(raiz.acento, 1.0).g, Qt.lighter(raiz.acento, 1.0).b, 0.22) : raiz.velo(0.06)
+          radius: raiz.r2
+          color: index === 0 ? raiz.velo(0.1) : raiz.velo(0.05)
+          border.width: 1; border.color: raiz.velo(index === 0 ? 0.1 : 0.05)
           Accessible.role: Accessible.StaticText
           Accessible.name: "A las " + modelData.hora + ": " + modelData.grados
           Column {
@@ -237,9 +281,6 @@ FocusScope {
       texto: raiz.mesAbierto ? "Ver solo la semana" : "Ver el mes"
       onPulsar: raiz.mesAbierto = !raiz.mesAbierto
     }
-
-    // ===== «tarjeta»: el mes y los temporizadores =====
-    Mes { visible: raiz.estilo === "tarjeta"; lado: (cuerpo.width) / 7 }
 
     // ===== «hoy»: el mes a la izquierda y lo del día a la derecha =====
     Row {
@@ -275,12 +316,21 @@ FocusScope {
       }
     }
 
-    // ===== pie =====
-    Rectangle { visible: raiz.estilo !== "hora"; width: parent.width; height: 1; color: raiz.velo(0.1) }
+  }
+
+  // ===== pie (2.3: una franja algo más oscura, como el de Windows 11) =====
+  Rectangle {
+    id: pieCal
+    visible: raiz.estilo !== "hora"
+    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1 }
+    height: 52
+    color: raiz.pieColor
+    bottomLeftRadius: raiz.radio - 1; bottomRightRadius: raiz.radio - 1
+    Rectangle { width: parent.width; height: 1; color: raiz.velo(0.08) }
     Item {
-      visible: raiz.estilo !== "hora"
-      width: parent.width; height: 32
+      x: 13; width: parent.width - 26; height: parent.height
       Row {
+        anchors.verticalCenter: parent.verticalCenter
         spacing: 6
         Chip { texto: "5 min"; onPulsar: { barra.temporizador(5, false); ventana.cerrar() } }
         Chip { texto: "15 min"; onPulsar: { barra.temporizador(15, false); ventana.cerrar() } }

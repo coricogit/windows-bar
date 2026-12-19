@@ -66,7 +66,7 @@ FocusScope {
   Rectangle {
     visible: pieza.activeFocus
     anchors { fill: forma === "baldosa" ? cuadro : parent; margins: -3 }
-    radius: forma === "opcion" || forma === "categoria" ? height / 2 : forma === "baldosa" ? Math.round(16 * esc) : Math.round(14 * esc)
+    radius: forma === "baldosa" ? Math.round(10 * esc) : Math.round(8 * esc)
     color: "transparent"
     border.width: 2
     border.color: pieza.c.foco || "#FFFFFF"
@@ -78,7 +78,7 @@ FocusScope {
     id: cuadro
     visible: forma === "baldosa"
     width: parent.width; height: Math.round(parent.width * 70 / 176)
-    radius: Math.round(14 * esc)
+    radius: Math.round(8 * esc)
     // Un trozo de la barra (el reloj, el tiempo...) va sobre el color de la barra: sin recuadro.
     color: (o.pegada && pieza.imagen !== "" ? pieza.c.barra : pieza.c.hueco) || "#1A1A1A"
     // Sin marco salvo la elegida (o bajo el ratón): más limpio.
@@ -145,8 +145,8 @@ FocusScope {
     id: fondoPieza
     visible: forma !== "baldosa"
     anchors.fill: parent
-    // Rediseño 2.2 (Material): categorías y opciones en cápsula; filas con interruptor, redondeadas.
-    radius: forma === "opcion" || forma === "categoria" || forma === "boton" ? height / 2 : Math.round(12 * esc)
+    // 2.3, Fluent (Configuración de Windows 11): botones y opciones a 4 px; categorías y filas, a 6.
+    radius: forma === "opcion" || forma === "boton" ? Math.round(4 * esc) : Math.round(6 * esc)
     // Sin bordes: la opción elegida se rellena del acento (y lleva ✓); la categoría elegida, una cápsula
     // del acento suave (la de Material).
     color: forma === "categoria" ? (pieza.elegido ? "transparent" : pieza.encima ? pieza.c.tarjetaEncima : "transparent")   // la elegida: la cápsula que se desliza (Ajustes.qml)
@@ -173,16 +173,16 @@ FocusScope {
   Rectangle {
     visible: forma === "interruptor"
     anchors { right: parent.right; rightMargin: Math.round(12 * esc); verticalCenter: parent.verticalCenter }
-    // El interruptor de Material: la bolita crece al encenderse y corre con la curva enfatizada.
-    width: Math.round(46 * esc); height: Math.round(26 * esc); radius: height / 2
+    // 2.3: el de Windows 11 (40 × 20): la bolita crece un poco bajo el ratón y se estira al pulsar.
+    width: Math.round(40 * esc); height: Math.round(20 * esc); radius: height / 2
     color: pieza.elegido ? pieza.c.acento : "transparent"
-    border.width: pieza.elegido ? 0 : 2; border.color: pieza.c.tenue
+    border.width: pieza.elegido ? 0 : 1; border.color: pieza.c.tenue
     Behavior on color { ColorAnimation { duration: 200 } }
     Rectangle {
-      readonly property real t: Math.round((pieza.elegido ? 18 : raton.pressed ? 16 : 12) * esc)
-      width: t; height: t; radius: t / 2
+      readonly property real t: Math.round((pieza.encima ? 14 : 12) * esc)
+      width: raton.pressed ? t + Math.round(3 * esc) : t; height: t; radius: t / 2
       anchors.verticalCenter: parent.verticalCenter
-      x: pieza.elegido ? parent.width - width - Math.round(4 * esc) : Math.round(7 * esc)
+      x: pieza.elegido ? parent.width - width - Math.round(4 * esc) : Math.round(4 * esc)
       color: pieza.elegido ? pieza.c.sobreAcento : pieza.c.tenue
       Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
       Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
@@ -204,7 +204,7 @@ FocusScope {
     color: pieza.destacado || (forma === "opcion" && pieza.elegido) ? pieza.c.sobreAcento : pieza.c.texto
     font.family: pieza.c.fuente || "Segoe UI Variable"
     font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": (Math.round(13 * esc)) >= 20 ? 36 : (Math.round(13 * esc)) > 12 ? 10.5 : 8 })
-    font.bold: (forma === "baldosa" || forma === "categoria") && pieza.elegido || pieza.destacado
+    font.bold: forma === "baldosa" && pieza.elegido || pieza.destacado
     elide: Text.ElideRight
     width: forma === "baldosa" ? parent.width : forma === "interruptor" ? Math.min(implicitWidth, parent.width - x - Math.round(64 * esc)) : implicitWidth
     horizontalAlignment: forma === "categoria" || forma === "interruptor" ? Text.AlignLeft : Text.AlignHCenter

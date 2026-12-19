@@ -5,7 +5,7 @@ FocusScope {
   id: raiz
   readonly property var t: barra.tema
   readonly property var c: t.colores
-  readonly property real radio: t.pixelado ? 0 : Math.min(Math.max(t.radio, 10), 22)
+  readonly property real radio: t.pixelado ? 0 : 12          // 2.3, Fluent: las esquinas de Windows 11
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property color fondo: { var k = Qt.lighter(c.fondo, 1.0); return Qt.rgba(k.r, k.g, k.b, Math.max(t.translucida ? 0.86 : 0.96, k.a)) }
   readonly property color acento: c.acento_grafico || c.acento
@@ -26,12 +26,16 @@ FocusScope {
   Item {
     id: cabeza
     x: 16; y: 12; width: parent.width - 32; height: 28
-    Text { anchors.verticalCenter: parent.verticalCenter; text: "AVISOS"; color: raiz.c.tenue; font.family: raiz.t.fuente; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }); font.bold: true; font.letterSpacing: 1 }
-    Text {
+    Text { anchors.verticalCenter: parent.verticalCenter; text: "Avisos"; color: raiz.c.texto; font.family: raiz.t.fuente; font.pixelSize: 14; font.variableAxes: ({ "opsz": 10.5 }); font.bold: true }
+    Rectangle {          // 2.3: un botón discreto, como «Borrar todo» de Windows 11
       visible: barra.historial.todos.length > 0
       anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-      text: "Quitar todos"; color: raiz.acento; font.family: raiz.t.fuente; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
-      MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: barra.historial.vaciar("") }
+      width: tq.implicitWidth + 20; height: 28; radius: raiz.t.pixelado ? 0 : 4
+      color: zq.pressed ? raiz.velo(0.04) : zq.containsMouse ? raiz.velo(0.1) : raiz.velo(0.06)
+      border.width: 1; border.color: raiz.velo(0.06)
+      Accessible.role: Accessible.Button; Accessible.name: "Quitar todos los avisos"
+      Text { id: tq; anchors.centerIn: parent; text: "Quitar todos"; color: raiz.c.texto; font.family: raiz.t.fuente; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }) }
+      MouseArea { id: zq; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: barra.historial.vaciar("") }
     }
   }
   Flickable {
@@ -42,6 +46,6 @@ FocusScope {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     ListaAvisos { id: lista; width: desliza.width; avisos: barra.historial.todos; c: raiz.c; letra: raiz.t.fuente; acento: raiz.acento
-                  r2: raiz.t.pixelado ? 0 : Math.max(6, raiz.radio - 6) }
+                  r2: raiz.t.pixelado ? 0 : 8 }
   }
 }

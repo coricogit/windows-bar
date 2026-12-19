@@ -178,13 +178,19 @@ FocusScope {
       }
     }
 
-    Rectangle {          // 2.2: la cápsula de la categoría elegida; se desliza de una a otra
+    Rectangle {          // la categoría elegida: un tono suave que se desliza de una a otra, con la
+                         // rayita del acento a la izquierda (2.3, como Configuración de Windows 11)
       readonly property Item hacia: repCategorias.count > 0 ? repCategorias.itemAt(Math.min(raiz.cat, repCategorias.count - 1)) : null
       visible: hacia !== null
       x: categorias.x; y: categorias.y + (hacia ? hacia.y : 0)
       width: categorias.width; height: hacia ? hacia.height : 0
-      radius: height / 2
-      color: raiz.c.acentoSuave || raiz.c.tarjetaEncima
+      radius: Math.round(6 * raiz.esc)
+      color: raiz.c.tarjetaEncima || raiz.c.tarjeta
+      Rectangle {
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.round(3 * raiz.esc); height: Math.round(16 * raiz.esc); radius: width / 2
+        color: raiz.c.acento
+      }
       Behavior on y { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
     }
     Column {
@@ -225,8 +231,8 @@ FocusScope {
     Rectangle { width: parent.width; height: 1; color: raiz.c.linea; opacity: 0.6 }
     Text {
       y: Math.round(10 * esc)
-      text: "RÁPIDO"; color: raiz.c.tenue
-      font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(11 * esc); font.variableAxes: ({ "opsz": (Math.round(11 * esc)) >= 20 ? 36 : (Math.round(11 * esc)) > 12 ? 10.5 : 8 }); font.letterSpacing: 1
+      text: "Rápido"; color: raiz.c.texto; font.bold: true
+      font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": 10.5 })
       Accessible.role: Accessible.Heading; Accessible.name: "Rápido"
     }
     Row {
