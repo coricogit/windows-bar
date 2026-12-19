@@ -19,7 +19,7 @@ class Controles(QObject):
         super().__init__()
         self.barra = barra
         self._wifi = None
-        self._estado = {"pagina": "", "pestana": "sonido", "salidas": [], "entradas": [], "apps": [], "grabando": [], "volumen": 0, "silencio": False,
+        self._estado = {"pagina": "", "pestana": "rapido", "salidas": [], "entradas": [], "apps": [], "grabando": [], "volumen": 0, "silencio": False,
                         "micro": 0, "microSilencio": False, "redes": [], "wifi": True, "bluetooth": False,
                         "avion": False, "radios": False, "brillo": -1, "conBrillo": False, "ocupado": ""}
         self._llegan.connect(self._poner)

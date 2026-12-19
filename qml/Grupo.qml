@@ -45,7 +45,8 @@ Rectangle {
   // Sobre un fondo claro, los colores oscuros del tema.
   readonly property bool clara: !!tema.clara
   readonly property var temaPieza: clara ? Object.assign({}, tema, { colores: Object.assign({}, tema.colores, tema.coloresClaros),
-    logo: Object.assign({}, tema.logo, { colores: tema.logoClaros }) }) : tema
+    // Con el logo de Windows de siempre no hay «logoClaros» (lista vacía): su azul, no un logo sin color.
+    logo: tema.logoClaros && tema.logoClaros.length ? Object.assign({}, tema.logo, { colores: tema.logoClaros }) : tema.logo }) : tema
 
   readonly property bool v: tema.vertical
   // Al no caber se queda sin tamaño, pero sus piezas siguen midiendo lo suyo.
@@ -112,6 +113,8 @@ Rectangle {
       item.radio = Qt.binding(function() { return Math.max(0, grupo.radius - grupo.tema.borde) })
       item.desde = Qt.binding(function() { return grupo.desde })
       item.total = Qt.binding(function() { return grupo.total })
+      // La maqueta pone la hora donde iría el sol o la luna.
+      if (item.sinAstro !== undefined) item.sinAstro = Qt.binding(function() { return !!grupo.tema.maqueta })
     }
   }
 

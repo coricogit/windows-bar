@@ -58,7 +58,8 @@ class Historial(QObject):
         self._n += 1
         a = {"id": self._n, "hora": time.time() if ahora is None else ahora, "titulo": aviso["titulo"][:120],
              "detalle": (aviso.get("detalle") or "")[:160], "tipo": aviso.get("tipo", "info"), "icono": aviso.get("icono", ""),
-             "visto": bool(visto), "acciones": [t for t, _ in aviso.get("acciones") or []][:2]}
+             "visto": bool(visto), "acciones": [t for t, _ in aviso.get("acciones") or []][:2],
+             "app": (aviso.get("app") or "")[:40]}
         self.lista.append(a)
         self._hacer[self._n] = (aviso.get("hacer"), [f for _, f in aviso.get("acciones") or []][:2], imagen)
         self._podar(a["hora"])

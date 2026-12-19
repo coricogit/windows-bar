@@ -42,7 +42,7 @@ DEFECTO = {"tema": "original", "formatos": {}, "auto": False, "tema_dia": "origi
            "modos": {},
            # Barra única: sin temas. Cápsulas opcionales, opaca sola con una ventana maximizada
            # (transparencia «Automática») y el paso único desde las versiones con temas.
-           "capsulas": True, "transparencia_auto": True, "barra_unica": True, "dock_estilo": True, "lupa": "normal"}
+           "capsulas": True, "transparencia_auto": False, "vidrio_2_3": True, "pildora_2_3": True, "barra_unica": True, "dock_estilo": True, "lupa": "normal"}
 
 
 RETIRADOS = ("claudito",)
@@ -111,6 +111,17 @@ def normalizar(d, temas, formatos):
     if isinstance(d, dict) and d and not d.get("dock_estilo"):
         a.update(capsulas=True, separar=True)
     a["dock_estilo"] = True
+    # 2.3, vidrio de Windows: una vez, sin «Automática» (la barra se volvía opaca con cualquier ventana
+    # maximizada, o sea casi siempre, y parecía que la transparencia no funcionaba) y con el vidrio puesto.
+    if isinstance(d, dict) and d and not d.get("vidrio_2_3"):
+        a.update(transparencia_auto=False, acrilico=True)
+    a["vidrio_2_3"] = True
+    # 2.3: la píldora otra vez de fábrica (las islas, en Ajustes → Barra); una vez, también para quien las tenía.
+    if isinstance(d, dict) and d and not d.get("pildora_2_3"):
+        a["dock_islas"] = False
+    a["pildora_2_3"] = True
+    # 2.3: el panel de control y el calendario, un solo diseño (el de Windows 11); ya no se eligen en Ajustes.
+    a.update(panel="tarjetas", calendario="tarjeta")
     # Los temas se eligen (Barra → Tema); lo demás que era de ellos ya no: ni gamas, ni tema por hora o por
     # programa, ni opacidad por tema, ni estilos de widgets o iconos.
     a.update(auto=False, por_programa={}, variantes={}, opacidades={}, siempre_dia=[], disenos={}, iconos="originales",

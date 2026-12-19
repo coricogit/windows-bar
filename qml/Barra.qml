@@ -62,7 +62,7 @@ Item {
     return -1
   }
   property real huecoIsla: t.compactaDock ? (cerca ? 4 : 10) : (cerca ? 6 : 16)
-  Behavior on huecoIsla { enabled: barra.animar; NumberAnimation { duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+  Behavior on huecoIsla { enabled: barra.animar; NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
   readonly property real radioIsla: Math.min(t.radio, t.alto / 2)
   // Hacia dónde sube una isla: lejos del borde de la pantalla.
   readonly property point alzado: t.lado === "arriba" ? Qt.point(0, 3) : t.lado === "izquierda" ? Qt.point(3, 0)
@@ -84,6 +84,24 @@ Item {
     var antes = pIzq + izquierda.mio + sep
     return Math.max(antes, Math.min((largo - centro.mio) / 2, pDer - centro.mio - sep))
   }
+
+  // ---------- Vidrio de Windows (2.3, barra/cristal.py) ----------
+  // Dónde va el vidrio de verdad: [x, y, ancho, alto, radio] de cada pieza, en la ventana. Escondida, nada.
+  readonly property var cristal: {
+    if (!t.cristal || escondida) return []
+    if (unica && !separadas) return [[isla.x, isla.y, isla.width, isla.height, isla.radius]]
+    if (!separadas) return [[cuerpo.x, cuerpo.y, cuerpo.width, cuerpo.height, cuerpo.radius]]
+    var r = [], zs = [izquierda, centro, derecha]
+    for (var i = 0; i < 3; i++) {
+      var zn = zs[i]
+      if (zn.mio <= 0) continue
+      var dx = alzado.x * zn.sube, dy = alzado.y * zn.sube
+      r.push(v ? [cuerpo.x + dx, zn.y - aire + dy, cuerpo.width, zn.mio + 2 * aire, radioIsla]
+               : [zn.x - aire + dx, cuerpo.y + dy, zn.mio + 2 * aire, cuerpo.height, radioIsla])
+    }
+    return r
+  }
+  onCristalChanged: barra.cristal_movido()
 
   // ---------- Escondida ----------
   // Todo se desliza hacia el borde; queda una rayita para saber dónde está.
@@ -159,7 +177,11 @@ Item {
       anchors.fill: parent
       source: root.t.dentro ? "" : root.t.fondoUrl
       // Flotante: el paisaje no asoma por las esquinas redondeadas.
-      onLoaded: item.radio = Qt.binding(function() { return root.islas ? 0 : Math.max(0, root.t.radio - root.t.borde) })
+      onLoaded: {
+        item.radio = Qt.binding(function() { return root.islas ? 0 : Math.max(0, root.t.radio - root.t.borde) })
+        // La maqueta pone la hora en la esquina donde el paisaje dibuja el sol o la luna: sin astro (en los menús, sí).
+        if (item.sinAstro !== undefined) item.sinAstro = Qt.binding(function() { return !!root.t.maqueta })
+      }
       opacity: (status === Loader.Ready ? 1 : 0) * root.tenueAdorno
       Behavior on opacity { NumberAnimation { duration: 400 } }
     }
@@ -266,6 +288,7 @@ Item {
         item.radio = Qt.binding(function() { return Math.max(0, Math.min(root.t.radio, root.t.alto / 2) - root.t.borde) })
         item.desde = Qt.binding(function() { return 0 })
         item.total = Qt.binding(function() { return 0 })
+        if (item.sinAstro !== undefined) item.sinAstro = Qt.binding(function() { return !!root.t.maqueta })
       }
     }
   }
@@ -299,7 +322,7 @@ Item {
     tema: root.t
     // Islas: sube con su pieza cuando el ratón está encima.
     property real sube: root.islaSobre === 0 ? 1 : 0
-    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
     transform: Translate { x: root.alzado.x * izquierda.sube; y: root.alzado.y * izquierda.sube }
     alto: root.altoUtil
     // Con las ventanas aquí, todas las que dejen sitio a lo imprescindible.
@@ -318,7 +341,7 @@ Item {
     tema: root.t
     // Islas: sube con su pieza cuando el ratón está encima.
     property real sube: root.islaSobre === 2 ? 1 : 0
-    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
     transform: Translate { x: root.alzado.x * derecha.sube; y: root.alzado.y * derecha.sube }
     lineaAntes: izquierda.mio > 0 || centro.mio > 0
     alto: root.altoUtil
@@ -336,7 +359,7 @@ Item {
     tema: root.t
     // Islas: sube con su pieza cuando el ratón está encima.
     property real sube: root.islaSobre === 1 ? 1 : 0
-    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
     transform: Translate { x: root.alzado.x * centro.sube; y: root.alzado.y * centro.sube }
     lineaAntes: izquierda.mio > 0
     alto: root.altoUtil

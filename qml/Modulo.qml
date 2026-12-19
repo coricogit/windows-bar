@@ -306,23 +306,38 @@ Loader {
         id: navi
         parent: contentItem
         z: -1
-        readonly property Item a: activaItem
+        // El último programa activo: al cambiar de ventana hay un instante sin ninguna activa, y con eso la
+        // cápsula se escondía, perdía «vio» y saltaba en vez de deslizarse. Solo se va si sigue sin haber.
+        property Item a: null
+        readonly property Item activa: activaItem
+        onActivaChanged: {
+          if (activa) { sinActiva.stop(); aDerecha = !!a && activa.x > a.x; a = activa }
+          else sinActiva.restart()
+        }
+        Component.onCompleted: a = activaItem
+        Timer { id: sinActiva; interval: 150; onTriggered: if (!navi.activa) navi.a = null }
         visible: !!mod.tema.maqueta && !mod.v && !!a
         property bool vio: false
-        onVisibleChanged: if (visible) Qt.callLater(function() { navi.vio = navi.visible }); else vio = false
-        x: a ? a.x : 0
-        Behavior on x { enabled: navi.vio && barra.mover; NumberAnimation { duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
-        width: a ? a.width : 0
+        // Al aparecer se pone en su sitio sin animar; un momento después ya se desliza.
+        onVisibleChanged: { vio = false; if (visible) listoNavi.restart() }
+        Timer { id: listoNavi; interval: 300; running: navi.visible; onTriggered: navi.vio = navi.visible }
+        // Fluent (como Windows 11): el borde que va delante llega antes y el de detrás le sigue, así la
+        // cápsula se estira hacia el programa nuevo y se recoge al llegar.
+        property real izq: a ? a.x : 0
+        property real der: a ? a.x + a.width : 0
+        property bool aDerecha: true          // hacia dónde va (se decide justo antes de cambiar)
+        Behavior on izq { enabled: navi.vio && barra.mover
+                          NumberAnimation { duration: navi.aDerecha ? 250 : 150; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
+        Behavior on der { enabled: navi.vio && barra.mover
+                          NumberAnimation { duration: navi.aDerecha ? 150 : 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
+        x: Math.min(izq, der)
+        width: Math.max(0, Math.abs(der - izq))
         height: 44
         y: a ? a.y + (a.height - height) / 2 : 0
         radius: mod.tema.pixelado ? 0 : mod.tema.radioBoton
         readonly property color k: Qt.lighter(mod.c.acento_grafico || mod.c.acento, 1.0)
         color: mod.tema.id === "original" ? mod.velo(0.12) : Qt.rgba(k.r, k.g, k.b, 0.3)
-        Behavior on color { ColorAnimation { duration: 450 } }
-        transform: Scale { id: naviEstira; origin.x: navi.width / 2 }
-        onAChanged: if (a && barra.animar && barra.mover) estiraNavi.restart()
-        NumberAnimation { id: estiraNavi; target: naviEstira; property: "xScale"; from: 0.25; to: 1; duration: 450
-                          easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] }
+        Behavior on color { ColorAnimation { duration: 250 } }
       }
       property real ratonX: -1000          // en el dock: dónde está el ratón, para la lupa
       Item {
@@ -350,8 +365,10 @@ Loader {
           }
         }
       }
-      add: Transition { NumberAnimation { property: "scale"; from: 0.4; to: 1; duration: 160; easing.type: Easing.OutBack } }
-      displaced: Transition { NumberAnimation { properties: "x,y"; duration: 160; easing.type: Easing.OutCubic } }
+      // Sin animaciones (ajuste, modo juego o la vista previa de Ajustes, que hace la foto enseguida), sin
+      // transición: antes los programas se quedaban al 40 % en la vista previa.
+      add: Transition { enabled: !!barra.animar; NumberAnimation { property: "scale"; from: 0.4; to: 1; duration: 160; easing.type: Easing.OutBack } }
+      displaced: Transition { enabled: !!barra.animar; NumberAnimation { properties: "x,y"; duration: 160; easing.type: Easing.OutCubic } }
       delegate: Tarea {
         tema: mod.tema
         alto: mod.alto
@@ -760,8 +777,23 @@ Loader {
       // Rediseño 2.2: la música, mínima. En reposo solo la portada con un aro que se llena con la canción;
       // con el ratón encima se abre (título, pausa y siguiente).
       readonly property bool esMusica: a.id === "musica"
-      readonly property bool mini: esMusica && !sobreAct.hovered
-      HoverHandler { id: sobreAct }     // sigue «encima» también sobre pausa y siguiente
+      // 2.3 (maqueta): el círculo no crece nunca; al dejar el ratón un momento encima sale el globo
+      // (qml/Globo.qml), un mini reproductor flotante. Fuera de la maqueta, se abre como en 2.2.
+      readonly property bool globo: esMusica && mq
+      readonly property bool mini: esMusica && (globo || !sobreAct.hovered)
+      HoverHandler {     // sigue «encima» también sobre pausa y siguiente
+        id: sobreAct
+        onHoveredChanged: {
+          if (!actividad.globo) return
+          if (hovered) esperaGlobo.restart()
+          else { esperaGlobo.stop(); barra.musica_encima(false) }
+        }
+      }
+      Timer {
+        id: esperaGlobo
+        interval: 250
+        onTriggered: { var p = actividad.mapToGlobal(actividad.width / 2, actividad.height / 2); barra.globo_musica(p.x, p.y) }
+      }
       property real parteMusica: 0
       function medirMusica() {
         var c = barra.cancion, d = c.duracion || 0
@@ -772,7 +804,7 @@ Loader {
               onTriggered: actividad.medirMusica() }
       readonly property bool mq: !!mod.tema.maqueta        // las medidas de la maqueta: chip de 40, círculo de 32
       width: hay ? filaAct.implicitWidth + (mini ? (mq ? 8 : 14) : 24) : 0
-      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
       height: mod.alto
       visible: width > 1
       clip: true
@@ -794,7 +826,7 @@ Loader {
         id: filaAct
         anchors.verticalCenter: parent.verticalCenter
         x: actividad.mini ? (actividad.mq ? 4 : 7) : (actividad.mq ? 4 : 12)
-        Behavior on x { enabled: barra.mover; NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+        Behavior on x { enabled: barra.mover; NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
         spacing: actividad.mq ? 8 : 7
         Item {
           visible: true
@@ -879,8 +911,8 @@ Loader {
                 loops: Animation.Infinite
                 onRunningChanged: if (!running) punto.height = 3
                 PauseAnimation { duration: index * 180 }
-                NumberAnimation { target: punto; property: "height"; to: 11; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
-                NumberAnimation { target: punto; property: "height"; to: 3; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+                NumberAnimation { target: punto; property: "height"; to: 11; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] }
+                NumberAnimation { target: punto; property: "height"; to: 3; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] }
                 PauseAnimation { duration: (2 - index) * 180 }
               }
             }
@@ -906,7 +938,7 @@ Loader {
           ParallelAnimation {
             id: animTexto
             NumberAnimation { target: textoAct; property: "opacity"; to: 1; duration: 300 }
-            NumberAnimation { target: corrTexto; properties: "x,y"; to: 0; duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+            NumberAnimation { target: corrTexto; properties: "x,y"; to: 0; duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] }
           }
         }
         Row {             // abierta, con música: pausa y siguiente
@@ -920,7 +952,7 @@ Loader {
             PauseAnimation { duration: 100 }
             ParallelAnimation {
               NumberAnimation { target: botonesAct; property: "opacity"; to: 1; duration: 300 }
-              NumberAnimation { target: corrBotones; property: "x"; to: 0; duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+              NumberAnimation { target: corrBotones; property: "x"; to: 0; duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] }
             }
           }
           Repeater {
@@ -948,7 +980,7 @@ Loader {
       property int fase: 0
       Timer { interval: 250; repeat: true; running: actividad.hay && actividad.a.id === "musica" && barra.mover
               onTriggered: actividad.fase++ }
-      Aviso { texto: actividad.todas.map(function(x) { return x.titulo }).join(" · ") + " · Clic: abrir"; fuente: zact }
+      Aviso { texto: actividad.globo ? "" : actividad.todas.map(function(x) { return x.titulo }).join(" · ") + " · Clic: abrir"; fuente: zact }
       MouseArea {
         id: zact
         z: -1                    // debajo de pausa y siguiente
@@ -1524,15 +1556,19 @@ Loader {
                 + hora.ahora.toLocaleDateString(Qt.locale(), hora.formatoSinDia)
           // La fecha, un paso por debajo de la hora: en el color tenue del tema (en pastilla, sobre el acento).
           color: hora.estilo === "pastilla" || hora.estilo === "windows" ? hora.tinta : mod.c.tenue
-          opacity: mod.tema.maqueta ? 0.75 : 1          // la maqueta: la fecha, más pequeña y algo tenue
+          // La maqueta: la fecha, más pequeña y algo tenue; sobre un paisaje (Pixel, Bosque...), entera, que se lea.
+          opacity: mod.tema.maqueta && !mod.tema.fondoUrl ? 0.75 : 1
           font.features: { "tnum": 1 }
           style: mod.tema.sombraReloj && hora.estilo !== "pastilla" ? Text.Raised : Text.Normal
           styleColor: "#B0000000"
           font.family: hora.letra
           font.bold: false
-          // La fecha, al menos 12 px (bajaba a 10).
-          font.pixelSize: mod.tema.maqueta ? 11 : Math.max(hora.doble ? 11 : 12, Math.round((hora.estilo === "windows" ? 12
+          // La fecha, al menos 12 px (bajaba a 10). El tamaño, aparte: el eje de la letra lo lee sin
+          // pasar por `font` (si no, en vertical, bucle de enlaces en Texto._opsz).
+          readonly property real tamF: mod.tema.maqueta ? 11 : Math.max(hora.doble ? 11 : 12, Math.round((hora.estilo === "windows" ? 12
                                       : Math.max(13, mod.tema.tamano)) * hora.f))
+          font.pixelSize: tamF
+          _opsz: tamF >= 20 ? 36 : tamF > 12 ? 10.5 : 8
         }
       }
       }
@@ -1659,7 +1695,7 @@ Clic: calendario · Clic central: notificaciones"
       Accessible.name: barra.tiempo.hay ? "Tiempo en " + barra.tiempo.ciudad + ": " + barra.tiempo.grados + ", " + barra.tiempo.texto : "Widgets"
       Accessible.onPressAction: barra.accion("widgets")
       readonly property real ancho: mod.tema.clima === "emoji" ? icono.implicitWidth : dibujo.width
-      width: mod.v ? mod.alto : ancho + (barra.tiempo.hay ? datos.width + 5 : 0) + 14
+      width: mod.v ? mod.alto : ancho + (barra.tiempo.hay ? datos.width + 5 : 0) + (mod.tema.maqueta ? 22 : 14)
       height: mod.v ? 40 : mod.alto
       Rectangle {
         anchors { fill: parent; topMargin: mod.tema.compacto ? 2 : 4; bottomMargin: mod.tema.compacto ? 2 : 4 }
@@ -1691,8 +1727,12 @@ Clic: calendario · Clic central: notificaciones"
         visible: barra.tiempo.hay
         x: mod.v ? (parent.width - width) / 2 : 12 + wid.ancho
         y: mod.v ? parent.height - height - 1 : (parent.height - height) / 2
-        // Solo los grados: la descripción («Nublado») a 9 px no se leía; va en el aviso.
-        Texto { text: barra.tiempo.grados; color: mod.c.texto; font.pixelSize: mod.v ? 10 : 14; font.variableAxes: ({ "opsz": (mod.v ? 10 : 14) >= 20 ? 36 : (mod.v ? 10 : 14) > 12 ? 10.5 : 8 }) }
+        // Solo los grados: la descripción («Nublado») a 9 px no se leía; va en el aviso. En la maqueta
+        // (isla del tiempo, 2.3), los grados en negrita y debajo la descripción, a 11 px.
+        Texto { text: barra.tiempo.grados; color: mod.c.texto; font.pixelSize: mod.v ? 10 : mod.tema.maqueta ? 13 : 14
+                font.bold: !!mod.tema.maqueta; _opsz: 8 }
+        Texto { visible: !!mod.tema.maqueta && !mod.v && barra.tiempo.texto !== ""; text: barra.tiempo.texto
+                color: mod.c.tenue; font.pixelSize: 11; _opsz: 8 }
       }
       Aviso { texto: "Widgets" + (barra.tiempo.hay ? " · " + barra.tiempo.ciudad + ": " + barra.tiempo.grados + ", " + barra.tiempo.texto : " · La ciudad del tiempo se elige en el menú"); fuente: zw }
       MouseArea {

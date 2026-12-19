@@ -9,7 +9,7 @@ programa (`imagen`, una QImage)."""
 import math
 import time
 
-from PySide6.QtCore import QEasingCurve, QRect, QRectF, Qt, QTimer, QVariantAnimation
+from PySide6.QtCore import QEasingCurve, QPointF, QRect, QRectF, Qt, QTimer, QVariantAnimation
 from PySide6.QtGui import QAccessible, QAccessibleEvent, QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
@@ -26,6 +26,16 @@ BOTON = 26                       # ancho de cada uno
 # solo el primero, algo apagado, y la píldora es más estrecha; con el ratón crece y salen todos.
 ACCION_ALTO, ACCION_RELLENO, ACCION_HUECO = 24, 10, 4
 APAGADO = 0.20                   # en reposo, el botón principal es tonal: su color con esta opacidad de fondo
+
+
+def _curva(x1, y1, x2, y2):
+    c = QEasingCurve(QEasingCurve.Type.BezierSpline)
+    c.addCubicBezierSegment(QPointF(x1, y1), QPointF(x2, y2), QPointF(1.0, 1.0))
+    return c
+
+
+_FLUENT_ENTRA = _curva(0.0, 0.0, 0.0, 1.0)      # «decelerate» de Windows 11
+_FLUENT_SALE = _curva(0.4, 0.0, 1.0, 1.0)       # «accelerate»
 
 
 def anchos_acciones(textos, medir):
@@ -70,7 +80,7 @@ class Isla(QWidget):
         self.setMouseTracking(True)
         self.setProperty("sinMarco", True)       # Esquinas (barra.pyw) no la toca: dibuja su propia forma
         self._anim = QVariantAnimation(self, duration=260)
-        self._anim.setEasingCurve(QEasingCurve.Type.OutBack)
+        self._anim.setEasingCurve(_FLUENT_ENTRA)
         self._anim.valueChanged.connect(self._mover)
         self._anim.finished.connect(self._acabado)
         self._quitar = QTimer(self, singleShot=True, timeout=self.recoger)
@@ -130,8 +140,9 @@ class Isla(QWidget):
 
     def _ir(self, a):
         self._anim.stop()
-        self._anim.setEasingCurve(QEasingCurve.Type.OutBack if a else QEasingCurve.Type.InCubic)
-        self._anim.setDuration(300 if a else 180)
+        # Fluent: se abre con la «decelerate» (sin rebote) y se recoge con la «accelerate».
+        self._anim.setEasingCurve(_FLUENT_ENTRA if a else _FLUENT_SALE)
+        self._anim.setDuration(250 if a else 150)
         self._anim.setStartValue(self._abierta)
         self._anim.setEndValue(a)
         self._anim.start()

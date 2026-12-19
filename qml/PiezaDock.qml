@@ -28,7 +28,7 @@ Item {
         color: "transparent"
         border.width: 1.4
         border.color: Qt.rgba(0, 0, 0, modelData[1] * (pieza.t.clara ? 0.6 : 1) * (index === 3 && !pieza.alzada ? 0 : 1))
-        Behavior on d { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+        Behavior on d { enabled: barra.animar; NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
       }
     }
     Rectangle { visible: pieza.t.pixelado; x: parent.width; y: 3; width: 3; height: parent.height; color: pieza.c.borde }
@@ -69,7 +69,7 @@ Item {
         item.radio = Qt.binding(function() { return Math.max(0, pieza.radio - pieza.t.borde) })
         item.desde = 0
         item.total = 0
-        if (item.sinAstro !== undefined) item.sinAstro = Qt.binding(function() { return !pieza.conAstro })
+        if (item.sinAstro !== undefined) item.sinAstro = Qt.binding(function() { return !pieza.conAstro || !!pieza.t.maqueta })
       }
     }
     // El filo de luz por dentro, como el dock.

@@ -19,24 +19,28 @@ SUELTA_MS = 120_000
 # Al abrirse, crece desde la barra como los menús de Material: la curva «enfatizada que frena».
 # 2.2: además sube desde la barra (SUBE px), y lo de dentro entra escalonado (ESCALON ms entre fila y
 # fila); al cerrarse baja un poco y se desvanece con la «enfatizada que acelera» (SALE_MS).
-ENTRA_MS = 450
-SALE_MS = 200
-SUBE = 18
-ESCALON = 35
-ESCALONES = 8
+# Fluent (Windows 11, desde 2.2.1): el menú sube deslizándose (SUBE px) con la curva «decelerate», sin crecer
+# ni filas escalonadas; al cerrarse vuelve a bajar con la «accelerate».
+ENTRA_MS = 250
+SALE_MS = 150
+SUBE = 40
+ESCALON = 0
+ESCALONES = 0
 DIRECCION = {"abajo": (0, 1), "arriba": (0, -1), "izquierda": (-1, 0), "derecha": (1, 0)}
 DESDE = {"abajo": 7, "arriba": 1, "izquierda": 3, "derecha": 5}        # Item.Bottom, Top, Left, Right
 
 
 def curva_material():
+    """La de entrada (el nombre se queda por compatibilidad): «decelerate» de Fluent."""
     c = QEasingCurve(QEasingCurve.Type.BezierSpline)
-    c.addCubicBezierSegment(QPointF(0.05, 0.7), QPointF(0.1, 1.0), QPointF(1.0, 1.0))
+    c.addCubicBezierSegment(QPointF(0.0, 0.0), QPointF(0.0, 1.0), QPointF(1.0, 1.0))
     return c
 
 
 def curva_sale():
+    """«accelerate» de Fluent."""
     c = QEasingCurve(QEasingCurve.Type.BezierSpline)
-    c.addCubicBezierSegment(QPointF(0.3, 0.0), QPointF(0.8, 0.15), QPointF(1.0, 1.0))
+    c.addCubicBezierSegment(QPointF(0.4, 0.0), QPointF(1.0, 1.0), QPointF(1.0, 1.0))
     return c
 
 
@@ -54,9 +58,11 @@ def _filas(o):
 
 class Emergente(QObject):
     abiertaCambio = Signal(bool)
-    def __init__(self, motor, archivo, propiedades, titulo):
-        """`propiedades`: {nombre: objeto} que ve el QML (además de `barra`, que ya está en el motor)."""
+    def __init__(self, motor, archivo, propiedades, titulo, foco=True):
+        """`propiedades`: {nombre: objeto} que ve el QML (además de `barra`, que ya está en el motor).
+        Sin `foco` (el globo de la música), la ventana sale sin quitárselo a nadie y no se cierra sola."""
         super().__init__()
+        self.foco = foco
         self._motor, self._archivo, self._props, self._titulo = motor, archivo, propiedades, titulo
         self.vista, self._ctx, self._comp = None, None, None
         self._poner = None
@@ -68,7 +74,8 @@ class Emergente(QObject):
     def _crear(self):
         v = QQuickView(self._motor, None)
         v.setFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
-                   | Qt.WindowType.NoDropShadowWindowHint)
+                   | Qt.WindowType.NoDropShadowWindowHint
+                   | (Qt.WindowType.Widget if self.foco else Qt.WindowType.WindowDoesNotAcceptFocus))
         v.setColor(QColor(0, 0, 0, 0))
         v.setTitle(self._titulo)
         ctx = QQmlContext(self._motor.rootContext())
@@ -113,6 +120,12 @@ class Emergente(QObject):
         self._abierta(True)
         self._entrada()
         v.show()
+        if not self.foco:
+            try:
+                win.sin_marco(int(v.winId()))
+            except Exception:
+                registro.fallo(self._titulo + ": sin marco")
+            return
         v.requestActivate()
         try:
             if not win.user32.SetForegroundWindow(int(v.winId())):
@@ -142,7 +155,7 @@ class Emergente(QObject):
         o.setProperty("transformOrigin", DESDE.get(lado, 7))
         dx, dy = DIRECCION.get(lado, (0, 1))
         g = QParallelAnimationGroup(self)
-        for prop, desde, hasta, ms in ((b"opacity", 0.0, 1.0, 200), (b"scale", 0.95, 1.0, ENTRA_MS),
+        for prop, desde, hasta, ms in ((b"opacity", 0.0, 1.0, 120), (b"scale", 1.0, 1.0, ENTRA_MS),
                                        (b"x", dx * SUBE, 0.0, ENTRA_MS), (b"y", dy * SUBE, 0.0, ENTRA_MS)):
             a = QPropertyAnimation(o, prop, g)
             a.setStartValue(desde)
@@ -183,7 +196,7 @@ class Emergente(QObject):
         self.vista.setGeometry(x, y, an, al)
 
     def _activa(self):
-        if self.vista is not None and not self.vista.isActive() and self.vista.isVisible():
+        if self.foco and self.vista is not None and not self.vista.isActive() and self.vista.isVisible():
             self.ocultar()
 
     @Slot()
@@ -211,7 +224,7 @@ class Emergente(QObject):
                     self._anim.stop()
                 dx, dy = DIRECCION.get(lado, (0, 1))
                 g = QParallelAnimationGroup(self)
-                for prop, hasta in ((b"opacity", 0.0), (b"x", dx * SUBE * 0.55), (b"y", dy * SUBE * 0.55), (b"scale", 0.97)):
+                for prop, hasta in ((b"opacity", 0.0), (b"x", dx * SUBE), (b"y", dy * SUBE), (b"scale", 1.0)):
                     a = QPropertyAnimation(o, prop, g)
                     a.setEndValue(hasta)
                     a.setDuration(SALE_MS)

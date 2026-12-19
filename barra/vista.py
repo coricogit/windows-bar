@@ -8,7 +8,10 @@ pausa o seguir y siguiente.
 
 2.1.3: a juego con los menús: esquinas redondeadas de Windows 11, borde suave con un filo
 de luz arriba, el icono del programa junto al título, tarjetas en cápsula al pasar el
-ratón y la X y la chincheta en su círculo."""
+ratón y la X y la chincheta en su círculo.
+
+2.3, como la maqueta: cada ventana en su tarjeta (8 px), arriba el icono, el título y la X; la miniatura
+sobre un fondo suave de 4 px; y la música, en una pastilla con anterior, pausa y siguiente en el centro."""
 import ctypes
 from ctypes import wintypes as w
 
@@ -19,12 +22,14 @@ from PySide6.QtWidgets import QWidget
 from . import registro, temas, win
 
 dwm = win.dwmapi
-ANCHO, ALTO, MARGEN, CABEZA, HUECO = 240, 150, 8, 28, 6
+ANCHO, ALTO, MARGEN, CABEZA, HUECO = 224, 128, 8, 38, 8          # tarjetas de 240 (224 + 2 × 8)
 MIN_ANCHO, LISTA_ANCHO = 150, 320
 ACCIONES = 30          # la fila de debajo de cada miniatura
 BORDE = 6              # aire entre las tarjetas y el borde de la ventanita
-MUSICA = 34            # la fila de la música (anterior, pausa, siguiente)
-BOTON_MUSICA = 26
+MUSICA = 44            # la fila de la música: su pastilla (36) y el aire de abajo
+PASTILLA = 36
+BOTON_MUSICA = 32
+X_ANCHO, X_ALTO = 24, 22   # la X de cerrar
 GLIFOS = {"anterior": "\uE892", "pausa": "\uE769", "seguir": "\uE768", "siguiente": "\uE893"}
 ICONO = 16             # el icono del programa, junto al título
 BOTON = 22             # «Fijar arriba»
@@ -93,17 +98,16 @@ def es_su_musica(app, exe):
 
 
 def fila_musica(t, alto=MUSICA):
-    """Las partes de la fila de la música, al pie de la tarjeta `t`: (texto, {orden: botón})."""
-    fila = QRect(t.left(), t.bottom() - alto + 1, t.width(), alto)
-    y = fila.top() + (alto - BOTON_MUSICA) // 2
-    der = fila.right() - MARGEN + 1
+    """Las partes de la fila de la música, al pie de la tarjeta `t`: (pastilla, {orden: botón}). Los tres
+    botones, en el centro de la pastilla (como en la maqueta)."""
+    pastilla = QRect(t.left() + MARGEN, t.bottom() - alto + 1, t.width() - 2 * MARGEN, PASTILLA)
+    y = pastilla.top() + (PASTILLA - 28) // 2
+    hueco = 14
+    x = pastilla.center().x() - (3 * BOTON_MUSICA + 2 * hueco) // 2
     botones = {}
-    for nombre in ("siguiente", "pausa", "anterior"):
-        der -= BOTON_MUSICA
-        botones[nombre] = QRect(der, y, BOTON_MUSICA, BOTON_MUSICA)
-        der -= 2
-    texto = QRect(fila.left() + MARGEN, fila.top(), max(0, der - fila.left() - MARGEN - 6), alto)
-    return texto, botones
+    for i, nombre in enumerate(("anterior", "pausa", "siguiente")):
+        botones[nombre] = QRect(x + i * (BOTON_MUSICA + hueco), y, BOTON_MUSICA, 28)
+    return pastilla, {k: botones[k] for k in ("siguiente", "pausa", "anterior")}
 
 
 def fila_acciones(t, extra=ACCIONES):
@@ -199,9 +203,9 @@ class Vista(QWidget):
             self._entra = QPropertyAnimation(self, b"pos", self)
             self._entra.setStartValue(QPoint(x + dx, y + dy))
             self._entra.setEndValue(QPoint(x, y))
-            self._entra.setDuration(350)
-            curva = QEasingCurve(QEasingCurve.Type.BezierSpline)
-            curva.addCubicBezierSegment(QPointF(0.05, 0.7), QPointF(0.1, 1.0), QPointF(1.0, 1.0))
+            self._entra.setDuration(250)
+            curva = QEasingCurve(QEasingCurve.Type.BezierSpline)            # Fluent: «decelerate»
+            curva.addCubicBezierSegment(QPointF(0.0, 0.0), QPointF(0.0, 1.0), QPointF(1.0, 1.0))
             self._entra.setEasingCurve(curva)
             self.move(x + dx, y + dy)
             self._entra.start()
@@ -252,7 +256,7 @@ class Vista(QWidget):
     # ----- ratón -----
     @staticmethod
     def _zona_x(t):
-        return QRect(t.right() - CABEZA + 1, t.top(), CABEZA, CABEZA)
+        return QRect(t.right() - MARGEN - X_ANCHO + 1, t.top() + (CABEZA - X_ALTO) // 2, X_ANCHO, X_ALTO)
 
     def _en(self, pos):
         return next((i for i, t in enumerate(self._tarjetas) if t.contains(pos)), -1)
@@ -401,18 +405,24 @@ class Vista(QWidget):
         f.setPixelSize(12)
         temas.letra_windows(f)
         p.setFont(f)
+        galeria = bool(self._tarjetas) and self._tarjetas[0].height() > CABEZA
         for i, t in enumerate(self._tarjetas):
             encima = i == self._encima
-            if encima:                                 # la tarjeta, en su cápsula
+            # 2.3: cada ventana, en su tarjeta (8 px, como la maqueta); bajo el ratón, un tono más clara.
+            p.setPen(QPen(velo(0.1 if encima else 0.06), 1))
+            p.setBrush(velo(0.08 if encima else 0.035))
+            p.drawRoundedRect(QRectF(t).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+            if galeria:                                # la miniatura, sobre un fondo suave de 4 px
+                alto = t.height() - CABEZA - MARGEN - self._fila - self._mus
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(velo(0.10))                # 2.2: la de Material, más redonda
-                p.drawRoundedRect(QRectF(t).adjusted(0, 0, -0.5, -0.5), 14, 14)
+                p.setBrush(velo(0.06))
+                p.drawRoundedRect(QRectF(t.left() + MARGEN, t.top() + CABEZA, t.width() - 2 * MARGEN, alto), 4, 4)
             sonido = 18 if self._suena else 0          # un altavoz junto a la X: este programa está sonando
             izq = t.left() + MARGEN
             if self._icono is not None:                # el icono del programa, antes del título
                 p.drawImage(QRectF(izq, t.top() + (CABEZA - ICONO) / 2, ICONO, ICONO), self._icono)
-                izq += ICONO + 7
-            zona = QRect(izq, t.top(), t.right() - CABEZA - sonido - izq, CABEZA)
+                izq += ICONO + 8
+            zona = QRect(izq, t.top(), self._zona_x(t).left() - 4 - sonido - izq, CABEZA)
             titulo = self._titulos[i] if i < len(self._titulos) else ""
             p.setPen(texto if encima else velo(0.85))
             p.drawText(zona, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
@@ -420,13 +430,14 @@ class Vista(QWidget):
             z = self._zona_x(t)
             en_x = encima and self._en_x
             m = QPointF(z.center())
-            if en_x or encima:                         # la X, en su círculo (rojo bajo el ratón)
+            if en_x:                                   # la X: roja bajo el ratón, como cerrar en Windows 11
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(c["alerta"] if en_x else velo(0.1))
-                p.drawEllipse(m, 9, 9)
+                p.setBrush(QColor("#C42B1C"))
+                p.drawRoundedRect(QRectF(z), 4, 4)
             if sonido:
-                self._altavoz(p, QRect(z.left() - sonido, z.top(), sonido, CABEZA), c["acento"], True)
-            p.setPen(QPen(QColor("#FFFFFF") if en_x else c["tenue"], 1.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                self._altavoz(p, QRect(z.left() - sonido - 2, t.top(), sonido, CABEZA), c["acento"], True)
+            p.setPen(QPen(QColor("#FFFFFF") if en_x else (texto if encima else c["tenue"]), 1.1, Qt.PenStyle.SolidLine,
+                          Qt.PenCapStyle.RoundCap))
             p.drawLine(QPointF(m.x() - 3.5, m.y() - 3.5), QPointF(m.x() + 3.5, m.y() + 3.5))
             p.drawLine(QPointF(m.x() + 3.5, m.y() - 3.5), QPointF(m.x() - 3.5, m.y() + 3.5))
             if self._fila:
@@ -436,31 +447,22 @@ class Vista(QWidget):
         p.end()
 
     def _dibujar_musica(self, p, i, t, c, velo):
-        texto, botones = fila_musica(t, self._mus)
+        pastilla, botones = fila_musica(t, self._mus)
         m = self._musica or {}
-        p.setPen(velo(0.08))                           # una raya fina la separa de la fila de arriba
-        p.drawLine(QPointF(t.left() + MARGEN, texto.top() + 0.5), QPointF(t.right() - MARGEN, texto.top() + 0.5))
+        p.setPen(Qt.PenStyle.NoPen)                    # la pastilla, con los tres botones en el centro
+        p.setBrush(velo(0.07))
+        p.drawRoundedRect(QRectF(pastilla), 6, 6)
         f = p.font()
         g = QFont("Segoe Fluent Icons")
-        g.setPixelSize(12)
-        p.setFont(g)                                   # la nota, con la letra de iconos (la ♪ salía de emoji)
-        p.setPen(c["acento"] if m.get("sonando") else c["tenue"])
-        p.drawText(QRect(texto.left(), texto.top(), 16, texto.height()), Qt.AlignmentFlag.AlignCenter, "\uEC4F")
-        p.setFont(f)
-        p.setPen(c["tenue"])
-        resto = texto.adjusted(22, 0, 0, 0)
-        p.drawText(resto, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-                   QFontMetrics(f).elidedText(m.get("titulo") or "Música", Qt.TextElideMode.ElideRight, resto.width()))
+        g.setPixelSize(14)
         p.setFont(g)
         for nombre, b in botones.items():
             sobre = i == self._encima and self._zona == nombre
             principal = nombre == "pausa"
             if principal or sobre:                      # pausa, lleno del acento; los otros, al pasar
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(c["acento"] if principal else velo(0.12))
-                if principal and sobre:
-                    p.setBrush(c["acento"].lighter(112))
-                p.drawEllipse(QRectF(b))
+                p.setBrush(c["acento"].lighter(112) if principal and sobre else c["acento"] if principal else velo(0.1))
+                p.drawRoundedRect(QRectF(b), 4, 4)
             glifo = GLIFOS["pausa" if m.get("sonando") else "seguir"] if principal else GLIFOS[nombre]
             p.setPen(QColor("#000000" if c["acento"].lightnessF() > 0.6 else "#FFFFFF") if principal
                      else (c["texto"] if sobre else c["tenue"]))
@@ -492,16 +494,21 @@ class Vista(QWidget):
             self._altavoz(p, altavoz, c["texto"] if activo else c["tenue"], self._volumen > 0)
             m = barra.center().y()
             pista = QColor(c["texto"])
-            pista.setAlphaF(0.18)
+            pista.setAlphaF(0.22)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(pista)
-            p.drawRoundedRect(QRectF(barra.left(), m - 3, barra.width(), 6), 3, 3)       # 2.2: pista gruesa
+            p.drawRoundedRect(QRectF(barra.left(), m - 2, barra.width(), 4), 2, 2)       # 2.3, Fluent: pista fina
             lleno = barra.width() * self._volumen / 100
-            p.setBrush(c.get("acento_grafico", c["acento"]))
-            p.drawRoundedRect(QRectF(barra.left(), m - 3, max(6, lleno), 6), 3, 3)
-            if activo:
-                p.setBrush(c["texto"])
-                p.drawEllipse(QPointF(barra.left() + lleno, m), 6, 6)
+            acento = c.get("acento_grafico", c["acento"])
+            p.setBrush(acento)
+            p.drawRoundedRect(QRectF(barra.left(), m - 2, max(4, lleno), 4), 2, 2)
+            bola = QPointF(barra.left() + lleno, m)       # la bolita: un aro del fondo con su punto del acento
+            p.setPen(QPen(pista, 1))
+            p.setBrush(fondo)
+            p.drawEllipse(bola, 8, 8)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(acento)
+            p.drawEllipse(bola, 5.5 if activo else 4.5, 5.5 if activo else 4.5)
             p.setPen(c["tenue"])
             p.drawText(QRect(barra.right() + 7, barra.top(), 40, barra.height()),
                        Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, f"{self._volumen} %")
@@ -512,7 +519,7 @@ class Vista(QWidget):
             caja.setAlphaF(1.0 if fijada else 0.12)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(caja)
-            p.drawRoundedRect(QRectF(fijar), BOTON / 2, BOTON / 2)
+            p.drawRoundedRect(QRectF(fijar), 4, 4)
         color = QColor(fondo) if fijada else QColor(c["texto"] if sobre else c["tenue"])
         p.setPen(QPen(color, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         p.setBrush(Qt.BrushStyle.NoBrush)

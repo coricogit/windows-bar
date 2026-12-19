@@ -32,7 +32,7 @@ PLAZO_MS, PLAZO_ARRANQUE_MS = 8_000, 25_000      # sin respuesta en este tiempo:
 MAX_MINIATURAS = 400
 PROPORCION = 9                   # ancho / alto de una miniatura de barra sin recorte
 DESHACER_MS = 6000               # lo que dura el aviso de «Deshacer»
-VERSION_MINIATURAS = 3           # al cambiar cómo se hacen, que no valgan las guardadas
+VERSION_MINIATURAS = 6           # al cambiar cómo se hacen, que no valgan las guardadas
 
 
 def aplicar(ajustes, cambios):
@@ -157,6 +157,7 @@ def pintar(barra, panel, pedido, listo):
     barra.ajustes["animaciones"] = "ninguna"      # que la foto no pille nada a medio animar
     for k, v in pedido.get("extra", {}).items():
         setattr(barra, k, v)
+    barra.animarCambio.emit()                     # sin transiciones: la foto sale enseguida
     poner_reales(barra, panel, pedido.get("reales"))
     poner_muestra(barra, panel, muestra)
     panel.view.setGeometry(-6000, -6000, 1920, barra.alto())

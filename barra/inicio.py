@@ -16,7 +16,7 @@ from . import buscador, registro, saltos, win
 
 SIN_CONSOLA = 0x08000000
 TIENDA = "shell:AppsFolder\\"
-MAX_APPS, MAX_RECIENTES = 18, 5
+MAX_APPS, MAX_RECIENTES = 12, 4          # 2.3: dos filas de seis y dos de dos, como Inicio de Windows
 RECIENTES = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows", "Recent")
 
 
@@ -218,6 +218,15 @@ class Inicio(QObject):
             self.barra._usado(r)
         except OSError:
             registro.fallo("inicio: abrir un resultado")
+
+    @Slot()
+    def mas(self):
+        """«Más ›» de Recomendado: la carpeta de lo reciente, en el Explorador."""
+        self.barra.cerrar_inicio()
+        try:
+            subprocess.Popen(["explorer.exe", "shell:recent"], creationflags=SIN_CONSOLA)
+        except OSError:
+            registro.fallo("inicio: más recientes")
 
     @Slot()
     def todas(self):
