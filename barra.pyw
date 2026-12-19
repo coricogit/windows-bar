@@ -618,7 +618,7 @@ class Barra(QObject):
                  repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"],
                        self._opacidad(), a["disenos"], a["sistema"], a["iconos"], a["icono"],
                        a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"], a["siempre_dia"],
-                       a["prisma"], a["reloj_vivo"], a["capsulas"], a["lupa"]]))
+                       a["prisma"], a["reloj_vivo"], a["capsulas"], a["lupa"], a["dock_islas"]]))
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
         t = self._calcular_tema()
@@ -676,7 +676,8 @@ class Barra(QObject):
         op = self._opacidad() if t["translucida"] else 100
         acrilico = bool(a["acrilico"] and t["translucida"] and 0 < op < 100 and not self._contraste)
         return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, temas.alfa_de(op) / 0.6) if acrilico else 0.0,
-                "separar": bool(a["separar"] and t["unica"]), "anilloReloj": bool(a["anillo_reloj"]), "pilas": bool(a["pilas"]),
+                "separar": bool(a["separar"] and t["unica"] and not a["dock_islas"]),
+                "islasDock": bool(a["dock_islas"] and t["unica"]), "anilloReloj": bool(a["anillo_reloj"]), "pilas": bool(a["pilas"]),
                 "marcaDesliza": bool(a["marca_desliza"]), "prisma": bool(a["prisma"] and not self._contraste),
                 "relojVivo": bool(a["reloj_vivo"]) or self._es_isla(), "capsulas": bool(a["capsulas"]),
                 "islaDinamica": self._es_isla(),
@@ -2708,7 +2709,9 @@ class Barra(QObject):
                   {"titulo": "Más", "tipo": "interruptores",
                    "opciones": [marca("Cápsulas: tiempo, bandeja y hora en píldoras", a["capsulas"],
                                       lambda v: self._set_retoque("capsulas", v)),
-                                marca("Separar zonas con una raya (isla)", a["separar"], lambda v: self._set_retoque("separar", v))]}]
+                                marca("Islas: el dock en tres piezas que se juntan al acercar el ratón", a["dock_islas"],
+                                      lambda v: self._set_retoque("dock_islas", v)),
+                                marca("Separar zonas con una raya (sin islas)", a["separar"], lambda v: self._set_retoque("separar", v))]}]
         widgets = [{"titulo": "En la barra", "tipo": "interruptores",
                     "opciones": [marca("Tiempo (clic: los widgets de Windows)", a["widgets"],
                                        lambda v: self._set_widget("clima", "tema" if v else "no")),

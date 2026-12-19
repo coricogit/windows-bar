@@ -97,6 +97,7 @@ function capas(clave, L, o) {
   // menú (o.menu) solo se ve la franja de abajo del paisaje y lo de arriba queda bajo el contenido: va más
   // abajo, en el claro de la parte central, y encima de «la calma» para que no se apague.
   function astro(x, y, halo, r, color, op) {
+    if (o.sinAstro) return
     if (o.menu) {
       var mx = L > 2 * EXTREMO + 40 ? L - EXTREMO - 16 : n(L * 0.62), my = 30
       C.push({ d: circ(mx, my, halo * 0.8), fill: color, op: op, dx: 0, encima: true })
@@ -156,8 +157,10 @@ function capas(clave, L, o) {
       relleno("M48 8" + nube + "M150 16" + nube, "#FFF4D6", 0.85)
       relleno("M560 10" + nube, "#FFF4D6", 0.85, dx)
     }
-    relleno("M694 6h12v3h3v12h-3v3h-12v-3h-3v-12h3Z", noche ? "#FFE9A8" : "#FFD23F", 1, dx)
-    if (noche) relleno("M700 9h6v3h-6Z", "#2B2350", 0.35, dx)
+    if (!o.sinAstro) {
+      relleno("M694 6h12v3h3v12h-3v3h-12v-3h-3v-12h3Z", noche ? "#FFE9A8" : "#FFD23F", 1, dx)
+      if (noche) relleno("M700 9h6v3h-6Z", "#2B2350", 0.35, dx)
+    }
     relleno(colina(-4, 270, 44, 20, 2, 4), "#3F7D4E", 1)
     relleno(colina(490, 764, 44, 22, 4, 4), "#3F7D4E", 1, dx)
     relleno(colina(-4, 200, 56, 14, 6, 4), "#2F5E3B", 1)
