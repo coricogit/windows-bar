@@ -69,7 +69,7 @@ Item {
         item.radio = Qt.binding(function() { return Math.max(0, pieza.radio - pieza.t.borde) })
         item.desde = 0
         item.total = 0
-        if (item.sinAstro !== undefined) item.sinAstro = Qt.binding(function() { return !pieza.conAstro })
+        if (item.sinAstro !== undefined) item.sinAstro = Qt.binding(function() { return !pieza.conAstro || !!pieza.t.maqueta })
       }
     }
     // El filo de luz por dentro, como el dock.

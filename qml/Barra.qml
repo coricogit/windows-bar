@@ -159,7 +159,11 @@ Item {
       anchors.fill: parent
       source: root.t.dentro ? "" : root.t.fondoUrl
       // Flotante: el paisaje no asoma por las esquinas redondeadas.
-      onLoaded: item.radio = Qt.binding(function() { return root.islas ? 0 : Math.max(0, root.t.radio - root.t.borde) })
+      onLoaded: {
+        item.radio = Qt.binding(function() { return root.islas ? 0 : Math.max(0, root.t.radio - root.t.borde) })
+        // La maqueta pone la hora en la esquina donde el paisaje dibuja el sol o la luna: sin astro (en los menús, sí).
+        if (item.sinAstro !== undefined) item.sinAstro = Qt.binding(function() { return !!root.t.maqueta })
+      }
       opacity: (status === Loader.Ready ? 1 : 0) * root.tenueAdorno
       Behavior on opacity { NumberAnimation { duration: 400 } }
     }
@@ -266,6 +270,7 @@ Item {
         item.radio = Qt.binding(function() { return Math.max(0, Math.min(root.t.radio, root.t.alto / 2) - root.t.borde) })
         item.desde = Qt.binding(function() { return 0 })
         item.total = Qt.binding(function() { return 0 })
+        if (item.sinAstro !== undefined) item.sinAstro = Qt.binding(function() { return !!root.t.maqueta })
       }
     }
   }

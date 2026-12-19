@@ -24,7 +24,9 @@ Item {
       id: panel
       readonly property bool der: index % 2 === 1
       readonly property bool aba: index > 1
-      readonly property color tono: logo.color(logo.l.colores[index % logo.l.colores.length])
+      // Al cambiar de tema, un momento sin colores: el acento, en vez de «undefined» (aviso de QML).
+      readonly property var lista: (logo.l && logo.l.colores && logo.l.colores.length) ? logo.l.colores : ["acento"]
+      readonly property color tono: logo.color(lista[index % lista.length]) || "#0078D4"
       readonly property real rf: logo.l.fuera * width / 2
       readonly property real rd: logo.l.dentro * width / 2
       readonly property real rl: logo.l.lados * width / 2

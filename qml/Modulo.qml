@@ -350,8 +350,10 @@ Loader {
           }
         }
       }
-      add: Transition { NumberAnimation { property: "scale"; from: 0.4; to: 1; duration: 160; easing.type: Easing.OutBack } }
-      displaced: Transition { NumberAnimation { properties: "x,y"; duration: 160; easing.type: Easing.OutCubic } }
+      // Sin animaciones (ajuste, modo juego o la vista previa de Ajustes, que hace la foto enseguida), sin
+      // transición: antes los programas se quedaban al 40 % en la vista previa.
+      add: Transition { enabled: !!barra.animar; NumberAnimation { property: "scale"; from: 0.4; to: 1; duration: 160; easing.type: Easing.OutBack } }
+      displaced: Transition { enabled: !!barra.animar; NumberAnimation { properties: "x,y"; duration: 160; easing.type: Easing.OutCubic } }
       delegate: Tarea {
         tema: mod.tema
         alto: mod.alto
@@ -1524,15 +1526,19 @@ Loader {
                 + hora.ahora.toLocaleDateString(Qt.locale(), hora.formatoSinDia)
           // La fecha, un paso por debajo de la hora: en el color tenue del tema (en pastilla, sobre el acento).
           color: hora.estilo === "pastilla" || hora.estilo === "windows" ? hora.tinta : mod.c.tenue
-          opacity: mod.tema.maqueta ? 0.75 : 1          // la maqueta: la fecha, más pequeña y algo tenue
+          // La maqueta: la fecha, más pequeña y algo tenue; sobre un paisaje (Pixel, Bosque...), entera, que se lea.
+          opacity: mod.tema.maqueta && !mod.tema.fondoUrl ? 0.75 : 1
           font.features: { "tnum": 1 }
           style: mod.tema.sombraReloj && hora.estilo !== "pastilla" ? Text.Raised : Text.Normal
           styleColor: "#B0000000"
           font.family: hora.letra
           font.bold: false
-          // La fecha, al menos 12 px (bajaba a 10).
-          font.pixelSize: mod.tema.maqueta ? 11 : Math.max(hora.doble ? 11 : 12, Math.round((hora.estilo === "windows" ? 12
+          // La fecha, al menos 12 px (bajaba a 10). El tamaño, aparte: el eje de la letra lo lee sin
+          // pasar por `font` (si no, en vertical, bucle de enlaces en Texto._opsz).
+          readonly property real tamF: mod.tema.maqueta ? 11 : Math.max(hora.doble ? 11 : 12, Math.round((hora.estilo === "windows" ? 12
                                       : Math.max(13, mod.tema.tamano)) * hora.f))
+          font.pixelSize: tamF
+          _opsz: tamF >= 20 ? 36 : tamF > 12 ? 10.5 : 8
         }
       }
       }

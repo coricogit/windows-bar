@@ -616,6 +616,7 @@ class Barra(QObject):
             self._contraste, self._anima_windows, self._escala = sistema_
             self.temaCambio.emit()
             self.ritmoCambio.emit()
+            self.animarCambio.emit()
             self.escalaCambio.emit()
         self._poner_momento(self._que_momento())
         toca = self._tema_que_toca()
@@ -1452,6 +1453,7 @@ class Barra(QObject):
         self.ajustes["animaciones"] = a
         self._guardar()
         self.ritmoCambio.emit()
+        self.animarCambio.emit()
 
     # Milisegundos entre fotogramas de los fondos, y si se mueven.
     def _animaciones(self):
@@ -1478,7 +1480,9 @@ class Barra(QObject):
                           notify=escritorioCambio)
 
     # Falso en modo juego: nada se anima ni se consulta.
-    animar = Property(bool, lambda self: self._animar, notify=animarCambio)
+    # Si se anima: no en pantalla completa (modo juego), ni con «Animaciones: ninguna» o los efectos de
+    # animación apagados en Windows (antes estos dos solo paraban los fondos, no los botones ni los menús).
+    animar = Property(bool, lambda self: self._animar and self._animaciones() != "ninguna", notify=animarCambio)
 
     titulo = Property(str, lambda self: self._titulo, notify=tituloCambio)
     # Reloj vivo: lo que se está descargando o copiando, el que va más despacio
