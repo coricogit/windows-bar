@@ -165,7 +165,7 @@ Row {
         width: Math.max(height, (parent.width - 4) * med.valor / 100)
         radius: height / 2
         color: Qt.rgba(med.tono.r, med.tono.g, med.tono.b, 0.35)
-        Behavior on width { NumberAnimation { duration: 390 } }
+        Behavior on width { NumberAnimation { duration: 300 } }
       }
       Texto { id: letra; anchors.centerIn: parent; text: med.nombre + " " + med.valor + "%"; color: med.c.texto; font.pixelSize: Math.max(9, Math.round((med.tema.tamano - 1) * med.f)); font.variableAxes: ({ "opsz": (Math.max(9, Math.round((med.tema.tamano - 1) * med.f))) >= 20 ? 36 : (Math.max(9, Math.round((med.tema.tamano - 1) * med.f))) > 12 ? 10.5 : 8 }) }
     }

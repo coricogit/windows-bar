@@ -40,7 +40,7 @@ Item {
     anchors { fill: parent; topMargin: margenV; bottomMargin: margenV }
     radius: boton.maqueta ? barra.tema.radioBoton : Math.min(Math.max(barra.tema.radio, barra.tema.radioBoton), 8)
     color: boton.abierto && boton.maqueta ? boton.contenedor : raton.containsMouse ? boton.colores.encima : "transparent"
-    Behavior on color { ColorAnimation { duration: 340; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on color { ColorAnimation { duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
   }
   Onda { anchors.fill: fondoBoton; radius: fondoBoton.radius; pulsado: raton.pressed; color: boton.colores.texto }
   Grid {

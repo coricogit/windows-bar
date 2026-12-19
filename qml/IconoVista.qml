@@ -13,7 +13,7 @@ Item {
   width: lado
   height: lado
   scale: pulsado ? 0.88 : 1
-  Behavior on scale { NumberAnimation { duration: 120 } }
+  Behavior on scale { NumberAnimation { duration: 90 } }
 
   Rectangle {          // la de atrás
     x: 7 * icono.u; y: 1.5 * icono.u

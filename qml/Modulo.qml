@@ -137,7 +137,7 @@ Loader {
         border.width: campo.corto ? 0 : campo.win11 ? 1 : campo.forma !== "campo" ? 0 : 1
         border.color: campo.win11 ? (campo.oscuro ? "#17FFFFFF" : "#0F000000")
                       : raton.containsMouse ? mod.c.acento : mod.c.borde
-        Behavior on color { ColorAnimation { duration: 160 } }
+        Behavior on color { ColorAnimation { duration: 120 } }
         Rectangle {          // Subrayado: solo una raya debajo
           visible: campo.forma === "subrayado" && !campo.corto
           anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 6; rightMargin: 6 }
@@ -159,7 +159,7 @@ Loader {
             sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
             smooth: true
             scale: raton.pressed ? 0.9 : 1
-            Behavior on scale { NumberAnimation { duration: 120 } }
+            Behavior on scale { NumberAnimation { duration: 90 } }
           }
           Texto {
             visible: campo.lupa === ""
@@ -277,7 +277,7 @@ Loader {
         // más oscuro para que se distinga (una marca, no texto: basta 3:1).
         readonly property string tono: mod.tema.prisma ? barra.tonoActivo : ""
         color: tono === "" ? (mod.c.acento_grafico || mod.c.acento) : mod.tema.clara ? Qt.darker(tono, 1.7) : tono
-        Behavior on color { ColorAnimation { duration: 290 } }
+        Behavior on color { ColorAnimation { duration: 220 } }
         // La luz: un halo del mismo color alrededor de la raya (dos capas que se apagan hacia fuera).
         // Late despacio mientras algún programa pide atención; si no, se queda quieto.
         Item {
@@ -295,8 +295,8 @@ Loader {
             running: barra.piden && barra.mover && marca.visible
             loops: Animation.Infinite
             onRunningChanged: if (!running) halo.opacity = 1
-            NumberAnimation { to: 0.25; duration: 1170; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 1; duration: 1170; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 0.25; duration: 900; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine }
           }
         }
       }
@@ -311,17 +311,17 @@ Loader {
         property bool vio: false
         onVisibleChanged: if (visible) Qt.callLater(function() { navi.vio = navi.visible }); else vio = false
         x: a ? a.x : 0
-        Behavior on x { enabled: navi.vio && barra.mover; NumberAnimation { duration: 580; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+        Behavior on x { enabled: navi.vio && barra.mover; NumberAnimation { duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
         width: a ? a.width : 0
         height: 44
         y: a ? a.y + (a.height - height) / 2 : 0
         radius: mod.tema.pixelado ? 0 : mod.tema.radioBoton
         readonly property color k: Qt.lighter(mod.c.acento_grafico || mod.c.acento, 1.0)
         color: mod.tema.id === "original" ? mod.velo(0.12) : Qt.rgba(k.r, k.g, k.b, 0.3)
-        Behavior on color { ColorAnimation { duration: 580 } }
+        Behavior on color { ColorAnimation { duration: 450 } }
         transform: Scale { id: naviEstira; origin.x: navi.width / 2 }
         onAChanged: if (a && barra.animar && barra.mover) estiraNavi.restart()
-        NumberAnimation { id: estiraNavi; target: naviEstira; property: "xScale"; from: 0.25; to: 1; duration: 580
+        NumberAnimation { id: estiraNavi; target: naviEstira; property: "xScale"; from: 0.25; to: 1; duration: 450
                           easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] }
       }
       property real ratonX: -1000          // en el dock: dónde está el ratón, para la lupa
@@ -350,8 +350,8 @@ Loader {
           }
         }
       }
-      add: Transition { NumberAnimation { property: "scale"; from: 0.4; to: 1; duration: 210; easing.type: Easing.OutBack } }
-      displaced: Transition { NumberAnimation { properties: "x,y"; duration: 210; easing.type: Easing.OutCubic } }
+      add: Transition { NumberAnimation { property: "scale"; from: 0.4; to: 1; duration: 160; easing.type: Easing.OutBack } }
+      displaced: Transition { NumberAnimation { properties: "x,y"; duration: 160; easing.type: Easing.OutCubic } }
       delegate: Tarea {
         tema: mod.tema
         alto: mod.alto
@@ -417,11 +417,11 @@ Loader {
       clip: true
       Behavior on height {
         enabled: barra.mover && mod.v
-        NumberAnimation { duration: 290; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
       }
       Behavior on width {
         enabled: barra.mover
-        NumberAnimation { duration: 290; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
       }
 
       Grid {
@@ -436,7 +436,7 @@ Loader {
         bottomPadding: mod.v ? 4 : 0
         opacity: sis.abierto ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { enabled: barra.mover; NumberAnimation { duration: 230 } }
+        Behavior on opacity { enabled: barra.mover; NumberAnimation { duration: 180 } }
         Repeater {
           model: sis.lista
           Medidor {
@@ -458,7 +458,7 @@ Loader {
         spacing: 3
         visible: sis.mini && opacity > 0
         opacity: sis.abierto ? 0 : 1
-        Behavior on opacity { enabled: barra.mover; NumberAnimation { duration: 230 } }
+        Behavior on opacity { enabled: barra.mover; NumberAnimation { duration: 180 } }
         Repeater {
           model: sis.lista
           Rectangle {
@@ -476,7 +476,7 @@ Loader {
               height: Math.max(2, parent.height * Math.min(100, parent.valor) / 100)
               radius: parent.radius
               color: parent.tono
-              Behavior on height { enabled: barra.mover; NumberAnimation { duration: 390 } }
+              Behavior on height { enabled: barra.mover; NumberAnimation { duration: 300 } }
             }
           }
         }
@@ -599,8 +599,8 @@ Loader {
             running: mic.mudo && mic.visible && barra.mover
             loops: Animation.Infinite
             onRunningChanged: if (!running) parent.opacity = 1
-            NumberAnimation { to: 0.45; duration: 910; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 1; duration: 910; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 0.45; duration: 700; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
           }
         }
         Texto {
@@ -772,7 +772,7 @@ Loader {
               onTriggered: actividad.medirMusica() }
       readonly property bool mq: !!mod.tema.maqueta        // las medidas de la maqueta: chip de 40, círculo de 32
       width: hay ? filaAct.implicitWidth + (mini ? (mq ? 8 : 14) : 24) : 0
-      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
       height: mod.alto
       visible: width > 1
       clip: true
@@ -788,13 +788,13 @@ Loader {
         color: zact.containsMouse ? mod.c.encima : mod.velo(actividad.mq ? 0.1 : 0.08)
         border.width: actividad.a.tono === "aviso" || actividad.a.tono === "alerta" ? 1 : 0
         border.color: actividad.marca
-        Behavior on border.color { ColorAnimation { duration: 260 } }
+        Behavior on border.color { ColorAnimation { duration: 200 } }
       }
       Row {
         id: filaAct
         anchors.verticalCenter: parent.verticalCenter
         x: actividad.mini ? (actividad.mq ? 4 : 7) : (actividad.mq ? 4 : 12)
-        Behavior on x { enabled: barra.mover; NumberAnimation { duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+        Behavior on x { enabled: barra.mover; NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
         spacing: actividad.mq ? 8 : 7
         Item {
           visible: true
@@ -878,9 +878,9 @@ Loader {
                 running: punto.visible && barra.animar && barra.mover
                 loops: Animation.Infinite
                 onRunningChanged: if (!running) punto.height = 3
-                PauseAnimation { duration: index * 230 }
-                NumberAnimation { target: punto; property: "height"; to: 11; duration: 720; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
-                NumberAnimation { target: punto; property: "height"; to: 3; duration: 720; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+                PauseAnimation { duration: index * 180 }
+                NumberAnimation { target: punto; property: "height"; to: 11; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+                NumberAnimation { target: punto; property: "height"; to: 3; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
                 PauseAnimation { duration: (2 - index) * 180 }
               }
             }
@@ -905,8 +905,8 @@ Loader {
           onTextChanged: if (visible) entrar(0, 8)
           ParallelAnimation {
             id: animTexto
-            NumberAnimation { target: textoAct; property: "opacity"; to: 1; duration: 390 }
-            NumberAnimation { target: corrTexto; properties: "x,y"; to: 0; duration: 580; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+            NumberAnimation { target: textoAct; property: "opacity"; to: 1; duration: 300 }
+            NumberAnimation { target: corrTexto; properties: "x,y"; to: 0; duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
           }
         }
         Row {             // abierta, con música: pausa y siguiente
@@ -917,10 +917,10 @@ Loader {
           onVisibleChanged: if (visible && barra.animar && barra.mover) { opacity = 0; corrBotones.x = -8; animBotones.restart() }
           SequentialAnimation {
             id: animBotones
-            PauseAnimation { duration: 130 }
+            PauseAnimation { duration: 100 }
             ParallelAnimation {
-              NumberAnimation { target: botonesAct; property: "opacity"; to: 1; duration: 390 }
-              NumberAnimation { target: corrBotones; property: "x"; to: 0; duration: 580; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+              NumberAnimation { target: botonesAct; property: "opacity"; to: 1; duration: 300 }
+              NumberAnimation { target: corrBotones; property: "x"; to: 0; duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
             }
           }
           Repeater {
@@ -1026,8 +1026,8 @@ Loader {
         SequentialAnimation on opacity {
           running: !!crono.c.hecho
           loops: Animation.Infinite
-          NumberAnimation { to: 0.45; duration: 580 }
-          NumberAnimation { to: 1; duration: 580 }
+          NumberAnimation { to: 0.45; duration: 450 }
+          NumberAnimation { to: 1; duration: 450 }
         }
         Row {
           id: cronoFila
@@ -1100,7 +1100,7 @@ Loader {
                                         && (!!barra.cancion.sonando || sobreVivo.hovered) && !!barra.cancion.titulo
       readonly property real natural: conAviso ? filaAviso.implicitWidth + 26 : conMusica ? filaMusica.implicitWidth + 18 : 0
       width: natural
-      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 310; easing.type: Easing.OutCubic } }
+      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
       height: mod.alto
       visible: width > 1
       clip: true
@@ -1118,7 +1118,7 @@ Loader {
         color: zv.containsMouse ? mod.c.encima : mod.tema.capsulas && (mod.tema.forma !== "islas" || !!mod.tema.dock) ? "transparent" : mod.velo(0.08)
         border.width: vivo.conAviso ? 1 : 0
         border.color: vivo.marca
-        Behavior on border.color { ColorAnimation { duration: 260 } }
+        Behavior on border.color { ColorAnimation { duration: 200 } }
         Rectangle {        // lo que le queda al aviso
           id: queda
           visible: vivo.conAviso && (vivo.a.dura || 0) > 0
@@ -1346,7 +1346,7 @@ Loader {
         width: parent.width - 8; height: Math.min(parent.height - 12, Math.round(30 * hora.f))
         radius: mod.tema.pixelado ? 0 : height / 2
         color: hora.encima ? Qt.lighter(mod.c.acento, 1.12) : mod.c.acento
-        Behavior on color { ColorAnimation { duration: 160 } }
+        Behavior on color { ColorAnimation { duration: 120 } }
       }
       // En vertical, con el temporizador o el pomodoro en marcha (Funciones → «Anillo junto a la hora»): un
       // contorno con la forma del botón que se gasta en el sentido de las agujas desde arriba.
@@ -1480,8 +1480,8 @@ Loader {
         SequentialAnimation on opacity {
           running: !!aroDia.c.hecho
           loops: Animation.Infinite
-          NumberAnimation { to: 0.45; duration: 580 }
-          NumberAnimation { to: 1; duration: 580 }
+          NumberAnimation { to: 0.45; duration: 450 }
+          NumberAnimation { to: 1; duration: 450 }
         }
         Aviso { texto: aroDia.cuenta ? (aroDia.c.hecho ? "Hecho" : aroDia.c.fase === "descanso" ? "Descanso" : "Temporizador")
                                         + " · " + (aroDia.c.texto || "") + " · Clic: quitar" : ""; fuente: zAro }
@@ -1665,7 +1665,7 @@ Clic: calendario · Clic central: notificaciones"
         anchors { fill: parent; topMargin: mod.tema.compacto ? 2 : 4; bottomMargin: mod.tema.compacto ? 2 : 4 }
         radius: Math.min(Math.max(mod.tema.radio, mod.tema.radioBoton), 8)
         color: zw.containsMouse ? mod.c.encima : "transparent"
-        Behavior on color { ColorAnimation { duration: 160 } }
+        Behavior on color { ColorAnimation { duration: 120 } }
       }
       Text {
         id: icono

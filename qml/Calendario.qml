@@ -119,8 +119,8 @@ FocusScope {
       border.width: di.hoy && raiz.estilo !== "hora" ? 2 : 0
       border.color: raiz.acento
       scale: lleno ? 1 : 0.92
-      Behavior on scale { enabled: barra.mover; NumberAnimation { duration: 390; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] } }
-      Behavior on color { ColorAnimation { duration: 200 } }
+      Behavior on scale { enabled: barra.mover; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] } }
+      Behavior on color { ColorAnimation { duration: 150 } }
     }
     Onda { anchors.centerIn: parent; width: Math.min(parent.width, parent.height) - 6; height: width; radius: width / 2; pulsado: zd.pressed; color: raiz.tinta }
     Texto {
