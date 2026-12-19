@@ -41,6 +41,9 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **2.3.1**: la barra, tan alta como la de Windows: ocupa sus mismos 48 px (la píldora de 40 y 4 de aire), así
+  las ventanas maximizadas ganan espacio. Los botones, la cápsula del programa activo, la isla y el círculo de la
+  música, a juego.
 - **2.3.0**: **menús de Windows 11 y vidrio de verdad**. Vuelve la píldora (y, si la quieres, el modo islas en
   Ajustes → Barra: el tiempo, tus programas y el estado en tres piezas). El vidrio de Windows difumina de verdad lo
   que hay detrás. La música, en un globo pequeño al pasar el ratón. Inicio, Ajustes rápidos (seis botones, rutinas,

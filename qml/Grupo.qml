@@ -124,7 +124,7 @@ Rectangle {
     visible: grupo.linea && (!grupo.tema.dock || !!grupo.tema.maqueta)
     readonly property bool punto: !!grupo.tema.prisma && !grupo.tema.dock      // en el dock, siempre la raya
     width: punto ? 4 : grupo.v ? grupo.alto * 0.5 : 1
-    height: punto ? 4 : grupo.v ? 1 : grupo.tema.maqueta ? 26 : grupo.alto * 0.5
+    height: punto ? 4 : grupo.v ? 1 : grupo.tema.maqueta ? (grupo.tema.rayaMq || 26) : grupo.alto * 0.5
     radius: punto ? 2 : 0
     x: grupo.v ? (grupo.width - width) / 2 : grupo.tema.maqueta ? -(grupo.tema.separacionZonas || grupo.hueco) / 2 : -grupo.hueco / 2 - (punto ? 1.5 : 0)
     y: grupo.v ? -grupo.hueco / 2 - (punto ? 1.5 : 0) : (grupo.height - height) / 2

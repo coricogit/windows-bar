@@ -36,7 +36,7 @@ Item {
   height: v ? (et.text === "" && glifo === "" ? ancho : fila.implicitHeight + 12) : alto
   Rectangle {
     id: fondoBoton
-    readonly property real margenV: boton.maqueta ? Math.max(0, (boton.height - 44) / 2) : barra.tema.compacto ? 2 : 4
+    readonly property real margenV: boton.maqueta ? Math.max(0, (boton.height - (barra.tema.botonMq || 44)) / 2) : barra.tema.compacto ? 2 : 4
     anchors { fill: parent; topMargin: margenV; bottomMargin: margenV }
     radius: boton.maqueta ? barra.tema.radioBoton : Math.min(Math.max(barra.tema.radio, barra.tema.radioBoton), 8)
     color: boton.abierto && boton.maqueta ? boton.contenedor : raton.containsMouse ? boton.colores.encima : "transparent"
