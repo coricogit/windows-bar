@@ -125,7 +125,9 @@ FocusScope {
     signal pulsar()
     signal abrir()
     height: 60
-    radius: raiz.pil(height)
+    // Material: encendida, la cápsula se vuelve un cuadrado redondeado (y vuelve al apagarla).
+    radius: raiz.t.pixelado ? 0 : encendida ? Math.min(16, raiz.pil(height)) : raiz.pil(height)
+    Behavior on radius { enabled: barra.mover; NumberAnimation { duration: 350; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     color: encendida ? raiz.acento : zt.containsMouse ? raiz.velo(0.14) : raiz.velo(0.08)
     border.width: activeFocus ? 2 : 0
     border.color: raiz.c.texto
@@ -140,6 +142,7 @@ FocusScope {
     Keys.onRightPressed: if (tj.flecha !== "") tj.abrir()
     Behavior on color { ColorAnimation { duration: 140 } }
     MouseArea { id: zt; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tj.pulsar() }
+    Onda { anchors.fill: parent; radius: tj.radius; pulsado: zt.pressed; color: tj.encendida ? raiz.sobreAcento : raiz.c.texto }
     Insignia {
       x: tj.estrecha ? 10 : 12; anchors.verticalCenter: parent.verticalCenter
       glifo: tj.glifo; lado: 30
@@ -203,15 +206,34 @@ FocusScope {
     Item {
       id: pista
       x: 42; width: parent.width - x - 46; height: parent.height
-      Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; radius: 3; color: raiz.velo(0.14) }
-      Rectangle { anchors.verticalCenter: parent.verticalCenter; width: Math.max(6, parent.width * dz.valor / 100); height: 6; radius: 3; color: dz.marca }
-      Rectangle {
+      // Material: pista gruesa en dos tramos (hecho y por hacer) con un hueco a cada lado del tirador, que es una
+      // barrita vertical; al agarrarla se estrecha. El tramo hecho sigue al valor con suavidad.
+      readonly property real px: width * dz.valor / 100
+      readonly property real alto: 16
+      readonly property real hueco: 5
+      readonly property real rad: raiz.t.pixelado ? 0 : alto / 2
+      property real pxVisto: px
+      Behavior on pxVisto { enabled: barra.mover && !zd.pressed; NumberAnimation { duration: 160; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+      Rectangle {          // por hacer
         anchors.verticalCenter: parent.verticalCenter
-        x: parent.width * dz.valor / 100 - width / 2
-        width: zd.pressed || zd.containsMouse || dz.activeFocus ? 18 : 14; height: width; radius: raiz.t.pixelado ? 0 : width / 2
-        color: "#FFFFFF"
-        border.width: dz.activeFocus ? 2 : 1; border.color: dz.activeFocus ? raiz.acento : Qt.rgba(0, 0, 0, 0.25)
-        Behavior on width { NumberAnimation { duration: 90 } }
+        x: Math.min(parent.width, pista.pxVisto + pista.hueco + tirador.width / 2); width: Math.max(0, parent.width - x); height: pista.alto
+        radius: pista.rad; color: raiz.velo(0.14)
+        topLeftRadius: raiz.t.pixelado ? 0 : 3; bottomLeftRadius: raiz.t.pixelado ? 0 : 3
+      }
+      Rectangle {          // hecho
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.max(0, pista.pxVisto - pista.hueco - tirador.width / 2); height: pista.alto
+        radius: pista.rad; color: dz.marca
+        topRightRadius: raiz.t.pixelado ? 0 : 3; bottomRightRadius: raiz.t.pixelado ? 0 : 3
+      }
+      Rectangle {
+        id: tirador
+        anchors.verticalCenter: parent.verticalCenter
+        x: pista.pxVisto - width / 2
+        width: zd.pressed ? 3 : 4; height: 30; radius: raiz.t.pixelado ? 0 : 2
+        color: dz.marca
+        border.width: dz.activeFocus ? 2 : 0; border.color: raiz.c.texto
+        Behavior on width { NumberAnimation { duration: 120 } }
       }
       MouseArea {
         id: zd
@@ -251,6 +273,7 @@ FocusScope {
     Keys.onReturnPressed: fl.pulsar()
     Keys.onSpacePressed: fl.pulsar()
     MouseArea { id: zfl; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: fl.pulsar() }
+    Onda { anchors.fill: parent; radius: parent.radius; pulsado: zfl.pressed; color: raiz.c.texto }
     Insignia { visible: fl.glifo !== ""; x: 8; anchors.verticalCenter: parent.verticalCenter; glifo: fl.glifo; lado: 26
                marca: fl.marcada ? raiz.acento : raiz.c.texto }
     Texto {

@@ -112,17 +112,24 @@ FocusScope {
       anchors.centerIn: parent
       width: Math.min(parent.width, parent.height) - 6; height: width
       radius: raiz.t.pixelado ? 0 : width / 2
+      // Material: el día elegido, relleno del acento (crece un poco al elegirlo); hoy, con un aro.
+      readonly property bool lleno: di.elegido && !di.hoy && raiz.estilo !== "hora"
       color: di.hoy && raiz.estilo === "hora" ? (raiz.pastilla ? raiz.tinta : raiz.acento)
-             : di.elegido && !di.hoy ? raiz.velo(0.14) : zd.containsMouse ? raiz.velo(0.1) : "transparent"
+             : lleno ? raiz.acento : zd.containsMouse ? raiz.velo(0.1) : "transparent"
       border.width: di.hoy && raiz.estilo !== "hora" ? 2 : 0
       border.color: raiz.acento
+      scale: lleno ? 1 : 0.92
+      Behavior on scale { enabled: barra.mover; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] } }
+      Behavior on color { ColorAnimation { duration: 150 } }
     }
+    Onda { anchors.centerIn: parent; width: Math.min(parent.width, parent.height) - 6; height: width; radius: width / 2; pulsado: zd.pressed; color: raiz.tinta }
     Texto {
       anchors.centerIn: parent
       text: di.d.getDate()
       font.pixelSize: 13; font.variableAxes: ({ "opsz": 10.5 })
       font.bold: di.hoy
-      color: di.hoy && raiz.estilo === "hora" ? (raiz.pastilla ? raiz.fondoHora : raiz.sobre(raiz.acento)) : raiz.tinta
+      color: di.hoy && raiz.estilo === "hora" ? (raiz.pastilla ? raiz.fondoHora : raiz.sobre(raiz.acento))
+             : di.elegido && !di.hoy && raiz.estilo !== "hora" ? raiz.sobre(raiz.acento) : raiz.tinta
       opacity: di.fuera ? 0.4 : 1
     }
     Rectangle {

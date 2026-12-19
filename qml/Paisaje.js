@@ -109,12 +109,12 @@ function capas(clave, L, o) {
   }
 
   if (clave === "original") {
-    // Mica: los colores de tu fondo de pantalla, muy difuminados, y un filo de luz arriba.
+    // Mica: los colores de tu fondo de pantalla en dos olas nítidas al pie (2.2: antes, manchas difuminadas),
+    // y un filo de luz arriba.
     var m1 = (o.mica && o.mica[0]) || o.acento || "#3D7BC4", m2 = (o.mica && o.mica[1]) || "#8A5CC0"
     var f = o.clara ? 0.55 : 1
-    C.push({ brillo: [140, 46, 190, 46], color: m1, op: 0.42 * f })
-    C.push({ brillo: [630, 14, 180, 40], color: m2, op: 0.32 * f, dx: dx })
-    C.push({ brillo: [L / 2, 70, 160, 30], color: m1, op: 0.18 * f })
+    relleno("M0 " + ALTO + "V44C" + S(120) + " 34 " + S(230) + " 52 " + S(380) + " 46S" + S(620) + " 36 " + n(L) + " 48V" + ALTO + "Z", m1, 0.26 * f)
+    relleno("M0 " + ALTO + "V54C" + S(160) + " 48 " + S(300) + " 60 " + S(470) + " 52S" + S(680) + " 44 " + n(L) + " 50V" + ALTO + "Z", m2, 0.3 * f)
     trazo("M24 1.2H" + n(L - 24), o.clara ? "#000000" : "#FFFFFF", 1, o.clara ? 0.08 : 0.16)
     calma = 0.3
   } else if (clave === "aurora") {

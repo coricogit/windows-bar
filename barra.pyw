@@ -92,6 +92,17 @@ def anotar_errores():
         pass
 
 
+
+def icono_vacio(b64):
+    """Si los píxeles BGRA en base64 de un icono no dejan ver casi nada (menos de 4 puntos con algo de opacidad)."""
+    try:
+        raw = base64.b64decode(b64 or "")
+    except (ValueError, TypeError):
+        return False
+    if not raw:
+        return True
+    return sum(1 for a in raw[3::4] if a > 24) < 4
+
 class Lista(QAbstractListModel):
     """Lista de diccionarios con clave "key"; solo avisa de lo que cambia."""
 
@@ -2072,8 +2083,9 @@ class Barra(QObject):
             self._tray.pop(m["key"], None)
         else:
             nombre = "tray-" + m["key"]
-            self.almacen.poner_pixeles(nombre, m.pop("pixels"))
-            self._tray[m["key"]] = {**m, "icono": self.almacen.url(nombre)}
+            pix = m.pop("pixels")
+            self.almacen.poner_pixeles(nombre, pix)
+            self._tray[m["key"]] = {**m, "icono": self.almacen.url(nombre), "vacio": icono_vacio(pix)}
         self._poner_bandeja()
 
     @staticmethod
@@ -2089,7 +2101,9 @@ class Barra(QObject):
 
     def _en_bandeja(self):
         """[(clave del icono, sus datos, si está oculto)], los ocultos primero."""
-        out = [(k, v, self._esta_oculto(self._clave_bandeja(v)))
+        # Un icono que llega sin nada que ver (transparente del todo) dejaba un hueco en la barra: va tras
+        # la flecha, donde se ve con el icono del programa.
+        out = [(k, v, self._esta_oculto(self._clave_bandeja(v)) or bool(v.get("vacio")))
                for k, v in self._tray.items() if not v["hidden"] and v["icono"]]
         return sorted(out, key=lambda x: not x[2])
 
@@ -2711,7 +2725,7 @@ class Barra(QObject):
                   {"titulo": "Más", "tipo": "interruptores",
                    "opciones": [marca("Cápsulas: tiempo, bandeja y hora en píldoras", a["capsulas"],
                                       lambda v: self._set_retoque("capsulas", v)),
-                                marca("Compacta: el dock de 40 px, ocupa menos pantalla", a["compacta"],
+                                marca("Compacta: el dock de 44 px, ocupa menos pantalla", a["compacta"],
                                       lambda v: self._set_retoque("compacta", v)),
                                 marca("Logo de Windows de siempre en Inicio", a["logo_windows"],
                                       lambda v: self._set_retoque("logo_windows", v)),

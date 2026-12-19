@@ -446,11 +446,11 @@ LUPA_VALOR = {"no": 0.0, "suave": 0.2, "normal": 0.38, "grande": 0.5}
 
 
 def con_compacta(t, si):
-    """El dock compacto (Barra → «Compacta»): 40 px de alto en vez de 54, iconos de 26 y menos aire.
+    """El dock compacto (Barra → «Compacta»): 44 px de alto en vez de 54, iconos de 28 y menos aire.
     Vale para la píldora y para las islas. La lupa, más corta: no hay sitio para crecer tanto."""
     if not si or not t.get("dock") or t.get("vertical"):
         return t
-    return {**t, "alto": 40, "icono": 26, "relleno": 6, "aire": 4, "separacion": 10, "margen": 4,
+    return {**t, "alto": 44, "icono": 28, "relleno": 7, "aire": 5, "separacion": 12, "margen": 4,
             "lupa": round(t["lupa"] * 0.6, 3), "compactaDock": True,
             "radio": t["radio"] if t["radio"] == 0 else min(max(t["radio"], 14), 20)}
 
