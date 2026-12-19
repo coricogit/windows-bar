@@ -33,7 +33,7 @@ Loader {
         if (b === Qt.LeftButton) { var p = botonInicio.mapToGlobal(width / 2, height / 2); barra.abrir_inicio(p.x, p.y) }
         else barra.accion(b === Qt.RightButton ? "menu_inicio" : "buscador")
       }
-      Logo { anchors.centerIn: parent; tema: mod.tema; encima: botonInicio.encima }
+      Logo { anchors.centerIn: parent; tema: mod.tema; encima: botonInicio.encima; abierto: !!barra.inicioAbierto }
     }
   }
 
@@ -1127,9 +1127,36 @@ Loader {
               x.beginPath(); x.arc(12, 12, 11, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * parte); x.stroke()
             }
           }
+          // 2.2: con música, la portada es un disco redondo que gira despacio mientras suena.
+          Canvas {
+            id: discoAct
+            readonly property string src: actividad.esMusica ? (actividad.a.imagen || "") : ""
+            visible: src !== "" && isImageLoaded(src)
+            anchors.centerIn: parent
+            width: 17; height: 17
+            renderStrategy: Canvas.Cooperative
+            onSrcChanged: { if (src !== "") loadImage(src); requestPaint() }
+            onImageLoaded: requestPaint()
+            onPaint: {
+              var x = getContext("2d")
+              x.reset()
+              if (src === "" || !isImageLoaded(src)) return
+              x.save()
+              x.beginPath(); x.arc(width / 2, height / 2, width / 2, 0, 2 * Math.PI); x.closePath(); x.clip()
+              x.drawImage(src, 0, 0, width, height)
+              x.restore()
+              x.fillStyle = mod.c.fondo                     // el agujerito del disco
+              x.beginPath(); x.arc(width / 2, height / 2, 1.6, 0, 2 * Math.PI); x.fill()
+            }
+            RotationAnimation on rotation {
+              running: discoAct.visible && !!barra.cancion.sonando && barra.animar && barra.mover
+              from: discoAct.rotation; to: discoAct.rotation + 360
+              duration: 8000; loops: Animation.Infinite
+            }
+          }
           Image {
             id: imgAct
-            visible: (actividad.a.imagen || "") !== "" && status === Image.Ready
+            visible: !actividad.esMusica && (actividad.a.imagen || "") !== "" && status === Image.Ready
             anchors.centerIn: parent
             width: actividad.medida || actividad.esMusica ? 15 : 22; height: width
             sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
@@ -1138,7 +1165,7 @@ Loader {
             smooth: true
           }
           Texto {
-            visible: !imgAct.visible
+            visible: !imgAct.visible && !discoAct.visible
             anchors.centerIn: parent
             text: actividad.a.icono || ""
             font.family: "Segoe Fluent Icons"
@@ -1154,18 +1181,26 @@ Loader {
           spacing: 2
           Repeater {
             model: 3
-            Rectangle {
-              readonly property var pasos: [[0.3, 0.8, 0.5, 1], [0.8, 0.4, 1, 0.5], [0.5, 1, 0.3, 0.7]]
+            Rectangle {          // laten uno detrás de otro, sin parar (con la curva enfatizada)
+              id: punto
               anchors.verticalCenter: parent.verticalCenter
-              width: 3
-              height: Math.max(3, Math.round(12 * pasos[actividad.fase % 4][index]))
-              Behavior on height { enabled: barra.mover; NumberAnimation { duration: 240; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+              width: 3; height: 3
               radius: 1.5
               color: actividad.marca
+              SequentialAnimation {
+                running: punto.visible && barra.animar && barra.mover
+                loops: Animation.Infinite
+                onRunningChanged: if (!running) punto.height = 3
+                PauseAnimation { duration: index * 180 }
+                NumberAnimation { target: punto; property: "height"; to: 11; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+                NumberAnimation { target: punto; property: "height"; to: 3; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+                PauseAnimation { duration: (2 - index) * 180 }
+              }
             }
           }
         }
         Texto {
+          id: textoAct
           visible: !actividad.mini
           anchors.verticalCenter: parent.verticalCenter
           text: actividad.a.texto || ""
@@ -1173,10 +1208,34 @@ Loader {
           elide: Text.ElideRight
           font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
           font.bold: false
+          // 2.2: entra deslizándose al abrirse y sube desde abajo cuando cambia (canción nueva...).
+          transform: Translate { id: corrTexto }
+          function entrar(dx, dy) {
+            if (!barra.animar || !barra.mover) return
+            corrTexto.x = dx; corrTexto.y = dy; textoAct.opacity = 0; animTexto.restart()
+          }
+          onVisibleChanged: if (visible) entrar(-8, 0)
+          onTextChanged: if (visible) entrar(0, 8)
+          ParallelAnimation {
+            id: animTexto
+            NumberAnimation { target: textoAct; property: "opacity"; to: 1; duration: 300 }
+            NumberAnimation { target: corrTexto; properties: "x,y"; to: 0; duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+          }
         }
         Row {             // abierta, con música: pausa y siguiente
+          id: botonesAct
           visible: actividad.esMusica && !actividad.mini
           anchors.verticalCenter: parent.verticalCenter
+          transform: Translate { id: corrBotones }
+          onVisibleChanged: if (visible && barra.animar && barra.mover) { opacity = 0; corrBotones.x = -8; animBotones.restart() }
+          SequentialAnimation {
+            id: animBotones
+            PauseAnimation { duration: 100 }
+            ParallelAnimation {
+              NumberAnimation { target: botonesAct; property: "opacity"; to: 1; duration: 300 }
+              NumberAnimation { target: corrBotones; property: "x"; to: 0; duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+            }
+          }
           Repeater {
             model: [["pausa", barra.cancion.sonando ? "\uE769" : "\uE768", "Pausa o seguir"], ["siguiente", "\uE893", "Siguiente"]]
             Rectangle {

@@ -387,6 +387,7 @@ class Barra(QObject):
     momentoCambio = Signal()
     ritmoCambio = Signal()
     bandejaCambio = Signal()
+    inicioCambio = Signal()
     seleccionCambio = Signal()
     tiempoCambio = Signal()
     actividadesCambio = Signal()
@@ -1873,7 +1874,7 @@ class Barra(QObject):
         ancho = pantalla.geometry().width() - 24 - (self.alto() if self._get_tema()["vertical"] else 0)
         partes = (f.get("icono") or "").split("/")           # image://iconos/<nombre>/<revisión>
         icono = self.almacen.get(partes[3]) if len(partes) >= 5 else None
-        self.previa.mostrar(clave, ventanas, self.sitio(x, y), ancho, self._get_tema(), f.get("exe") or "",
+        self.previa.mostrar(clave, ventanas, self.sitio(x, y), ancho, {**self._get_tema(), "animar": self._animar}, f.get("exe") or "",
                             icono, self.esquinas_menus())
 
     def _musica_de(self, exe):
@@ -2309,6 +2310,15 @@ class Barra(QObject):
 
     # ----- el menú Inicio de la barra (barra/inicio.py, qml/Inicio.qml) -----
     @Slot(float, float)
+    def _inicio_abierto(self, si):
+        if si != self._con_inicio:
+            self._con_inicio = si
+            self.inicioCambio.emit()
+
+    _con_inicio = False
+    # Inicio abierto: el logo de la barra se queda algo encogido (2.2, como un botón pulsado de Material).
+    inicioAbierto = Property(bool, lambda self: self._con_inicio, notify=inicioCambio)
+
     def abrir_inicio(self, x, y):
         """Clic en Inicio: el menú de la barra (Funciones → Botón Inicio) o el de Windows."""
         self._donde_inicio = (x, y)
@@ -2321,6 +2331,7 @@ class Barra(QObject):
                 self._inicio_datos = menu_inicio.Inicio(self)
                 self._inicio = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "Inicio.qml"),
                                                    {"barra": self, "inicio": self._inicio_datos}, "Inicio")
+                self._inicio.abiertaCambio.connect(self._inicio_abierto)
             if self._inicio.visible() or time.monotonic() - self._inicio.cerrado < 0.3:
                 self._inicio.ocultar()
                 return

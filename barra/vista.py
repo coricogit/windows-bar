@@ -12,7 +12,7 @@ ratón y la X y la chincheta en su círculo."""
 import ctypes
 from ctypes import wintypes as w
 
-from PySide6.QtCore import QPointF, QRect, QRectF, Qt, QTimer
+from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
@@ -190,7 +190,21 @@ class Vista(QWidget):
         con_filas = bool(self._tarjetas) and self._tarjetas[0].height() > CABEZA
         self._fila = extra - mus if con_filas else 0
         self._mus = mus if con_filas else 0
-        self.setGeometry(QRect(*poner(ancho, alto), ancho, alto))
+        x, y = poner(ancho, alto)
+        nueva = not self.isVisible()
+        self.setGeometry(QRect(x, y, ancho, alto))
+        if nueva and tema.get("animar", True) is not False:
+            # 2.2: al aparecer sube un poco desde la barra (las miniaturas de Windows van pegadas a la ventana).
+            dx, dy = {"arriba": (0, -10), "izquierda": (-10, 0), "derecha": (10, 0)}.get(tema.get("lado"), (0, 10))
+            self._entra = QPropertyAnimation(self, b"pos", self)
+            self._entra.setStartValue(QPoint(x + dx, y + dy))
+            self._entra.setEndValue(QPoint(x, y))
+            self._entra.setDuration(350)
+            curva = QEasingCurve(QEasingCurve.Type.BezierSpline)
+            curva.addCubicBezierSegment(QPointF(0.05, 0.7), QPointF(0.1, 1.0), QPointF(1.0, 1.0))
+            self._entra.setEasingCurve(curva)
+            self.move(x + dx, y + dy)
+            self._entra.start()
         self.show()
         win.esquinas(int(self.winId()), esquinas)
         r = self.devicePixelRatioF()

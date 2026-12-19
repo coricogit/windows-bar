@@ -178,6 +178,15 @@ FocusScope {
       }
     }
 
+    Rectangle {          // 2.2: la cápsula de la categoría elegida; se desliza de una a otra
+      readonly property Item hacia: repCategorias.count > 0 ? repCategorias.itemAt(Math.min(raiz.cat, repCategorias.count - 1)) : null
+      visible: hacia !== null
+      x: categorias.x; y: categorias.y + (hacia ? hacia.y : 0)
+      width: categorias.width; height: hacia ? hacia.height : 0
+      radius: height / 2
+      color: raiz.c.acentoSuave || raiz.c.tarjetaEncima
+      Behavior on y { NumberAnimation { duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    }
     Column {
       id: categorias
       y: cajaBuscar.height + Math.round(10 * esc)

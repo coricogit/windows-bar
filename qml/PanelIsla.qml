@@ -64,6 +64,7 @@ FocusScope {
   }
   Column {
     id: lista
+    objectName: "escalon"
     x: 12; y: cabeza.y + cabeza.height + 6
     width: parent.width - 24
     spacing: 6

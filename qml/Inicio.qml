@@ -98,6 +98,7 @@ FocusScope {
 
   Column {
     id: cuerpo
+    objectName: "escalon"          // 2.2: sus filas entran escalonadas (barra/emergente.py)
     x: 16; y: 16
     width: raiz.width - 32
     spacing: 12

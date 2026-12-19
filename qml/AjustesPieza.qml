@@ -149,7 +149,7 @@ FocusScope {
     radius: forma === "opcion" || forma === "categoria" || forma === "boton" ? height / 2 : Math.round(12 * esc)
     // Sin bordes: la opción elegida se rellena del acento (y lleva ✓); la categoría elegida, una cápsula
     // del acento suave (la de Material).
-    color: forma === "categoria" ? (pieza.elegido ? (pieza.c.acentoSuave || pieza.c.tarjetaEncima) : pieza.encima ? pieza.c.tarjetaEncima : "transparent")
+    color: forma === "categoria" ? (pieza.elegido ? "transparent" : pieza.encima ? pieza.c.tarjetaEncima : "transparent")   // la elegida: la cápsula que se desliza (Ajustes.qml)
            : forma === "interruptor" ? (pieza.encima ? pieza.c.tarjetaEncima : pieza.fondoPropio ? pieza.c.tarjeta : "transparent")
            : pieza.destacado || (forma === "opcion" && pieza.elegido) ? pieza.c.acento
            : pieza.encima ? pieza.c.tarjetaEncima : pieza.c.hueco
