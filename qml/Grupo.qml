@@ -66,7 +66,7 @@ Rectangle {
   color: isla && !tema.acrilico ? tema.colores.isla : "transparent"      // con acrílico, lo pinta él
   border.width: isla ? tema.borde : 0
   border.color: tema.colores.borde
-  Behavior on color { ColorAnimation { duration: 350 } }
+  Behavior on color { ColorAnimation { duration: 460 } }
 
   // Translúcida: lo de detrás, muy difuminado (barra/vidrio.py, Acrilico).
   Acrilico {

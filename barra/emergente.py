@@ -19,10 +19,10 @@ SUELTA_MS = 120_000
 # Al abrirse, crece desde la barra como los menús de Material: la curva «enfatizada que frena».
 # 2.2: además sube desde la barra (SUBE px), y lo de dentro entra escalonado (ESCALON ms entre fila y
 # fila); al cerrarse baja un poco y se desvanece con la «enfatizada que acelera» (SALE_MS).
-ENTRA_MS = 450
-SALE_MS = 200
+ENTRA_MS = 590
+SALE_MS = 260
 SUBE = 18
-ESCALON = 35
+ESCALON = 45
 ESCALONES = 8
 DIRECCION = {"abajo": (0, 1), "arriba": (0, -1), "izquierda": (-1, 0), "derecha": (1, 0)}
 DESDE = {"abajo": 7, "arriba": 1, "izquierda": 3, "derecha": 5}        # Item.Bottom, Top, Left, Right
@@ -142,7 +142,7 @@ class Emergente(QObject):
         o.setProperty("transformOrigin", DESDE.get(lado, 7))
         dx, dy = DIRECCION.get(lado, (0, 1))
         g = QParallelAnimationGroup(self)
-        for prop, desde, hasta, ms in ((b"opacity", 0.0, 1.0, 200), (b"scale", 0.95, 1.0, ENTRA_MS),
+        for prop, desde, hasta, ms in ((b"opacity", 0.0, 1.0, 260), (b"scale", 0.95, 1.0, ENTRA_MS),
                                        (b"x", dx * SUBE, 0.0, ENTRA_MS), (b"y", dy * SUBE, 0.0, ENTRA_MS)):
             a = QPropertyAnimation(o, prop, g)
             a.setStartValue(desde)
@@ -153,11 +153,11 @@ class Emergente(QObject):
         for i, h in enumerate(_filas(o)):          # cada fila aparece un poco después de la anterior
             h.setProperty("opacity", 0.0)
             s = QSequentialAnimationGroup(g)
-            s.addPause(50 + i * ESCALON)
+            s.addPause(65 + i * ESCALON)
             a = QPropertyAnimation(h, b"opacity", s)
             a.setStartValue(0.0)
             a.setEndValue(1.0)
-            a.setDuration(400)
+            a.setDuration(520)
             a.setEasingCurve(curva_material())
             s.addAnimation(a)
             g.addAnimation(s)

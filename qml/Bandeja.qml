@@ -99,7 +99,7 @@ FocusScope {
         color: encima ? raiz.velo(0.14) : "transparent"
         border.width: encima && raiz.activeFocus ? 1 : 0
         border.color: raiz.acento
-        Behavior on color { ColorAnimation { duration: 100 } }
+        Behavior on color { ColorAnimation { duration: 130 } }
         Accessible.role: Accessible.Button
         Accessible.name: modelData.tip
         Accessible.onPressAction: barra.pulsar_bandeja_arriba(modelData.key, "izquierdo")
@@ -118,7 +118,7 @@ FocusScope {
           smooth: !raiz.t.pixelado; mipmap: !raiz.t.pixelado
           cache: false
           scale: celda.encima ? 1.08 : 1
-          Behavior on scale { NumberAnimation { duration: 100 } }
+          Behavior on scale { NumberAnimation { duration: 130 } }
         }
         MouseArea {
           anchors.fill: parent

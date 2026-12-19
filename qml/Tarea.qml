@@ -79,11 +79,11 @@ Item {
            : "transparent"
     border.width: tarea.elegida ? 2 : 0        // elegida con el teclado
     border.color: tarea.c.acento
-    Behavior on color { ColorAnimation { duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on color { ColorAnimation { duration: 340; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     // 2.2: al pasar a ser la activa, la píldora sale estirándose desde el centro (Material).
     transform: Scale { id: estira; origin.x: fondoTarea.width / 2; origin.y: fondoTarea.height / 2 }
     id: fondoTarea
-    NumberAnimation { id: animEstira; target: estira; property: "xScale"; from: 0.25; to: 1; duration: 450
+    NumberAnimation { id: animEstira; target: estira; property: "xScale"; from: 0.25; to: 1; duration: 580
                       easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] }
     Connections {
       target: tarea
@@ -108,8 +108,8 @@ Item {
     SequentialAnimation on opacity {
       running: llama.visible && barra.animar
       loops: 4
-      NumberAnimation { to: 0.85; duration: 450; easing.type: Easing.InOutSine }
-      NumberAnimation { to: 0.35; duration: 450; easing.type: Easing.InOutSine }
+      NumberAnimation { to: 0.85; duration: 580; easing.type: Easing.InOutSine }
+      NumberAnimation { to: 0.35; duration: 580; easing.type: Easing.InOutSine }
       onFinished: llama.opacity = 0.55
     }
   }
@@ -168,8 +168,8 @@ Item {
       readonly property real d: tarea.tema.dock && raton.containsMouse && !raton.pressed && barra.animar ? 2 : 0
       x: !tarea.v ? 0 : tarea.tema.lado === "izquierda" ? d : -d
       y: tarea.v ? 0 : tarea.tema.lado === "arriba" ? d : -d
-      Behavior on x { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
-      Behavior on y { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+      Behavior on x { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+      Behavior on y { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     }
   }
   // La marca del programa, dentro de la esquina de abajo a la derecha del icono como en Windows, con un
@@ -239,8 +239,8 @@ Item {
       color: !indicador.resaltada ? tarea.c.tenue
              : tono !== "" ? (tarea.tema.clara ? Qt.darker(tono, 1.7) : tono)
              : (tarea.c.acento_grafico || tarea.c.acento)      // una marca, no texto: basta 3:1 (temas.con_accesible)
-      Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-      Behavior on color { ColorAnimation { duration: 140 } }
+      Behavior on width { NumberAnimation { duration: 210; easing.type: Easing.OutCubic } }
+      Behavior on color { ColorAnimation { duration: 180 } }
     }
   }
   Rectangle {
@@ -292,12 +292,12 @@ Item {
       height: parent.height
       radius: tarea.tema.pixelado ? 0 : height / 2
       color: barrita.color
-      Behavior on width { enabled: barra.mover && !lleno.sinMedida; NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+      Behavior on width { enabled: barra.mover && !lleno.sinMedida; NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
       SequentialAnimation on ida {
         running: barrita.visible && lleno.sinMedida && barra.mover
         loops: Animation.Infinite
-        NumberAnimation { from: 0; to: 1; duration: 900; easing.type: Easing.InOutSine }
-        NumberAnimation { from: 1; to: 0; duration: 900; easing.type: Easing.InOutSine }
+        NumberAnimation { from: 0; to: 1; duration: 1170; easing.type: Easing.InOutSine }
+        NumberAnimation { from: 1; to: 0; duration: 1170; easing.type: Easing.InOutSine }
       }
     }
   }

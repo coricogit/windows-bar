@@ -62,7 +62,7 @@ Item {
     return -1
   }
   property real huecoIsla: t.compactaDock ? (cerca ? 4 : 10) : (cerca ? 6 : 16)
-  Behavior on huecoIsla { enabled: barra.animar; NumberAnimation { duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+  Behavior on huecoIsla { enabled: barra.animar; NumberAnimation { duration: 580; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
   readonly property real radioIsla: Math.min(t.radio, t.alto / 2)
   // Hacia dónde sube una isla: lejos del borde de la pantalla.
   readonly property point alzado: t.lado === "arriba" ? Qt.point(0, 3) : t.lado === "izquierda" ? Qt.point(3, 0)
@@ -90,11 +90,11 @@ Item {
   // Lo que sale de la ventana no se ve y, transparente, deja pasar los clics.
   readonly property bool escondida: typeof oculta !== "undefined" && oculta
   property real fuera: escondida ? (v ? width : height) : 0
-  Behavior on fuera { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
+  Behavior on fuera { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
   Rectangle {
     id: raya
     opacity: root.escondida ? 0.75 : 0
-    Behavior on opacity { NumberAnimation { duration: 190 } }
+    Behavior on opacity { NumberAnimation { duration: 250 } }
     visible: opacity > 0
     color: root.c.acento
     radius: 1.5
@@ -142,9 +142,9 @@ Item {
     gradient: Gradient {
       // Con acrílico, el relleno lo pinta él (si no, el color saldría dos veces).
       GradientStop { position: 0; color: root.islas || root.t.acrilico ? "transparent" : root.c.fondo2
-        Behavior on color { ColorAnimation { duration: 350 } } }
+        Behavior on color { ColorAnimation { duration: 460 } } }
       GradientStop { position: 1; color: root.islas || root.t.acrilico ? "transparent" : root.c.fondo
-        Behavior on color { ColorAnimation { duration: 350 } } }
+        Behavior on color { ColorAnimation { duration: 460 } } }
     }
     // Translúcida: lo de detrás, muy difuminado (el relleno lo pinta el acrílico).
     Acrilico {
@@ -161,7 +161,7 @@ Item {
       // Flotante: el paisaje no asoma por las esquinas redondeadas.
       onLoaded: item.radio = Qt.binding(function() { return root.islas ? 0 : Math.max(0, root.t.radio - root.t.borde) })
       opacity: (status === Loader.Ready ? 1 : 0) * root.tenueAdorno
-      Behavior on opacity { NumberAnimation { duration: 400 } }
+      Behavior on opacity { NumberAnimation { duration: 520 } }
     }
   }
 
@@ -215,7 +215,7 @@ Item {
     color: root.t.acrilico ? "transparent" : root.c.isla      // con acrílico, lo pinta él
     border.width: root.t.borde
     border.color: root.c.borde
-    Behavior on color { ColorAnimation { duration: 350 } }
+    Behavior on color { ColorAnimation { duration: 460 } }
     Acrilico {
       visible: !!root.t.acrilico && isla.visible
       anchors { fill: parent; margins: root.t.borde }
@@ -299,7 +299,7 @@ Item {
     tema: root.t
     // Islas: sube con su pieza cuando el ratón está encima.
     property real sube: root.islaSobre === 0 ? 1 : 0
-    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 390; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     transform: Translate { x: root.alzado.x * izquierda.sube; y: root.alzado.y * izquierda.sube }
     alto: root.altoUtil
     // Con las ventanas aquí, todas las que dejen sitio a lo imprescindible.
@@ -318,7 +318,7 @@ Item {
     tema: root.t
     // Islas: sube con su pieza cuando el ratón está encima.
     property real sube: root.islaSobre === 2 ? 1 : 0
-    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 390; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     transform: Translate { x: root.alzado.x * derecha.sube; y: root.alzado.y * derecha.sube }
     lineaAntes: izquierda.mio > 0 || centro.mio > 0
     alto: root.altoUtil
@@ -336,7 +336,7 @@ Item {
     tema: root.t
     // Islas: sube con su pieza cuando el ratón está encima.
     property real sube: root.islaSobre === 1 ? 1 : 0
-    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 390; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     transform: Translate { x: root.alzado.x * centro.sube; y: root.alzado.y * centro.sube }
     lineaAntes: izquierda.mio > 0
     alto: root.altoUtil

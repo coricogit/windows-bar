@@ -155,7 +155,7 @@ FocusScope {
            : pieza.encima ? pieza.c.tarjetaEncima : pieza.c.hueco
     border.width: pieza.peligro ? 1 : 0
     border.color: pieza.c.alerta || "#FF8A80"
-    Behavior on color { ColorAnimation { duration: 220; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on color { ColorAnimation { duration: 290; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
   }
   Onda { visible: forma !== "baldosa"; anchors.fill: parent; radius: fondoPieza.radius; pulsado: raton.pressed; color: pieza.c.texto || "#FFFFFF" }
   Rectangle {          // (2.2: sin la raya de Windows; la cápsula ya dice cuál es)
@@ -177,15 +177,15 @@ FocusScope {
     width: Math.round(46 * esc); height: Math.round(26 * esc); radius: height / 2
     color: pieza.elegido ? pieza.c.acento : "transparent"
     border.width: pieza.elegido ? 0 : 2; border.color: pieza.c.tenue
-    Behavior on color { ColorAnimation { duration: 200 } }
+    Behavior on color { ColorAnimation { duration: 260 } }
     Rectangle {
       readonly property real t: Math.round((pieza.elegido ? 18 : raton.pressed ? 16 : 12) * esc)
       width: t; height: t; radius: t / 2
       anchors.verticalCenter: parent.verticalCenter
       x: pieza.elegido ? parent.width - width - Math.round(4 * esc) : Math.round(7 * esc)
       color: pieza.elegido ? pieza.c.sobreAcento : pieza.c.tenue
-      Behavior on x { NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
-      Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+      Behavior on x { NumberAnimation { duration: 390; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+      Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     }
   }
   // Categoría: icono a la izquierda y el nombre al lado.

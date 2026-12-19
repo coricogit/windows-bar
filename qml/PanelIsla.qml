@@ -176,7 +176,7 @@ FocusScope {
             width: parent.width; height: tarjeta.musica ? 6 : 4; radius: height / 2
             color: raiz.velo(0.16)
             Rectangle { id: hecho; width: parent.width * Math.max(0, Math.min(1, parent.llena)); height: parent.height; radius: height / 2; color: tarjeta.marca
-                        Behavior on width { enabled: barra.mover; NumberAnimation { duration: 900; easing.type: Easing.Linear } } }
+                        Behavior on width { enabled: barra.mover; NumberAnimation { duration: 1170; easing.type: Easing.Linear } } }
             Rectangle { visible: tarjeta.musica; x: hecho.width - width / 2; anchors.verticalCenter: parent.verticalCenter
                         width: 12; height: 12; radius: 6; color: tarjeta.marca }
           }
@@ -201,7 +201,7 @@ FocusScope {
               readonly property bool principal: (!glifo && index === 0) || play
               width: play ? 44 : glifo ? 32 : tb.implicitWidth + 22; height: play ? 44 : 32
               radius: raiz.t.pixelado ? 0 : play ? (barra.cancion.sonando ? 12 : 22) : 16
-              Behavior on radius { enabled: barra.mover; NumberAnimation { duration: 350; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+              Behavior on radius { enabled: barra.mover; NumberAnimation { duration: 460; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
               anchors.verticalCenter: parent.verticalCenter
               color: principal ? (zb.containsMouse ? Qt.lighter(tarjeta.marca, 1.1) : tarjeta.marca)
                      : zb.containsMouse || activeFocus ? raiz.velo(0.16) : glifo ? "transparent" : raiz.velo(0.09)

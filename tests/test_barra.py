@@ -2339,3 +2339,28 @@ class FuncionesDelRediseno(unittest.TestCase):
         self.assertLessEqual(t["icono"] * (1 + temas.LUPA_VALOR["grande"]), t["alto"])
         a = ajustes.normalizar({"lupa": "enorme"}, temas.cargar(), temas.FORMATOS)
         self.assertEqual(a["lupa"], "normal")
+
+
+class SlotsDeQml(unittest.TestCase):
+    def test_lo_que_llama_el_qml_es_slot(self):
+        """QML solo puede llamar a los métodos con @Slot: en 2.2.0 el de abrir_inicio quedó encima de otra
+        función y el botón Inicio dejó de abrir el menú."""
+        import glob
+        import re
+        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        llamados = set()
+        for f in glob.glob(os.path.join(raiz, "qml", "*.qml")):
+            with open(f, encoding="utf-8") as h:
+                llamados |= set(re.findall(r"\bbarra\.([a-z_]\w*)\s*\(", h.read()))
+        with open(os.path.join(raiz, "barra.pyw"), encoding="utf-8") as h:
+            lineas = h.read().split("\n")
+        con_slot, sin_slot = set(), set()
+        for i, l in enumerate(lineas):
+            m = re.match(r"    def (\w+)\(", l)
+            if m:
+                j = i - 1
+                while lineas[j].strip().startswith("@") and not lineas[j].strip().startswith("@Slot"):
+                    j -= 1
+                (con_slot if lineas[j].strip().startswith("@Slot") else sin_slot).add(m.group(1))
+        self.assertIn("abrir_inicio", llamados)
+        self.assertEqual(sorted(n for n in llamados if n in sin_slot and n not in con_slot), [])

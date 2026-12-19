@@ -106,7 +106,7 @@ FocusScope {
     color: llena ? marca : Qt.rgba(marca.r, marca.g, marca.b, 0.16)
     border.width: llena ? 0 : 1
     border.color: Qt.rgba(marca.r, marca.g, marca.b, 0.22)
-    Behavior on color { ColorAnimation { duration: 140 } }
+    Behavior on color { ColorAnimation { duration: 180 } }
     Text {
       anchors.centerIn: parent
       text: ins.glifo
@@ -129,7 +129,7 @@ FocusScope {
     height: 60
     // Material: encendida, la cápsula se vuelve un cuadrado redondeado (y vuelve al apagarla).
     radius: raiz.t.pixelado ? 0 : encendida ? Math.min(16, raiz.pil(height)) : raiz.pil(height)
-    Behavior on radius { enabled: barra.mover; NumberAnimation { duration: 350; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on radius { enabled: barra.mover; NumberAnimation { duration: 460; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     color: encendida ? raiz.acento : zt.containsMouse ? raiz.velo(0.14) : raiz.velo(0.08)
     border.width: activeFocus ? 2 : 0
     border.color: raiz.c.texto
@@ -142,7 +142,7 @@ FocusScope {
     Keys.onReturnPressed: tj.pulsar()
     Keys.onSpacePressed: tj.pulsar()
     Keys.onRightPressed: if (tj.flecha !== "") tj.abrir()
-    Behavior on color { ColorAnimation { duration: 140 } }
+    Behavior on color { ColorAnimation { duration: 180 } }
     MouseArea { id: zt; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tj.pulsar() }
     Onda { anchors.fill: parent; radius: tj.radius; pulsado: zt.pressed; color: tj.encendida ? raiz.sobreAcento : raiz.c.texto }
     Insignia {
@@ -195,7 +195,7 @@ FocusScope {
     Keys.onRightPressed: dz.mover(Math.min(100, valor + 5))
     readonly property real rad: raiz.t.pixelado ? 0 : height / 2
     property real visto: valor
-    Behavior on visto { enabled: barra.mover && !zd.pressed; NumberAnimation { duration: 220; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on visto { enabled: barra.mover && !zd.pressed; NumberAnimation { duration: 290; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     Rectangle {
       id: pista
       anchors.fill: parent
@@ -285,7 +285,7 @@ FocusScope {
         anchors.verticalCenter: parent.verticalCenter
         x: fl.encendida ? parent.width - width - 4 : 4
         color: fl.encendida ? raiz.sobreAcento : raiz.c.tenue
-        Behavior on x { NumberAnimation { duration: 120 } }
+        Behavior on x { NumberAnimation { duration: 160 } }
       }
     }
   }
@@ -419,7 +419,7 @@ FocusScope {
           width: (cuerpo.width - 6) / 4; height: 32
           radius: raiz.pil(height)
           color: elegida ? Qt.rgba(raiz.acento.r, raiz.acento.g, raiz.acento.b, 0.22) : zp.containsMouse || activeFocus ? raiz.velo(0.1) : "transparent"
-          Behavior on color { ColorAnimation { duration: 120 } }
+          Behavior on color { ColorAnimation { duration: 160 } }
           border.width: activeFocus ? 2 : 0; border.color: raiz.c.texto
           activeFocusOnTab: true
           Accessible.role: Accessible.PageTab
@@ -528,7 +528,7 @@ FocusScope {
           anchors.verticalCenter: parent.verticalCenter
           x: raiz.m.turbo ? parent.width - width - 4 : 4
           color: raiz.m.turbo ? "#FFFFFF" : raiz.c.tenue
-          Behavior on x { NumberAnimation { duration: 120 } }
+          Behavior on x { NumberAnimation { duration: 160 } }
         }
         MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: modos.alternar_turbo() }
       }
@@ -706,9 +706,9 @@ FocusScope {
           readonly property bool activa: raiz.rutina === modelData[0]
           width: (cuerpo.width - 16) / 3; height: 56
           radius: raiz.t.pixelado ? 0 : activa ? 14 : height / 2
-          Behavior on radius { enabled: barra.mover; NumberAnimation { duration: 350; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+          Behavior on radius { enabled: barra.mover; NumberAnimation { duration: 460; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
           color: activa ? raiz.acento : zru.containsMouse ? raiz.velo(0.14) : raiz.velo(0.08)
-          Behavior on color { ColorAnimation { duration: 200 } }
+          Behavior on color { ColorAnimation { duration: 260 } }
           Accessible.role: Accessible.Button
           Accessible.name: "Rutina " + modelData[2]
           Accessible.onPressAction: ru.poner()
@@ -923,7 +923,7 @@ FocusScope {
       // Sin temporizador, una franja baja (lo de hoy ya va abajo, en HOY); con él, la cuenta en grande.
       width: parent.width; height: cu.texto ? 92 : 50; radius: raiz.pil(height)
       color: raiz.velo(0.07)
-      Behavior on height { enabled: barra.mover; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+      Behavior on height { enabled: barra.mover; NumberAnimation { duration: 210; easing.type: Easing.OutCubic } }
       Column {
         anchors.centerIn: parent
         spacing: parent.cu.texto ? 2 : 0

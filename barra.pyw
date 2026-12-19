@@ -2341,7 +2341,6 @@ class Barra(QObject):
             self._empezar_cuenta(int(minutos) * 60)
 
     # ----- el menú Inicio de la barra (barra/inicio.py, qml/Inicio.qml) -----
-    @Slot(float, float)
     def _inicio_abierto(self, si):
         if si != self._con_inicio:
             self._con_inicio = si
@@ -2362,6 +2361,7 @@ class Barra(QObject):
 
     abiertos = Property("QVariantList", lambda self: sorted(self._abiertos), notify=abiertosCambio)
 
+    @Slot(float, float)
     def abrir_inicio(self, x, y):
         """Clic en Inicio: el menú de la barra (Funciones → Botón Inicio) o el de Windows."""
         self._donde_inicio = (x, y)
@@ -2787,6 +2787,9 @@ class Barra(QObject):
             return out
 
         con_windows = arranque.activo()
+        # 2.2: con la maqueta (barra abajo o arriba) no se ven las opciones que ella pisa: la lupa, las cápsulas,
+        # la compacta, las islas, la raya, el tiempo, los medidores, la vista de tareas y el anillo de la hora.
+        maqueta = bool(t.get("maqueta"))
         # Un solo diseño, el de Windows 11 (su modo claro u oscuro y su acento): aquí solo la forma y la transparencia.
         barra_ = [{"titulo": "Posición", "tipo": "posicion",
                    "opciones": [op(n, k == a["posicion"], lambda k=k: self._set_posicion(k), muestra=k) for k, n in sitio.LADOS.items()]},
@@ -2797,9 +2800,10 @@ class Barra(QObject):
                    "opciones": [marca("Automática: opaca con una ventana maximizada delante", a["transparencia_auto"],
                                       lambda v: self._set_retoque("transparencia_auto", v)),
                                 marca("Difuminar lo de detrás (acrílico)", a["acrilico"], lambda v: self._set_retoque("acrilico", v))]},
-                  {"titulo": "Lupa", "tipo": "opciones",
-                   "ayuda": "Cuánto crecen los iconos del dock al pasar el ratón.",
-                   "opciones": chips(temas.LUPAS, a["lupa"], lambda k: self._set_retoque("lupa", k))},
+                  *([] if maqueta else
+                    [{"titulo": "Lupa", "tipo": "opciones",
+                      "ayuda": "Cuánto crecen los iconos del dock al pasar el ratón.",
+                      "opciones": chips(temas.LUPAS, a["lupa"], lambda k: self._set_retoque("lupa", k))}]),
                   {"titulo": "Animaciones", "tipo": "opciones",
                    "ayuda": "" if self._anima_windows else "Windows tiene apagados los efectos de animación: la barra no anima nada.",
                    "opciones": chips(temas.ANIMACIONES, a["animaciones"], self._set_animaciones)},
@@ -2808,25 +2812,29 @@ class Barra(QObject):
                    "opciones": [op("Siempre a la vista", not a["esconder"], lambda: self._set_esconder(False)),
                                 op("Se esconde sola", a["esconder"], lambda: self._set_esconder(True))]},
                   {"titulo": "Más", "tipo": "interruptores",
-                   "opciones": [marca("Cápsulas: tiempo, bandeja y hora en píldoras", a["capsulas"],
-                                      lambda v: self._set_retoque("capsulas", v)),
-                                marca("Compacta: el dock de 52 px, ocupa menos pantalla", a["compacta"],
-                                      lambda v: self._set_retoque("compacta", v)),
+                   "opciones": [*([] if maqueta else
+                                  [marca("Cápsulas: tiempo, bandeja y hora en píldoras", a["capsulas"],
+                                         lambda v: self._set_retoque("capsulas", v)),
+                                   marca("Compacta: el dock de 52 px, ocupa menos pantalla", a["compacta"],
+                                         lambda v: self._set_retoque("compacta", v))]),
                                 marca("Logo de Windows de siempre en Inicio", a["logo_windows"],
                                       lambda v: self._set_retoque("logo_windows", v)),
-                                marca("Islas: el dock en tres piezas que se juntan al acercar el ratón", a["dock_islas"],
-                                      lambda v: self._set_retoque("dock_islas", v)),
-                                marca("Separar zonas con una raya (sin islas)", a["separar"], lambda v: self._set_retoque("separar", v))]}]
-        widgets = [{"titulo": "En la barra", "tipo": "interruptores",
-                    "opciones": [marca("Tiempo (clic: los widgets de Windows)", a["widgets"],
-                                       lambda v: self._set_widget("clima", "tema" if v else "no")),
-                                 marca("CPU, RAM y GPU", a["sistema"], lambda v: self._set_widget("medidor", "tema" if v else "no")),
-                                 marca("Vista de tareas", a["vista_tareas"],
-                                       lambda v: self._set_con_oculto("vista", "vista_tareas", "insignia" if v else "no"))]},
+                                *([] if maqueta else
+                                  [marca("Islas: el dock en tres piezas que se juntan al acercar el ratón", a["dock_islas"],
+                                         lambda v: self._set_retoque("dock_islas", v)),
+                                   marca("Separar zonas con una raya (sin islas)", a["separar"],
+                                         lambda v: self._set_retoque("separar", v))])]}]
+        widgets = [*([] if maqueta else
+                     [{"titulo": "En la barra", "tipo": "interruptores",
+                       "opciones": [marca("Tiempo (clic: los widgets de Windows)", a["widgets"],
+                                          lambda v: self._set_widget("clima", "tema" if v else "no")),
+                                    marca("CPU, RAM y GPU", a["sistema"], lambda v: self._set_widget("medidor", "tema" if v else "no")),
+                                    marca("Vista de tareas", a["vista_tareas"],
+                                          lambda v: self._set_con_oculto("vista", "vista_tareas", "insignia" if v else "no"))]}]),
                    {"titulo": "Ciudad del tiempo", "tipo": "botones",
                     "opciones": [{"texto": a["ciudad"].get("nombre") or "Elegir…", "cierra": True,
                                   "hacer": lambda: QTimer.singleShot(0, self._pedir_ciudad)}]}]
-        if a["sistema"]:
+        if a["sistema"] and not maqueta:
             widgets.append({"titulo": "Qué medir", "tipo": "interruptores",
                             "opciones": [marca(n, m in a["medidores"], lambda v, m=m: self._set_medidor(m))
                                          for m, n in (("cpu", "CPU"), ("ram", "RAM"), ("gpu", "GPU"))]
@@ -2897,8 +2905,9 @@ class Barra(QObject):
                  {"titulo": "Cuánto duran los avisos", "tipo": "opciones",
                   "opciones": chips({"normal": "Unos segundos", "larga": "Más tiempo", "fija": "Hasta que los cierre"},
                                     a["isla_duracion"], self._set_isla_duracion)},
-                 {"titulo": "En la hora", "tipo": "interruptores",
-                  "opciones": [visible("Anillo junto a la hora: el día y el temporizador", "anillo_reloj")]}]
+                 *([] if maqueta else
+                   [{"titulo": "En la hora", "tipo": "interruptores",
+                     "opciones": [visible("Anillo junto a la hora: el día y el temporizador", "anillo_reloj")]}])]
         espacios = [{"titulo": "Espacios", "tipo": "botones",
                      "ayuda": "Un espacio guarda los programas que tienes abiertos y dónde está cada ventana. Al abrirlo, "
                               "se abren los que falten y todo vuelve a su sitio. También con clic derecho en Inicio, "

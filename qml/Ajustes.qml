@@ -185,7 +185,7 @@ FocusScope {
       width: categorias.width; height: hacia ? hacia.height : 0
       radius: height / 2
       color: raiz.c.acentoSuave || raiz.c.tarjetaEncima
-      Behavior on y { NumberAnimation { duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+      Behavior on y { NumberAnimation { duration: 580; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     }
     Column {
       id: categorias

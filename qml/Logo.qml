@@ -14,7 +14,7 @@ Item {
   height: lado
   property bool abierto: false            // Inicio abierto: algo encogido
   scale: abierto ? 0.86 : encima ? 1.14 : 1
-  Behavior on scale { NumberAnimation { duration: 350; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] } }
+  Behavior on scale { NumberAnimation { duration: 460; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] } }
 
   function color(n) { return tema.colores[n] || n }
 
@@ -39,7 +39,7 @@ Item {
       color: logo.l.contorno ? "transparent" : Qt.rgba(tono.r, tono.g, tono.b, logo.l.opacidad)
       border.width: logo.l.contorno ? 1.5 : logo.l.filo ? 1 : 0
       border.color: logo.l.contorno ? tono : logo.l.filo ? logo.color(logo.l.filo) : "transparent"
-      Behavior on color { ColorAnimation { duration: 350 } }
+      Behavior on color { ColorAnimation { duration: 460 } }
       // Bisel de píxel: luz arriba y sombra abajo.
       Rectangle { visible: !!logo.l.bisel; width: parent.width; height: 2; color: "#73FFFFFF" }
       Rectangle { visible: !!logo.l.bisel; width: parent.width; height: 2; anchors.bottom: parent.bottom; color: "#4D000000" }
