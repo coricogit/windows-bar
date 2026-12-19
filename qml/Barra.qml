@@ -85,6 +85,24 @@ Item {
     return Math.max(antes, Math.min((largo - centro.mio) / 2, pDer - centro.mio - sep))
   }
 
+  // ---------- Vidrio de Windows (2.3, barra/cristal.py) ----------
+  // Dónde va el vidrio de verdad: [x, y, ancho, alto, radio] de cada pieza, en la ventana. Escondida, nada.
+  readonly property var cristal: {
+    if (!t.cristal || escondida) return []
+    if (unica && !separadas) return [[isla.x, isla.y, isla.width, isla.height, isla.radius]]
+    if (!separadas) return [[cuerpo.x, cuerpo.y, cuerpo.width, cuerpo.height, cuerpo.radius]]
+    var r = [], zs = [izquierda, centro, derecha]
+    for (var i = 0; i < 3; i++) {
+      var zn = zs[i]
+      if (zn.mio <= 0) continue
+      var dx = alzado.x * zn.sube, dy = alzado.y * zn.sube
+      r.push(v ? [cuerpo.x + dx, zn.y - aire + dy, cuerpo.width, zn.mio + 2 * aire, radioIsla]
+               : [zn.x - aire + dx, cuerpo.y + dy, zn.mio + 2 * aire, cuerpo.height, radioIsla])
+    }
+    return r
+  }
+  onCristalChanged: barra.cristal_movido()
+
   // ---------- Escondida ----------
   // Todo se desliza hacia el borde; queda una rayita para saber dónde está.
   // Lo que sale de la ventana no se ve y, transparente, deja pasar los clics.

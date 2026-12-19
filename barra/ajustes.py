@@ -42,7 +42,7 @@ DEFECTO = {"tema": "original", "formatos": {}, "auto": False, "tema_dia": "origi
            "modos": {},
            # Barra única: sin temas. Cápsulas opcionales, opaca sola con una ventana maximizada
            # (transparencia «Automática») y el paso único desde las versiones con temas.
-           "capsulas": True, "transparencia_auto": True, "barra_unica": True, "dock_estilo": True, "lupa": "normal"}
+           "capsulas": True, "transparencia_auto": False, "vidrio_2_3": True, "barra_unica": True, "dock_estilo": True, "lupa": "normal"}
 
 
 RETIRADOS = ("claudito",)
@@ -111,6 +111,11 @@ def normalizar(d, temas, formatos):
     if isinstance(d, dict) and d and not d.get("dock_estilo"):
         a.update(capsulas=True, separar=True)
     a["dock_estilo"] = True
+    # 2.3, vidrio de Windows: una vez, sin «Automática» (la barra se volvía opaca con cualquier ventana
+    # maximizada, o sea casi siempre, y parecía que la transparencia no funcionaba) y con el vidrio puesto.
+    if isinstance(d, dict) and d and not d.get("vidrio_2_3"):
+        a.update(transparencia_auto=False, acrilico=True)
+    a["vidrio_2_3"] = True
     # Los temas se eligen (Barra → Tema); lo demás que era de ellos ya no: ni gamas, ni tema por hora o por
     # programa, ni opacidad por tema, ni estilos de widgets o iconos.
     a.update(auto=False, por_programa={}, variantes={}, opacidades={}, siempre_dia=[], disenos={}, iconos="originales",

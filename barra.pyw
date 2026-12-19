@@ -31,7 +31,7 @@ from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRe
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QFileIconProvider, QInputDialog, QMenu, QMessageBox, QWidget  # noqa: E402
 
-from barra import (actividades, avisos, control, controles, emergente, modos, inicio as menu_inicio, estante, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
+from barra import (actividades, avisos, control, cristal, controles, emergente, modos, inicio as menu_inicio, estante, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
                    vidrio, vista as previa, win)
 
 DATOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas")
@@ -741,11 +741,16 @@ class Barra(QObject):
         # Translúcida: el acrílico crece con la opacidad; en «Transparente» no hay (se ve todo lo de detrás).
         op = self._opacidad() if t["translucida"] else 100
         acrilico = bool(a["acrilico"] and t["translucida"] and 0 < op < 100 and not self._contraste)
+        # 2.3: fuera de la vista previa, el vidrio de verdad (barra/cristal.py) en lugar del fondo de
+        # escritorio difuminado, que nunca dejaba ver las ventanas.
+        vidrio_real = acrilico and not self.vista
+        acrilico = acrilico and not vidrio_real
         if t.get("maqueta"):        # 2.2: la maqueta manda (una píldora con su raya, sin cápsulas ni aro en la hora)
             islas = bool(a["dock_islas"] and t["unica"])
             return {**self._con_retoques({**t, "maqueta": False}), "maqueta": True, "separar": not islas, "islasDock": islas,
                     "anilloReloj": False, "capsulas": False}
         return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, temas.alfa_de(op) / 0.6) if acrilico else 0.0,
+                "cristal": vidrio_real,
                 "separar": bool(a["separar"] and t["unica"] and not a["dock_islas"]),
                 "islasDock": bool(a["dock_islas"] and t["unica"]), "anilloReloj": bool(a["anillo_reloj"]), "pilas": bool(a["pilas"]),
                 "marcaDesliza": bool(a["marca_desliza"]), "prisma": bool(a["prisma"] and not self._contraste),
@@ -753,6 +758,18 @@ class Barra(QObject):
                 "islaDinamica": self._es_isla(),
                 # Mica (el fondo de Windows Bar): los dos tonos vivos de tu fondo de pantalla, si se ha leído.
                 "mica": [self._camaleon[k] for k in ("acento", "acento2") if self._camaleon.get(k)]}
+
+    @Slot()
+    def cristal_movido(self):
+        """Una pieza de la barra se movió (o cambió): su vidrio con ella."""
+        for p in self.paneles:
+            p.poner_vidrio()
+
+    def _tinte_vidrio(self):
+        """El color que Windows pone sobre el difuminado: el de la barra, muy suave (la pieza, translúcida,
+        pone el resto encima)."""
+        col = temas.rgb(self._get_tema()["colores"].get("isla") or "#202020")
+        return "#30%02X%02X%02X" % tuple(round(v * 255) for v in col[:3])
 
     def _set_retoque(self, k, si):
         self.ajustes[k] = si
@@ -2852,7 +2869,7 @@ class Barra(QObject):
                   {"titulo": "Transparencia", "tipo": "interruptores",
                    "opciones": [marca("Automática: opaca con una ventana maximizada delante", a["transparencia_auto"],
                                       lambda v: self._set_retoque("transparencia_auto", v)),
-                                marca("Difuminar lo de detrás (acrílico)", a["acrilico"], lambda v: self._set_retoque("acrilico", v))]},
+                                marca("Vidrio de Windows: lo de detrás, difuminado", a["acrilico"], lambda v: self._set_retoque("acrilico", v))]},
                   *([] if maqueta else
                     [{"titulo": "Lupa", "tipo": "opciones",
                       "ayuda": "Cuánto crecen los iconos del dock al pasar el ratón.",
@@ -3507,6 +3524,7 @@ class Panel:
             ctx.setContextProperty(nombre, valor)
         ctx.setContextProperty("esPrimaria", primaria)
         self.escondida, self.fuera_desde = bool(barra.ajustes["esconder"]) and not barra.vista, 0.0
+        self.vidrio = cristal.Cristal()          # 2.3: el vidrio de Windows detrás de cada pieza
         ctx.setContextProperty("oculta", self.escondida)
         v.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
         if pantalla:
@@ -3524,6 +3542,22 @@ class Panel:
 
     def colocar(self):
         self.view.setGeometry(QRect(*self.zona_real()))
+        self.poner_vidrio()
+
+    def poner_vidrio(self):
+        """Las hojas de vidrio, donde dice la barra (qml/Barra.qml, «cristal»), justo debajo de ella."""
+        raiz = self.view.rootObject()
+        if self.barra.vista or raiz is None or not self.view.isVisible():
+            self.vidrio.quitar()
+            return
+        piezas = raiz.property("cristal")
+        piezas = piezas.toVariant() if hasattr(piezas, "toVariant") else (piezas or [])
+        if not piezas:
+            self.vidrio.quitar()
+            return
+        g = self.view.geometry()
+        cajas = [(cristal.caja(g.x() + x, g.y() + y, an, al, r), r) for x, y, an, al, r in piezas]
+        self.vidrio.poner(int(self.view.winId()), cajas, self.barra._tinte_vidrio())
 
     def cerrar(self):
         """Al cambiar las pantallas: la vista y su árbol de QML fuera del todo. Solo cerrada, seguía
@@ -3534,6 +3568,7 @@ class Panel:
                     senal.disconnect(f)
                 except (RuntimeError, TypeError):      # la pantalla ya no existe: Qt lo soltó solo
                     pass
+        self.vidrio.cerrar()
         desmontar([self])
 
     def esconder(self, si):
@@ -3555,8 +3590,10 @@ class Panel:
     def mostrar(self, si, encima=True):
         if self.view.isVisible() != si:
             self.view.setVisible(si)
+            self.poner_vidrio()
         elif si and encima:          # otra ventana "siempre encima" pudo taparla
             win.user32.SetWindowPos(win.w.HWND(int(self.view.winId())), win.w.HWND(-1), 0, 0, 0, 0, 0x13)
+            self.poner_vidrio()
 
     def poner_ventanas(self, info, fijos):
         if self.barra.arrastrando():          # no tocar la lista que se está moviendo
