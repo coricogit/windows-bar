@@ -37,7 +37,7 @@ Item {
   readonly property bool unica: t.unica
   readonly property real aire: 10 + t.aire
   readonly property real margen: t.relleno + (unica ? aire : 0)
-  readonly property real sep: unica ? (separadas ? huecoIsla + 2 * aire : t.separacion) : 12
+  readonly property real sep: unica ? (separadas ? huecoIsla + 2 * aire : (t.separacionZonas || t.separacion)) : 12
 
   // ---------- Islas (Barra → Más → Islas) ----------
   // El dock en tres piezas sueltas, una por zona. Al acercar el ratón se juntan despacio, y la que

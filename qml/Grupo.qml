@@ -19,7 +19,7 @@ Rectangle {
   // ya tienen su forma.
   readonly property bool capsula: !!tema.capsulas && !isla && (!tema.unica || !!tema.dock) && !vacio && !v
                                   && modulos.indexOf("tareas") < 0 && modulos.indexOf("inicio") < 0
-                                  && modulos.indexOf("buscar") < 0 && modulos.indexOf("vista") < 0
+                                  && modulos.indexOf("buscar") < 0 && modulos.indexOf("vista") < 0 && modulos.indexOf("isla") < 0
   readonly property real relleno: isla ? 12 : capsula ? 10 : 0
   readonly property int llenos: {        // columnas justas, como en Zona
     var n = piezas * 0
@@ -117,15 +117,16 @@ Rectangle {
 
   // En el dock no hay raya: las cápsulas ya separan los bloques, y una raya entre dos sobraba.
   Rectangle {          // con Prisma, un punto en vez de la raya
-    visible: grupo.linea && !grupo.tema.dock
+    // 2.2 (maqueta): en el dock, una raya fina entre los programas y lo de la derecha.
+    visible: grupo.linea && (!grupo.tema.dock || !!grupo.tema.maqueta)
     readonly property bool punto: !!grupo.tema.prisma && !grupo.tema.dock      // en el dock, siempre la raya
     width: punto ? 4 : grupo.v ? grupo.alto * 0.5 : 1
-    height: punto ? 4 : grupo.v ? 1 : grupo.alto * 0.5
+    height: punto ? 4 : grupo.v ? 1 : grupo.tema.maqueta ? 26 : grupo.alto * 0.5
     radius: punto ? 2 : 0
-    x: grupo.v ? (grupo.width - width) / 2 : -grupo.hueco / 2 - (punto ? 1.5 : 0)
+    x: grupo.v ? (grupo.width - width) / 2 : grupo.tema.maqueta ? -(grupo.tema.separacionZonas || grupo.hueco) / 2 : -grupo.hueco / 2 - (punto ? 1.5 : 0)
     y: grupo.v ? -grupo.hueco / 2 - (punto ? 1.5 : 0) : (grupo.height - height) / 2
     color: grupo.tema.colores.texto
-    opacity: punto ? 0.35 : 0.2
+    opacity: punto ? 0.35 : grupo.tema.maqueta ? 0.12 : 0.2
   }
 
   // Clic derecho donde no hay botón: menú de temas.

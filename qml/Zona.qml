@@ -61,7 +61,7 @@ Grid {
       // Cuatro bloques: widgets | programas | música | sistema (bandeja y hora).
       linea: !!zona.tema.separar && width > 0
              && (index === zona.primero ? zona.lineaAntes
-                 : index > zona.primero && (modelData.indexOf("bandeja") >= 0 || modelData.indexOf("musica") >= 0))
+                 : index > zona.primero && !zona.tema.maqueta && (modelData.indexOf("bandeja") >= 0 || modelData.indexOf("musica") >= 0))
       hueco: zona.spacing
     }
   }

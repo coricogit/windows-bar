@@ -410,6 +410,7 @@ class Barra(QObject):
     ritmoCambio = Signal()
     bandejaCambio = Signal()
     inicioCambio = Signal()
+    abiertosCambio = Signal()
     seleccionCambio = Signal()
     tiempoCambio = Signal()
     actividadesCambio = Signal()
@@ -705,6 +706,7 @@ class Barra(QObject):
         t = temas.con_busqueda(t, False)
         t = temas.con_vista_tareas(t, self.ajustes["vista_tareas"])
         t = temas.con_alineacion(t, True)          # el dock, siempre en el centro
+        t = temas.con_maqueta(t)                   # 2.2: igual que la maqueta (una píldora, sin tiempo ni medidores)
         # El acento del fondo de pantalla (Funciones), si tiene algún color vivo; el contraste, justo después.
         if self.ajustes["acento_fondo"] and self._tono_fondo and not self._contraste:
             t = temas.con_acento_fondo(t, self._camaleon)
@@ -734,6 +736,9 @@ class Barra(QObject):
         # Translúcida: el acrílico crece con la opacidad; en «Transparente» no hay (se ve todo lo de detrás).
         op = self._opacidad() if t["translucida"] else 100
         acrilico = bool(a["acrilico"] and t["translucida"] and 0 < op < 100 and not self._contraste)
+        if t.get("maqueta"):        # 2.2: la maqueta manda (una píldora con su raya, sin cápsulas ni aro en la hora)
+            return {**self._con_retoques({**t, "maqueta": False}), "maqueta": True, "separar": True, "islasDock": False,
+                    "anilloReloj": False, "capsulas": False}
         return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, temas.alfa_de(op) / 0.6) if acrilico else 0.0,
                 "separar": bool(a["separar"] and t["unica"] and not a["dock_islas"]),
                 "islasDock": bool(a["dock_islas"] and t["unica"]), "anilloReloj": bool(a["anillo_reloj"]), "pilas": bool(a["pilas"]),
@@ -2295,6 +2300,7 @@ class Barra(QObject):
         e = getattr(self, atributo)
         if e is None:
             e = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", archivo), {"barra": self}, titulo)
+            e.abiertaCambio.connect(lambda si, cual=atributo.strip("_"): self._menu_abierto(cual, si))
             setattr(self, atributo, e)
         return e
 
@@ -2344,6 +2350,17 @@ class Barra(QObject):
     _con_inicio = False
     # Inicio abierto: el logo de la barra se queda algo encogido (2.2, como un botón pulsado de Material).
     inicioAbierto = Property(bool, lambda self: self._con_inicio, notify=inicioCambio)
+
+    # 2.2: qué menú está abierto («control», «calendario»...), para que su chip de la barra se rellene.
+    _abiertos = frozenset()
+
+    def _menu_abierto(self, cual, si):
+        nuevo = self._abiertos | {cual} if si else self._abiertos - {cual}
+        if nuevo != self._abiertos:
+            self._abiertos = nuevo
+            self.abiertosCambio.emit()
+
+    abiertos = Property("QVariantList", lambda self: sorted(self._abiertos), notify=abiertosCambio)
 
     def abrir_inicio(self, x, y):
         """Clic en Inicio: el menú de la barra (Funciones → Botón Inicio) o el de Windows."""
@@ -3195,6 +3212,7 @@ class Barra(QObject):
                 self._control = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "Control.qml"),
                                                     {"control": self._ctrl(), "barra": self, "modos": self.modos},
                                                     "Panel de control")
+                self._control.abiertaCambio.connect(lambda si: self._menu_abierto("control", si))
             if self._control.visible() or time.monotonic() - self._control.cerrado < 0.3:
                 self._control.ocultar()
                 return

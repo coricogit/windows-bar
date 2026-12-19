@@ -112,6 +112,21 @@ class Temas(unittest.TestCase):
             self.assertEqual(temas.con_logo_windows(t, True)["logo"]["colores"], temas.LOGO_WINDOWS["colores"], ident)
             self.assertEqual(temas.con_logo_windows(t, False)["logo"], t["logo"], ident)
 
+    def test_maqueta(self):
+        # 2.2: igual que la maqueta en todos los temas: una píldora de 56 px, Inicio y programas, la isla,
+        # el chip de Wi-Fi y sonido y la hora; sin tiempo, medidores ni Vista de tareas.
+        for ident, t in temas.cargar().items():
+            n = temas.con_maqueta(temas.con_alineacion(temas.con_formato(t), True))
+            self.assertTrue(n["maqueta"], ident)
+            self.assertEqual(n["alto"], 56, ident)
+            self.assertEqual(n["modulos"]["centro"], [["inicio", "tareas"]], ident)
+            self.assertEqual(n["modulos"]["derecha"][0], ["isla"], ident)
+            self.assertEqual(n["modulos"]["derecha"][-1], ["reloj"], ident)
+            todos = {x for grupos in n["modulos"].values() for g in grupos for x in g}
+            self.assertFalse({"widgets", "sistema", "vista", "buscar"} & todos, ident)
+            self.assertEqual(n["radioBoton"], round(n["radio"] * 0.7), ident)
+            self.assertEqual(temas.con_maqueta({**n, "vertical": True, "maqueta": False})["maqueta"], False, ident)
+
     def test_miniaturas_del_dock(self):
         # El principio del dock, 6 veces más ancho que alto (PROPORCION_TEMA en barra.pyw).
         from PySide6.QtGui import QImage

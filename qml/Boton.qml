@@ -12,6 +12,14 @@ Item {
   property string ayuda: ""
   property string glifo: ""          // iconos de Segoe Fluent delante del texto (red, batería)
   property string nombre: ""         // para el lector de pantalla; si no, lo primero de la ayuda
+  // 2.2 (maqueta): con su menú abierto, el botón se rellena del «contenedor» del acento (en Original, el
+  // acento mismo, con el texto en negro).
+  property bool abierto: false
+  readonly property bool maqueta: !!barra.tema.maqueta
+  readonly property color acentoK: Qt.lighter(colores.acento_grafico || colores.acento, 1.0)
+  readonly property bool lleno: barra.tema.id === "original"
+  readonly property color contenedor: lleno ? acentoK : Qt.rgba(acentoK.r, acentoK.g, acentoK.b, 0.3)
+  readonly property color sobreContenedor: lleno ? (acentoK.hslLightness > 0.6 ? "#000000" : "#FFFFFF") : colores.texto
   // Lector de pantalla (WCAG 4.1.2): un botón con nombre, que se pulsa también desde él.
   Accessible.role: Accessible.Button
   Accessible.name: nombre !== "" ? nombre : ayuda !== "" ? ayuda.split(" · ")[0] : et.text
@@ -28,10 +36,11 @@ Item {
   height: v ? (et.text === "" && glifo === "" ? ancho : fila.implicitHeight + 12) : alto
   Rectangle {
     id: fondoBoton
-    anchors { fill: parent; topMargin: barra.tema.compacto ? 2 : 4; bottomMargin: barra.tema.compacto ? 2 : 4 }
-    radius: Math.min(Math.max(barra.tema.radio, barra.tema.radioBoton), 8)
-    color: raton.containsMouse ? boton.colores.encima : "transparent"
-    Behavior on color { ColorAnimation { duration: 120 } }
+    readonly property real margenV: boton.maqueta ? Math.max(0, (boton.height - 44) / 2) : barra.tema.compacto ? 2 : 4
+    anchors { fill: parent; topMargin: margenV; bottomMargin: margenV }
+    radius: boton.maqueta ? barra.tema.radioBoton : Math.min(Math.max(barra.tema.radio, barra.tema.radioBoton), 8)
+    color: boton.abierto && boton.maqueta ? boton.contenedor : raton.containsMouse ? boton.colores.encima : "transparent"
+    Behavior on color { ColorAnimation { duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
   }
   Onda { anchors.fill: fondoBoton; radius: fondoBoton.radius; pulsado: raton.pressed; color: boton.colores.texto }
   Grid {
@@ -45,13 +54,13 @@ Item {
     Texto {
       visible: boton.glifo !== ""
       text: boton.glifo
-      color: et.color
+      color: boton.abierto && boton.maqueta ? boton.sobreContenedor : et.color
       font.family: "Segoe Fluent Icons"
       font.pixelSize: 15; font.variableAxes: ({ "opsz": 10.5 })
       font.bold: false
       font.letterSpacing: 5
     }
-    Texto { id: et; horizontalAlignment: boton.alineado; color: boton.colores.texto; font.pixelSize: boton.tam; font.variableAxes: ({ "opsz": (boton.tam) >= 20 ? 36 : (boton.tam) > 12 ? 10.5 : 8 }); font.family: boton.fuente }
+    Texto { id: et; horizontalAlignment: boton.alineado; color: boton.abierto && boton.maqueta ? boton.sobreContenedor : boton.colores.texto; font.pixelSize: boton.tam; font.variableAxes: ({ "opsz": (boton.tam) >= 20 ? 36 : (boton.tam) > 12 ? 10.5 : 8 }); font.family: boton.fuente }
   }
   Aviso { texto: boton.ayuda; fuente: raton }
   MouseArea {

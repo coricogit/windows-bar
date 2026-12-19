@@ -467,6 +467,25 @@ def con_compacta(t, si):
             "radio": t["radio"] if t["radio"] == 0 else min(max(t["radio"], 14), 20)}
 
 
+# Rediseño 2.2, igual que la maqueta: una sola píldora flotante de 56 px con Inicio, los programas, una raya,
+# la isla (música...), el chip de Wi-Fi y sonido y el de la hora. Sin tiempo, medidores ni Vista de tareas.
+# El radio de la píldora de cada tema, el de la maqueta («rb»); los botones, el 70 % («rbtn»).
+RADIO_MAQUETA = {"original": 24, "aurora": 28, "bosque": 28, "minimo": 12, "pixel": 0, "sakura": 28, "tokyo": 16}
+
+
+def con_maqueta(t):
+    if not t.get("dock") or t.get("vertical"):
+        return t
+    tiene = {x for grupos in t["modulos"].values() for g in grupos for x in g}
+    derecha = [["isla"]] + ([["bandeja", "volumen"]] if "volumen" in tiene or "bandeja" in tiene else []) + [["reloj"]]
+    rb = 0 if t["pixelado"] or t.get("corchetes") else RADIO_MAQUETA.get(t.get("id"), min(max(t["radio"], 12), 28))
+    return {**t, "modulos": {"izquierda": [], "centro": [["inicio", "tareas"]], "derecha": derecha}, "centrado": True,
+            "maqueta": True, "alto": 56, "icono": 24, "margen": 12, "relleno": 0, "aire": 0, "separacion": 6,
+            "separacionZonas": 21, "lupa": 0, "compactaDock": False, "islasDock": False, "capsulas": False,
+            "anilloReloj": False, "hora": "windows", "fecha": "dd/MM/yyyy", "separar": True,
+            "radio": rb, "radioBoton": round(rb * 0.7)}
+
+
 # El icono de Windows de siempre (Barra → «Logo de Windows»): los cuatro paneles azules, igual en todos los temas.
 LOGO_WINDOWS = {"colores": ["#1A9FEC", "#1A9FEC", "#1A9FEC", "#1689D9"], "fuera": 0.1, "dentro": 0.1, "lados": 0.1,
                 "hueco": 2, "opacidad": 1, "contorno": False, "filo": "", "bisel": False}
