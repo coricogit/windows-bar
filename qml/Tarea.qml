@@ -47,7 +47,7 @@ Item {
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property string estilo: tema.indicador
   readonly property bool maqueta: !!tema.maqueta
-  readonly property real paso: maqueta ? 48 : tema.dock ? tema.icono + 16 : tema.compacto ? 32 : 42
+  readonly property real paso: maqueta ? (tema.pasoMq || 48) : tema.dock ? tema.icono + 16 : tema.compacto ? 32 : 42
   // Dock: los iconos crecen cuanto más cerca está el ratón, hacia dentro de la pantalla.
   readonly property real lupa: {
     if (!tema.dock || !lista || lista.ratonX < -500) return 1
@@ -64,7 +64,7 @@ Item {
     // En la maqueta, 44 px de alto con el radio de los botones; la activa la marca la cápsula que se
     // desliza (Modulo.qml, «navi»), así que aquí solo el velo del ratón.
     anchors { fill: parent; margins: tarea.maqueta ? 0 : tarea.tema.compacto ? 1 : 3
-              topMargin: tarea.maqueta ? (tarea.height - 44) / 2 : undefined; bottomMargin: tarea.maqueta ? (tarea.height - 44) / 2 : undefined }
+              topMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 : undefined; bottomMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 : undefined }
     radius: tarea.tema.pixelado ? 0 : tarea.maqueta ? tarea.tema.radioBoton : tarea.tema.dock ? Math.min(height / 2, 14) : Math.min(Math.max(tema.radio, tema.radioBoton), 10)
     // Sin fondo oscuro detrás de los iconos: la ventana activa se ve por su raya, y al pasar el ratón
     // (o al traer un archivo) solo un velo suave del color del texto, claro en los temas oscuros.
@@ -92,7 +92,7 @@ Item {
   }
   Onda {
     anchors { fill: parent; margins: tarea.maqueta ? 0 : tarea.tema.compacto ? 1 : 3
-              topMargin: tarea.maqueta ? (tarea.height - 44) / 2 : undefined; bottomMargin: tarea.maqueta ? (tarea.height - 44) / 2 : undefined }
+              topMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 : undefined; bottomMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 : undefined }
     radius: tarea.tema.pixelado ? 0 : tarea.maqueta ? tarea.tema.radioBoton : tarea.tema.dock ? Math.min(height / 2, 14) : Math.min(Math.max(tarea.tema.radio, tarea.tema.radioBoton), 10)
     pulsado: raton.pressed
     color: tarea.c.texto
@@ -215,7 +215,7 @@ Item {
     visible: tarea.abierta && (tarea.estilo === "linea" || tarea.estilo === "punto")
     readonly property bool varias: tarea.cuenta > 1
     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom
-              bottomMargin: tarea.maqueta ? (tarea.height - 44) / 2 + 2 : tarea.tema.compacto ? 0 : 2 }
+              bottomMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 + 2 : tarea.tema.compacto ? 0 : 2 }
     width: raya.width + (varias ? 4 : 0); height: raya.height
     Rectangle {        // la segunda ventana, detrás
       visible: indicador.varias

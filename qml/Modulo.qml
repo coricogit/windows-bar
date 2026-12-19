@@ -27,7 +27,7 @@ Loader {
       id: botonInicio
       alto: mod.alto
       colores: mod.c
-      ancho: mod.tema.maqueta ? 44 : mod.tema.compacto ? 30 : 38
+      ancho: mod.tema.maqueta ? (mod.tema.pasoMq || 44) : mod.tema.compacto ? 30 : 38
       abierto: !!barra.inicioAbierto
       ayuda: "Inicio · Clic derecho: menú Win+X · Clic central: buscar en Windows"
       onPulsado: function(b) {
@@ -332,7 +332,7 @@ Loader {
                           NumberAnimation { duration: navi.aDerecha ? 150 : 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
         x: Math.min(izq, der)
         width: Math.max(0, Math.abs(der - izq))
-        height: 44
+        height: mod.tema.botonMq || 44
         y: a ? a.y + (a.height - height) / 2 : 0
         radius: mod.tema.pixelado ? 0 : mod.tema.radioBoton
         readonly property color k: Qt.lighter(mod.c.acento_grafico || mod.c.acento, 1.0)
@@ -815,7 +815,7 @@ Loader {
       function abrir() { var p = mapToGlobal(width / 2, height / 2); barra.abrir_isla(p.x, p.y) }
       Rectangle {
         anchors.centerIn: parent
-        width: parent.width - (actividad.mq ? 0 : 4); height: actividad.mq ? 40 : Math.min(parent.height - 10, 32)
+        width: parent.width - (actividad.mq ? 0 : 4); height: actividad.mq ? (mod.tema.chipMq || 40) : Math.min(parent.height - 10, 32)
         radius: mod.tema.pixelado ? 0 : height / 2
         color: zact.containsMouse ? mod.c.encima : mod.velo(actividad.mq ? 0.1 : 0.08)
         border.width: actividad.a.tono === "aviso" || actividad.a.tono === "alerta" ? 1 : 0
@@ -831,7 +831,7 @@ Loader {
         Item {
           visible: true
           anchors.verticalCenter: parent.verticalCenter
-          width: actividad.mq ? 32 : 24; height: width
+          width: actividad.mq ? (mod.tema.circuloMq || 32) : 24; height: width
           Canvas {           // lo que lleva: un aro que se llena alrededor del icono
             id: aroAct
             visible: actividad.medida || actividad.esMusica
@@ -863,7 +863,7 @@ Loader {
             id: discoAct
             visible: actividad.esMusica && (actividad.a.disco || "") !== "" && status === Image.Ready
             anchors.centerIn: parent
-            width: actividad.mq ? 22 : 17; height: width
+            width: actividad.mq ? (mod.tema.portadaMq || 22) : 17; height: width
             sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
             source: actividad.esMusica ? (actividad.a.disco || "") : ""
             smooth: true; mipmap: true

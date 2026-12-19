@@ -113,12 +113,15 @@ class Temas(unittest.TestCase):
             self.assertEqual(temas.con_logo_windows(t, False)["logo"], t["logo"], ident)
 
     def test_maqueta(self):
-        # 2.2: igual que la maqueta en todos los temas: una píldora de 56 px, Inicio y programas, la isla,
+        # 2.2: igual que la maqueta en todos los temas: una píldora (2.3.1: que ocupa lo mismo que la barra de
+        # Windows, con lo de dentro más pequeño que ella), Inicio y programas, la isla,
         # el chip de Wi-Fi y sonido y la hora; sin tiempo, medidores ni Vista de tareas.
         for ident, t in temas.cargar().items():
             n = temas.con_maqueta(temas.con_alineacion(temas.con_formato(t), True))
             self.assertTrue(n["maqueta"], ident)
-            self.assertEqual(n["alto"], 56, ident)
+            self.assertEqual(temas.alto_total(n), temas.NORMAL, ident)
+            self.assertLess(n["botonMq"], n["alto"], ident)
+            self.assertLess(n["circuloMq"], n["chipMq"], ident)
             self.assertEqual(n["modulos"]["centro"], [["inicio", "tareas"]], ident)
             self.assertEqual(n["modulos"]["derecha"][0], ["isla"], ident)
             self.assertEqual(n["modulos"]["derecha"][-1], ["reloj"], ident)
