@@ -28,7 +28,7 @@ Item {
         color: "transparent"
         border.width: 1.4
         border.color: Qt.rgba(0, 0, 0, modelData[1] * (pieza.t.clara ? 0.6 : 1) * (index === 3 && !pieza.alzada ? 0 : 1))
-        Behavior on d { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+        Behavior on d { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
       }
     }
     Rectangle { visible: pieza.t.pixelado; x: parent.width; y: 3; width: 3; height: parent.height; color: pieza.c.borde }

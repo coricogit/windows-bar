@@ -54,7 +54,8 @@ Item {
     return 1 + tema.lupa * Math.max(0, 1 - d / 120)
   }
   readonly property int origen: ({ abajo: Item.Bottom, arriba: Item.Top, izquierda: Item.Left, derecha: Item.Right })[tema.lado] || Item.Bottom
-  readonly property real hacia: tema.dock ? 3 : 0        // un poco hacia el borde: así cabe al crecer
+  // Un poco hacia el borde: así cabe al crecer. En el compacto, algo hacia dentro: deja sitio a la raya.
+  readonly property real hacia: tema.compactaDock ? -2 : tema.dock ? 3 : 0
   width: v ? alto : paso
   height: v ? paso : alto
 
@@ -69,6 +70,12 @@ Item {
     border.width: tarea.elegida ? 2 : 0        // elegida con el teclado
     border.color: tarea.c.acento
     Behavior on color { ColorAnimation { duration: 140 } }
+  }
+  Onda {
+    anchors { fill: parent; margins: tarea.tema.compacto ? 1 : 3 }
+    radius: Math.min(Math.max(tarea.tema.radio, tarea.tema.radioBoton), 10)
+    pulsado: raton.pressed
+    color: tarea.c.texto
   }
   // Pide atención: un fondo cálido que late unas veces y se queda encendido.
   Rectangle {

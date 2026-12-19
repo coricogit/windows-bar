@@ -102,6 +102,16 @@ class Temas(unittest.TestCase):
             self.assertNotIn(n["indicador"], ("linea", "relleno"), ident)
         self.assertEqual(temas.alto_total(temas.con_formato(temas.cargar()["original"])), 60)
 
+    def test_compacta_y_logo_de_windows(self):
+        # Compacta (2.2): el dock de 40 px ocupa 48 en vez de 60, en todos los temas; el logo, el de siempre.
+        for ident, t in temas.cargar().items():
+            n = temas.con_compacta(temas.con_formato(t), True)
+            self.assertEqual(temas.alto_total(n), 48, ident)
+            self.assertLess(n["icono"], n["alto"], ident)
+            self.assertEqual(temas.con_compacta(temas.con_formato(t), False)["alto"], 54, ident)
+            self.assertEqual(temas.con_logo_windows(t, True)["logo"]["colores"], temas.LOGO_WINDOWS["colores"], ident)
+            self.assertEqual(temas.con_logo_windows(t, False)["logo"], t["logo"], ident)
+
     def test_miniaturas_del_dock(self):
         # El principio del dock, 6 veces más ancho que alto (PROPORCION_TEMA en barra.pyw).
         from PySide6.QtGui import QImage

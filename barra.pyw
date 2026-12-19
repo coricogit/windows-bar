@@ -618,7 +618,7 @@ class Barra(QObject):
                  repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"],
                        self._opacidad(), a["disenos"], a["sistema"], a["iconos"], a["icono"],
                        a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"], a["siempre_dia"],
-                       a["prisma"], a["reloj_vivo"], a["capsulas"], a["lupa"], a["dock_islas"]]))
+                       a["prisma"], a["reloj_vivo"], a["capsulas"], a["lupa"], a["dock_islas"], a["compacta"], a["logo_windows"]]))
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
         t = self._calcular_tema()
@@ -638,11 +638,13 @@ class Barra(QObject):
         t = temas.con_windows_y_opacidad(t, self._apariencia, "dock", op, detras)
         t = temas.con_posicion(t, self.ajustes["posicion"])
         t = temas.con_lupa(t, self.ajustes["lupa"])
+        t = temas.con_compacta(t, self.ajustes["compacta"])
         # Lo elegido en Widgets manda sobre el formato y la posición.
         t = temas.con_widgets(t, self.ajustes["disenos"], self.ajustes["sistema"])
         t = temas.con_concentracion(t, self._concentrado)
         t = iconos.con_iconos(t, self.ajustes["iconos"])
         t = temas.con_icono(t, self._tono_fondo if self.ajustes["icono"] == "fondo" or t["vidrio"] or t["adapta"] else None)
+        t = temas.con_logo_windows(t, self.ajustes["logo_windows"] and not self._contraste)
         t = temas.con_busqueda(t, self.ajustes["barra_busqueda"] and (not self.vista or self._es_estudio))
         t = temas.con_vista_tareas(t, self.ajustes["vista_tareas"])
         t = temas.con_alineacion(t, True)          # el dock, siempre en el centro
@@ -2709,6 +2711,10 @@ class Barra(QObject):
                   {"titulo": "Más", "tipo": "interruptores",
                    "opciones": [marca("Cápsulas: tiempo, bandeja y hora en píldoras", a["capsulas"],
                                       lambda v: self._set_retoque("capsulas", v)),
+                                marca("Compacta: el dock de 40 px, ocupa menos pantalla", a["compacta"],
+                                      lambda v: self._set_retoque("compacta", v)),
+                                marca("Logo de Windows de siempre en Inicio", a["logo_windows"],
+                                      lambda v: self._set_retoque("logo_windows", v)),
                                 marca("Islas: el dock en tres piezas que se juntan al acercar el ratón", a["dock_islas"],
                                       lambda v: self._set_retoque("dock_islas", v)),
                                 marca("Separar zonas con una raya (sin islas)", a["separar"], lambda v: self._set_retoque("separar", v))]}]

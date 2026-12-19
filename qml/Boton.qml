@@ -27,11 +27,13 @@ Item {
   width: v ? alto : ancho
   height: v ? (et.text === "" && glifo === "" ? ancho : fila.implicitHeight + 12) : alto
   Rectangle {
+    id: fondoBoton
     anchors { fill: parent; topMargin: barra.tema.compacto ? 2 : 4; bottomMargin: barra.tema.compacto ? 2 : 4 }
     radius: Math.min(Math.max(barra.tema.radio, barra.tema.radioBoton), 8)
     color: raton.containsMouse ? boton.colores.encima : "transparent"
     Behavior on color { ColorAnimation { duration: 120 } }
   }
+  Onda { anchors.fill: fondoBoton; radius: fondoBoton.radius; pulsado: raton.pressed; color: boton.colores.texto }
   Grid {
     id: fila
     anchors.centerIn: parent

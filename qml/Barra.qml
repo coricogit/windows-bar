@@ -61,8 +61,8 @@ Item {
     }
     return -1
   }
-  property real huecoIsla: cerca ? 6 : 16
-  Behavior on huecoIsla { enabled: barra.animar; NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
+  property real huecoIsla: t.compactaDock ? (cerca ? 4 : 10) : (cerca ? 6 : 16)
+  Behavior on huecoIsla { enabled: barra.animar; NumberAnimation { duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
   readonly property real radioIsla: Math.min(t.radio, t.alto / 2)
   // Hacia dónde sube una isla: lejos del borde de la pantalla.
   readonly property point alzado: t.lado === "arriba" ? Qt.point(0, 3) : t.lado === "izquierda" ? Qt.point(3, 0)
@@ -299,7 +299,7 @@ Item {
     tema: root.t
     // Islas: sube con su pieza cuando el ratón está encima.
     property real sube: root.islaSobre === 0 ? 1 : 0
-    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     transform: Translate { x: root.alzado.x * izquierda.sube; y: root.alzado.y * izquierda.sube }
     alto: root.altoUtil
     // Con las ventanas aquí, todas las que dejen sitio a lo imprescindible.
@@ -318,7 +318,7 @@ Item {
     tema: root.t
     // Islas: sube con su pieza cuando el ratón está encima.
     property real sube: root.islaSobre === 2 ? 1 : 0
-    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     transform: Translate { x: root.alzado.x * derecha.sube; y: root.alzado.y * derecha.sube }
     lineaAntes: izquierda.mio > 0 || centro.mio > 0
     alto: root.altoUtil
@@ -336,7 +336,7 @@ Item {
     tema: root.t
     // Islas: sube con su pieza cuando el ratón está encima.
     property real sube: root.islaSobre === 1 ? 1 : 0
-    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     transform: Translate { x: root.alzado.x * centro.sube; y: root.alzado.y * centro.sube }
     lineaAntes: izquierda.mio > 0
     alto: root.altoUtil

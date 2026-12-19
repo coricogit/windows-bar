@@ -7,7 +7,8 @@ nuevo en un momento.
 """
 import time
 
-from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Slot
+from PySide6.QtCore import (QEasingCurve, QObject, QParallelAnimationGroup, QPointF, QPropertyAnimation, Qt, QTimer,
+                            QUrl, Slot)
 from PySide6.QtGui import QColor
 from PySide6.QtQml import QQmlComponent, QQmlContext
 from PySide6.QtQuick import QQuickView
@@ -15,6 +16,15 @@ from PySide6.QtQuick import QQuickView
 from . import registro, win
 
 SUELTA_MS = 120_000
+# Al abrirse, crece desde la barra como los menús de Material: la curva «enfatizada que frena».
+ENTRA_MS = 380
+DESDE = {"abajo": 7, "arriba": 1, "izquierda": 3, "derecha": 5}        # Item.Bottom, Top, Left, Right
+
+
+def curva_material():
+    c = QEasingCurve(QEasingCurve.Type.BezierSpline)
+    c.addCubicBezierSegment(QPointF(0.05, 0.7), QPointF(0.1, 1.0), QPointF(1.0, 1.0))
+    return c
 
 
 class Emergente(QObject):
@@ -26,6 +36,7 @@ class Emergente(QObject):
         self._poner = None
         self.cerrado = 0.0
         self._soltar = QTimer(self, singleShot=True, interval=SUELTA_MS, timeout=self.soltar)
+        self._anim = None
 
     def _crear(self):
         v = QQuickView(self._motor, None)
@@ -69,6 +80,7 @@ class Emergente(QObject):
         self._recolocar()
         v = self.vista
         self._abierta(True)
+        self._entrada()
         v.show()
         v.requestActivate()
         try:
@@ -81,6 +93,35 @@ class Emergente(QObject):
             win.sin_marco(int(v.winId()))
         except Exception:
             registro.fallo(self._titulo + ": primer plano")
+
+    def _entrada(self):
+        """Crece un poco y aparece desde el lado de la barra. Sin animaciones (modo juego), de golpe."""
+        o = self.raiz()
+        if o is None:
+            return
+        if self._anim is not None:
+            self._anim.stop()
+        o.setProperty("opacity", 1.0)
+        o.setProperty("scale", 1.0)
+        barra = self._motor.rootContext().contextProperty("barra")
+        try:
+            animar = bool(barra.property("animar")) if barra is not None else False
+            lado = barra.ajustes["posicion"] if animar else "abajo"
+        except Exception:
+            animar, lado = False, "abajo"
+        if not animar:
+            return
+        o.setProperty("transformOrigin", DESDE.get(lado, 7))
+        g = QParallelAnimationGroup(self)
+        for prop, desde, ms in ((b"opacity", 0.0, 200), (b"scale", 0.92, ENTRA_MS)):
+            a = QPropertyAnimation(o, prop, g)
+            a.setStartValue(desde)
+            a.setEndValue(1.0)
+            a.setDuration(ms)
+            a.setEasingCurve(curva_material())
+            g.addAnimation(a)
+        self._anim = g
+        g.start()
 
     def _recolocar(self):
         o = self.raiz()
