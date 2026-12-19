@@ -190,6 +190,31 @@ FocusScope {
       Texto { text: Qt.formatTime(raiz.ahora, raiz.t.reloj || "HH:mm"); font.pixelSize: 34; font.variableAxes: ({ "opsz": 36 }); font.bold: true }
       Texto { text: raiz.ahora.toLocaleDateString(Qt.locale(), Locale.LongFormat); color: raiz.tenue }
     }
+    // 2.2: el tiempo de las próximas horas (si hay ciudad elegida), en tarjetitas.
+    Row {
+      id: horas
+      readonly property var lista: (barra.tiempo && barra.tiempo.horas) || []
+      visible: raiz.estilo !== "hora" && lista.length > 0
+      width: parent.width
+      spacing: 6
+      Repeater {
+        model: horas.lista
+        Rectangle {
+          width: (horas.width - (horas.lista.length - 1) * horas.spacing) / horas.lista.length; height: 64
+          radius: raiz.r2 + 4
+          color: index === 0 ? Qt.rgba(Qt.lighter(raiz.acento, 1.0).r, Qt.lighter(raiz.acento, 1.0).g, Qt.lighter(raiz.acento, 1.0).b, 0.22) : raiz.velo(0.06)
+          Accessible.role: Accessible.StaticText
+          Accessible.name: "A las " + modelData.hora + ": " + modelData.grados
+          Column {
+            anchors.centerIn: parent
+            spacing: 1
+            Texto { anchors.horizontalCenter: parent.horizontalCenter; text: index === 0 ? "Ahora" : modelData.hora + " h"; color: raiz.tenue; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }) }
+            Texto { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.icono; font.family: "Segoe UI Emoji"; font.pixelSize: 16 }
+            Texto { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.grados; font.bold: true; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }) }
+          }
+        }
+      }
+    }
     Item {
       visible: raiz.estilo === "hora"
       width: parent.width; height: 30

@@ -391,8 +391,8 @@ class Vista(QWidget):
             encima = i == self._encima
             if encima:                                 # la tarjeta, en su cápsula
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(velo(0.08))
-                p.drawRoundedRect(QRectF(t).adjusted(0, 0, -0.5, -0.5), 10, 10)
+                p.setBrush(velo(0.10))                # 2.2: la de Material, más redonda
+                p.drawRoundedRect(QRectF(t).adjusted(0, 0, -0.5, -0.5), 14, 14)
             sonido = 18 if self._suena else 0          # un altavoz junto a la X: este programa está sonando
             izq = t.left() + MARGEN
             if self._icono is not None:                # el icono del programa, antes del título
@@ -481,10 +481,10 @@ class Vista(QWidget):
             pista.setAlphaF(0.18)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(pista)
-            p.drawRoundedRect(QRectF(barra.left(), m - 2, barra.width(), 4), 2, 2)
+            p.drawRoundedRect(QRectF(barra.left(), m - 3, barra.width(), 6), 3, 3)       # 2.2: pista gruesa
             lleno = barra.width() * self._volumen / 100
-            p.setBrush(c["acento"])
-            p.drawRoundedRect(QRectF(barra.left(), m - 2, lleno, 4), 2, 2)
+            p.setBrush(c.get("acento_grafico", c["acento"]))
+            p.drawRoundedRect(QRectF(barra.left(), m - 3, max(6, lleno), 6), 3, 3)
             if activo:
                 p.setBrush(c["texto"])
                 p.drawEllipse(QPointF(barra.left() + lleno, m), 6, 6)

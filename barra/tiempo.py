@@ -39,7 +39,24 @@ def leer_tiempo(texto):
         return None
     f = next((f for f in CODIGOS if codigo <= f[0]), CODIGOS[-1])
     return {"hay": True, "icono": f[1] if dia else f[2], "grados": f"{grados}°", "texto": f[3],
-            "tipo": f[4], "noche": not dia}
+            "tipo": f[4], "noche": not dia, "horas": _leer_horas(texto)}
+
+
+def _leer_horas(texto):
+    """Las próximas horas (para el panel «Hoy»): [{"hora": "15", "icono", "grados"}], o [] si no vienen."""
+    try:
+        h = json.loads(texto)["hourly"]
+        filas = list(zip(h["time"], h["weather_code"], h["temperature_2m"], h.get("is_day") or [1] * len(h["time"])))
+    except (ValueError, KeyError, TypeError):
+        return []
+    out = []
+    for t, codigo, grados, dia in filas[:6]:
+        try:
+            f = next((f for f in CODIGOS if int(codigo) <= f[0]), CODIGOS[-1])
+            out.append({"hora": str(t)[11:13], "icono": f[1] if dia else f[2], "grados": f"{round(float(grados))}°"})
+        except (ValueError, TypeError):
+            return []
+    return out
 
 
 def ciudad_valida(c):
@@ -61,5 +78,6 @@ def buscar_ciudad(nombre, carpeta, traer=actualizar.traer):
 
 def ahora(ciudad, carpeta, traer=actualizar.traer):
     q = urllib.parse.urlencode({"latitude": round(ciudad["lat"], 2), "longitude": round(ciudad["lon"], 2),
-                                "current": "temperature_2m,weather_code,is_day"})
+                                "current": "temperature_2m,weather_code,is_day",
+                                "hourly": "temperature_2m,weather_code,is_day", "forecast_hours": 6, "timezone": "auto"})
     return leer_tiempo(_pedir(AHORA + q, carpeta, traer))

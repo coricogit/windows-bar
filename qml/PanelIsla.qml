@@ -86,7 +86,7 @@ FocusScope {
         readonly property bool musica: a.id === "musica"
         readonly property bool primera: index === 0
         width: lista.width
-        height: Math.max(primera ? 76 : 60, textos.height + 22)
+        height: Math.max(musica ? 96 : primera ? 76 : 60, textos.height + 22)
         radius: raiz.r2
         color: raiz.velo(primera ? 0.08 : 0.05)
         border.width: a.tono === "aviso" || a.tono === "alerta" ? 1 : 0
@@ -96,7 +96,15 @@ FocusScope {
         Item {               // la carátula, el icono del programa o el glifo; con medida, dentro de un aro
           id: cara
           x: 12; anchors.verticalCenter: parent.verticalCenter
-          width: tarjeta.primera ? 52 : 40; height: width
+          width: tarjeta.musica ? 72 : tarjeta.primera ? 52 : 40; height: width
+          // 2.2: con música sonando, la portada «respira» despacio.
+          SequentialAnimation on scale {
+            running: tarjeta.musica && !!barra.cancion.sonando && raiz.abierta && barra.animar
+            loops: Animation.Infinite
+            onRunningChanged: if (!running) cara.scale = 1
+            NumberAnimation { to: 1.04; duration: 1400; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1.0; duration: 1400; easing.type: Easing.InOutSine }
+          }
           Rectangle {
             visible: !img.visible
             anchors.fill: parent
@@ -164,9 +172,12 @@ FocusScope {
             readonly property real llena: tarjeta.musica ? (raiz.duracion > 0 ? raiz.posicion / raiz.duracion : -1)
                                                           : tarjeta.medida ? tarjeta.a.parte : -1
             visible: llena >= 0 && tarjeta.a.id !== "cuenta"
-            width: parent.width; height: 4; radius: 2
+            width: parent.width; height: tarjeta.musica ? 6 : 4; radius: height / 2
             color: raiz.velo(0.16)
-            Rectangle { width: parent.width * Math.max(0, Math.min(1, parent.llena)); height: 4; radius: 2; color: tarjeta.marca }
+            Rectangle { id: hecho; width: parent.width * Math.max(0, Math.min(1, parent.llena)); height: parent.height; radius: height / 2; color: tarjeta.marca
+                        Behavior on width { enabled: barra.mover; NumberAnimation { duration: 900; easing.type: Easing.Linear } } }
+            Rectangle { visible: tarjeta.musica; x: hecho.width - width / 2; anchors.verticalCenter: parent.verticalCenter
+                        width: 12; height: 12; radius: 6; color: tarjeta.marca }
           }
           Text {
             visible: tarjeta.musica && raiz.duracion > 0
@@ -184,9 +195,13 @@ FocusScope {
             model: raiz.botones(tarjeta.a)
             Rectangle {
               readonly property bool glifo: modelData[3]
-              readonly property bool principal: !glifo && index === 0
-              width: glifo ? 32 : tb.implicitWidth + 22; height: 32
-              radius: raiz.t.pixelado ? 0 : 16
+              // 2.2: en la música, pausa va rellena y cambia de forma (cuadrada sonando, redonda parada).
+              readonly property bool play: tarjeta.musica && modelData[0] === "pausa"
+              readonly property bool principal: (!glifo && index === 0) || play
+              width: play ? 44 : glifo ? 32 : tb.implicitWidth + 22; height: play ? 44 : 32
+              radius: raiz.t.pixelado ? 0 : play ? (barra.cancion.sonando ? 12 : 22) : 16
+              Behavior on radius { enabled: barra.mover; NumberAnimation { duration: 350; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+              anchors.verticalCenter: parent.verticalCenter
               color: principal ? (zb.containsMouse ? Qt.lighter(tarjeta.marca, 1.1) : tarjeta.marca)
                      : zb.containsMouse || activeFocus ? raiz.velo(0.16) : glifo ? "transparent" : raiz.velo(0.09)
               border.width: activeFocus ? 2 : 0
@@ -203,7 +218,7 @@ FocusScope {
                 text: modelData[1]
                 color: parent.principal ? raiz.sobre(tarjeta.marca) : raiz.c.texto
                 font.family: parent.glifo ? "Segoe Fluent Icons" : raiz.t.fuente
-                font.pixelSize: parent.glifo ? 13 : 12; font.variableAxes: ({ "opsz": (parent.glifo ? 13 : 12) >= 20 ? 36 : (parent.glifo ? 13 : 12) > 12 ? 10.5 : 8 })
+                font.pixelSize: parent.play ? 16 : parent.glifo ? 13 : 12; font.variableAxes: ({ "opsz": (parent.glifo ? 13 : 12) >= 20 ? 36 : (parent.glifo ? 13 : 12) > 12 ? 10.5 : 8 })
                 font.bold: !parent.glifo
               }
               MouseArea { id: zb; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

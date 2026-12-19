@@ -858,6 +858,11 @@ class Tiempo(unittest.TestCase):
         for malo in ("", "{}", "[]", "null", '{"current": {"weather_code": "x"}}'):
             self.assertIsNone(tiempo.leer_tiempo(malo))
             self.assertIsNone(tiempo.leer_ciudad(malo))
+        h = tiempo.leer_tiempo(json.dumps({"current": {"weather_code": 0, "temperature_2m": 20, "is_day": 1},
+                                           "hourly": {"time": ["2026-12-19T15:00", "2026-12-19T16:00"], "weather_code": [0, 61],
+                                                      "temperature_2m": [21.4, 19.6], "is_day": [1, 0]}}))
+        self.assertEqual(h["horas"], [{"hora": "15", "icono": "☀️", "grados": "21°"}, {"hora": "16", "icono": "🌧️", "grados": "20°"}])
+        self.assertEqual(tiempo.leer_tiempo(json.dumps({"current": {"weather_code": 0, "temperature_2m": 1, "is_day": 1}}))["horas"], [])
         c = tiempo.leer_ciudad('{"results": [{"name": "X", "latitude": 1.5, "longitude": -3}]}')
         self.assertEqual(c, {"nombre": "X", "lat": 1.5, "lon": -3.0})
         self.assertTrue(tiempo.ciudad_valida(c))
