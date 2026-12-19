@@ -59,7 +59,7 @@ FocusScope {
   function mover(dias) { var e = new Date(elegido.getFullYear(), elegido.getMonth(), elegido.getDate() + dias); elegido = e; anio = e.getFullYear(); mes = e.getMonth() }
 
   width: estilo === "hoy" ? 640 : estilo === "hora" ? 268 : 360
-  height: arriba + cuerpo.height + 32 + (pieCal.visible ? pieCal.height : 0)
+  height: arriba + cuerpo.height + (estilo === "tarjeta" ? 14 : 32) + (pieCal.visible ? pieCal.height : 0)
   focus: true
   Keys.onEscapePressed: ventana.cerrar()
   Keys.onLeftPressed: mover(-1)
@@ -89,7 +89,7 @@ FocusScope {
     id: tarjetaAvisos
     visible: raiz.ultimos.length > 0
     width: parent.width
-    height: cabAv.height + listaUlt.height + 34
+    height: cabAv.height + listaUlt.height + 38
     radius: raiz.radio
     color: "transparent"
     border.width: 1
@@ -97,20 +97,22 @@ FocusScope {
     VidrioMenu { fondo: raiz.fondo; radio: raiz.radio }
     Item {
       id: cabAv
-      x: 14; y: 12; width: parent.width - 28; height: 28
+      x: 14; y: 14; width: parent.width - 28; height: 28
       Texto { anchors.verticalCenter: parent.verticalCenter; text: "Avisos"; font.bold: true; font.pixelSize: 14 }
+      // clic en el título: todos los avisos
+      MouseArea { width: 60; height: parent.height; cursorShape: Qt.PointingHandCursor; onClicked: barra.abrir_avisos() }
       Rectangle {
         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
         width: tq.implicitWidth + 20; height: 28; radius: raiz.t.pixelado ? 0 : 4
         color: zq.pressed ? raiz.velo(0.04) : zq.containsMouse ? raiz.velo(0.1) : raiz.velo(0.06)
         border.width: 1; border.color: raiz.velo(0.06)
-        Accessible.role: Accessible.Button; Accessible.name: "Ver todos los avisos"
-        Texto { id: tq; anchors.centerIn: parent; text: "Ver todos"; font.pixelSize: 12 }
-        MouseArea { id: zq; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: barra.abrir_avisos() }
+        Accessible.role: Accessible.Button; Accessible.name: "Borrar todos los avisos"
+        Texto { id: tq; anchors.centerIn: parent; text: "Borrar todo"; font.pixelSize: 12 }
+        MouseArea { id: zq; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: barra.historial.vaciar("") }
       }
     }
-    ListaAvisos { id: listaUlt; x: 12; y: cabAv.y + cabAv.height + 8; width: parent.width - 24; avisos: raiz.ultimos
-                  c: raiz.c; letra: raiz.letra; r2: raiz.r2; acento: raiz.acento }
+    ListaAvisos { id: listaUlt; x: 14; y: cabAv.y + cabAv.height + 10; width: parent.width - 28; avisos: raiz.ultimos; spacing: 10
+                  c: raiz.c; letra: raiz.letra; r2: raiz.t.pixelado ? 0 : 8; acento: raiz.acento }
   }
 
   component Texto: Text {
@@ -145,7 +147,7 @@ FocusScope {
     width: lado; height: lado
     Rectangle {
       anchors.centerIn: parent
-      width: Math.min(parent.width, parent.height) - 6; height: width
+      width: Math.min(parent.width, parent.height) - 2; height: width
       radius: raiz.t.pixelado ? 0 : width / 2
       // 2.3, Fluent (como el calendario de Windows 11): hoy, relleno del acento; el elegido, con un aro.
       readonly property bool lleno: di.hoy
@@ -180,8 +182,11 @@ FocusScope {
   component Mes: Column {
     id: me
     property real lado: 38
+    property real alto: lado
+    property bool cabecera: true
     spacing: 0
     Item {
+      visible: me.cabecera
       width: 7 * me.lado; height: 30
       Texto { anchors.verticalCenter: parent.verticalCenter; x: 4
               text: Qt.locale().standaloneMonthName(raiz.mes, Locale.LongFormat).replace(/^./, function(x) { return x.toUpperCase() }) + (raiz.anio !== raiz.ahora.getFullYear() ? " " + raiz.anio : "")
@@ -208,7 +213,7 @@ FocusScope {
     }
     Grid {
       columns: 7
-      Repeater { model: raiz.dias; Dia { d: modelData; lado: me.lado } }
+      Repeater { model: raiz.dias; Dia { d: modelData; lado: me.lado; height: me.alto } }
       WheelHandler { onWheel: function(w) { raiz.pasar(w.angleDelta.y > 0 ? -1 : 1) } }
     }
   }
@@ -216,29 +221,92 @@ FocusScope {
   Column {
     id: cuerpo
     objectName: "escalon"          // 2.2: sus filas entran escalonadas (barra/emergente.py)
-    x: 14; y: raiz.arriba + 16
-    width: raiz.width - 28
-    spacing: 10
+    x: raiz.estilo === "tarjeta" ? 12 : 14; y: raiz.arriba + (raiz.estilo === "tarjeta" ? 8 : 16)
+    width: raiz.width - 2 * x
+    spacing: raiz.estilo === "tarjeta" ? 4 : 10
 
-    // ===== cabecera: la fecha (tarjeta y hoy, 2.3 como Windows 11) o la hora compacta (hora) =====
+    // ===== «tarjeta» (2.3, como la maqueta): la fecha de hoy (o el mes que se ve) y las flechas =====
     Item {
-      visible: raiz.estilo !== "hora"
+      visible: raiz.estilo === "tarjeta"
+      width: parent.width; height: 40
+      readonly property bool esteMes: raiz.mes === raiz.ahora.getMonth() && raiz.anio === raiz.ahora.getFullYear()
+      Texto { x: 4; anchors.verticalCenter: parent.verticalCenter; font.bold: true; font.pixelSize: 14
+              text: parent.esteMes ? raiz.ahora.toLocaleDateString(Qt.locale(), "dddd, d 'de' MMMM")
+                                   : Qt.locale().standaloneMonthName(raiz.mes, Locale.LongFormat) + " de " + raiz.anio
+              Accessible.role: Accessible.Heading; Accessible.name: text
+              MouseArea { anchors.fill: parent; enabled: !parent.parent.esteMes; cursorShape: Qt.PointingHandCursor; onClicked: raiz.volverAHoy() } }
+      Row {
+        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+        spacing: 2
+        Repeater {
+          model: [["\uE70E", -1, "Mes anterior"], ["\uE70D", 1, "Mes siguiente"]]
+          Rectangle {
+            width: 30; height: 30; radius: raiz.t.pixelado ? 0 : 4
+            color: zfl.pressed ? raiz.velo(0.05) : zfl.containsMouse || activeFocus ? raiz.velo(0.1) : "transparent"
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button; Accessible.name: modelData[2]
+            Keys.onReturnPressed: raiz.pasar(modelData[1])
+            Text { anchors.centerIn: parent; text: modelData[0]; font.family: "Segoe Fluent Icons"; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }); color: raiz.tenue }
+            MouseArea { id: zfl; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.pasar(modelData[1]) }
+          }
+        }
+      }
+    }
+    Item {
+      visible: raiz.estilo === "hoy"
       width: parent.width; height: 24
       Texto { x: 4; anchors.verticalCenter: parent.verticalCenter; font.bold: true; font.pixelSize: 14
               text: raiz.ahora.toLocaleDateString(Qt.locale(), "dddd, d 'de' MMMM") }
       Texto { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; color: raiz.tenue; font.features: { "tnum": 1 }
               text: Qt.formatTime(raiz.ahora, raiz.t.reloj || "HH:mm") }
     }
-    Rectangle { visible: raiz.estilo !== "hora"; width: parent.width; height: 1; color: raiz.velo(0.08) }
+    Rectangle { visible: raiz.estilo === "hoy"; width: parent.width; height: 1; color: raiz.velo(0.08) }
 
     // ===== «tarjeta»: el mes (el tiempo y los temporizadores, debajo) =====
-    Mes { visible: raiz.estilo === "tarjeta"; lado: (cuerpo.width) / 7 }
+    Mes { visible: raiz.estilo === "tarjeta"; lado: (cuerpo.width) / 7; alto: 40; cabecera: false }
+    Item { visible: raiz.estilo === "tarjeta"; width: 1; height: 6 }
+
+    // El tiempo, en una fila (como la maqueta): ahora, la ciudad con la máxima y la mínima, y tres horas.
+    Rectangle {
+      id: filaTiempo
+      readonly property var ti: barra.tiempo || ({})
+      readonly property var horas: (ti.horas || []).filter(function(h, i) { return i % 2 === 1 }).slice(0, 3)
+      visible: raiz.estilo === "tarjeta" && !!ti.hay
+      x: -cuerpo.x + 1; width: raiz.width - 2; height: 62
+      color: "transparent"
+      Rectangle { width: parent.width; height: 1; color: raiz.velo(0.08) }
+      Text { id: iconoTi; x: 16; anchors.verticalCenter: parent.verticalCenter; text: filaTiempo.ti.icono || ""; font.family: "Segoe UI Emoji"; font.pixelSize: 22 }
+      Column {
+        x: iconoTi.x + iconoTi.width + 12; anchors.verticalCenter: parent.verticalCenter
+        width: filaHoras.x - x - 8
+        spacing: 1
+        Texto { width: parent.width; elide: Text.ElideRight; font.bold: true
+                text: (filaTiempo.ti.grados || "").replace("°", " °C") + (filaTiempo.ti.texto ? " · " + filaTiempo.ti.texto : "") }
+        Texto { width: parent.width; elide: Text.ElideRight; color: raiz.tenue; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); visible: text !== ""
+                text: (filaTiempo.ti.ciudad || "") + (filaTiempo.ti.maxima ? " · máx " + filaTiempo.ti.maxima + ", mín " + filaTiempo.ti.minima : "") }
+      }
+      Row {
+        id: filaHoras
+        anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+        spacing: 14
+        Repeater {
+          model: filaTiempo.horas
+          Column {
+            spacing: 2
+            Accessible.role: Accessible.StaticText
+            Accessible.name: "A las " + modelData.hora + ": " + modelData.grados
+            Texto { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.hora + " h"; color: raiz.tenue; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }) }
+            Texto { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.grados; font.bold: true; font.pixelSize: 13 }
+          }
+        }
+      }
+    }
 
     // 2.2: el tiempo de las próximas horas (si hay ciudad elegida), en tarjetitas.
     Row {
       id: horas
       readonly property var lista: (barra.tiempo && barra.tiempo.horas) || []
-      visible: raiz.estilo !== "hora" && lista.length > 0
+      visible: raiz.estilo === "hoy" && lista.length > 0
       width: parent.width
       spacing: 6
       Repeater {
@@ -323,32 +391,27 @@ FocusScope {
     id: pieCal
     visible: raiz.estilo !== "hora"
     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1 }
-    height: 52
+    height: 48
     color: raiz.pieColor
     bottomLeftRadius: raiz.radio - 1; bottomRightRadius: raiz.radio - 1
     Rectangle { width: parent.width; height: 1; color: raiz.velo(0.08) }
     Item {
-      x: 13; width: parent.width - 26; height: parent.height
+      x: 12; width: parent.width - 28; height: parent.height
       Row {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 6
         Chip { texto: "5 min"; onPulsar: { barra.temporizador(5, false); ventana.cerrar() } }
         Chip { texto: "15 min"; onPulsar: { barra.temporizador(15, false); ventana.cerrar() } }
-        Chip { texto: "🍅 " + barra.minutosPomodoro; fuerte: true; onPulsar: { barra.temporizador(barra.minutosPomodoro, true); ventana.cerrar() } }
+        Chip { texto: "Pomodoro"; onPulsar: { barra.temporizador(barra.minutosPomodoro, true); ventana.cerrar() }
+               Accessible.name: "Pomodoro de " + barra.minutosPomodoro + " minutos" }
       }
-      Row {
+      // Enfoque: la concentración (la isla solo avisa de lo importante); encendido, del acento.
+      Texto {
         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-        spacing: 12
-        Texto {
-          visible: barra.historial.sinVer > 0 && raiz.estilo !== "hoy"
-          text: "Avisos (" + barra.historial.sinVer + ") ›"; color: raiz.acento; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); font.bold: true
-          MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: barra.abrir_avisos() }
-        }
-        Texto {           // con avisos sin ver, ellos; si no, las notificaciones de Windows (no caben los dos)
-          visible: !(barra.historial.sinVer > 0 && raiz.estilo !== "hoy")
-          text: "Notificaciones ›"; color: raiz.acento; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
-          MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: { ventana.cerrar(); barra.accion("avisos") } }
-        }
+        text: "Enfoque"; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
+        color: barra.concentrado ? raiz.acento : raiz.tenue; font.bold: barra.concentrado
+        Accessible.role: Accessible.CheckBox; Accessible.name: "Enfoque"; Accessible.checked: barra.concentrado
+        MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor; onClicked: barra.concentrarse(!barra.concentrado) }
       }
     }
   }

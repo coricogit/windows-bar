@@ -32,7 +32,7 @@ PLAZO_MS, PLAZO_ARRANQUE_MS = 8_000, 25_000      # sin respuesta en este tiempo:
 MAX_MINIATURAS = 400
 PROPORCION = 9                   # ancho / alto de una miniatura de barra sin recorte
 DESHACER_MS = 6000               # lo que dura el aviso de «Deshacer»
-VERSION_MINIATURAS = 5           # al cambiar cómo se hacen, que no valgan las guardadas
+VERSION_MINIATURAS = 6           # al cambiar cómo se hacen, que no valgan las guardadas
 
 
 def aplicar(ajustes, cambios):

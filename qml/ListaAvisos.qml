@@ -26,15 +26,18 @@ Column {
   }
   Repeater {
     model: lista.avisos
+    // 2.3, como en la maqueta (y los avisos de Windows 11): el icono, «programa · hora» en pequeño, el
+    // título en negrita y el detalle; sin ver, un punto del acento. La X para quitarlo, al pasar el ratón.
     Rectangle {
       id: fila
       readonly property var a: modelData
+      readonly property bool encima: za.containsMouse || zx.containsMouse || activeFocus
       width: lista.width
-      height: Math.max(50, texto.height + (botones.visible ? botones.height + 8 : 0) + 18)
+      height: texto.height + (botones.visible ? botones.height + 8 : 0) + 20
       radius: lista.r2
-      color: za.containsMouse || activeFocus ? lista.velo(0.11) : lista.velo(0.06)
-      border.width: activeFocus ? 2 : !a.visto ? 1 : 0
-      border.color: activeFocus ? lista.c.texto : lista.acento
+      color: za.containsMouse || activeFocus ? lista.velo(0.1) : lista.velo(0.06)
+      border.width: activeFocus ? 2 : 0
+      border.color: lista.c.texto
       activeFocusOnTab: true
       Accessible.role: Accessible.ListItem
       Accessible.name: a.titulo + (a.detalle ? ". " + a.detalle : "") + ", a las " + a.hora_texto + (a.visto ? "" : ", sin ver")
@@ -45,28 +48,38 @@ Column {
       Image {
         id: img
         visible: (fila.a.imagen || "") !== ""
-        x: 10; y: 13
-        width: 22; height: 22
+        x: 10; y: 11
+        width: 20; height: 20
         sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
         source: fila.a.imagen || ""
       }
       Text {
         visible: !img.visible
-        x: 12; y: 15
+        x: 10; y: 12; width: 20
+        horizontalAlignment: Text.AlignHCenter
         text: lista.glifo(fila.a)
         font.family: "Segoe Fluent Icons"; font.pixelSize: 16; font.variableAxes: ({ "opsz": 10.5 })
         color: fila.a.tipo === "error" ? (lista.c.alerta || "#E5484D") : lista.acento
       }
       Column {
         id: texto
-        x: 42; y: 9
-        width: parent.width - x - 44
+        x: 40; y: 10
+        width: parent.width - x - 34
+        spacing: 2
+        Row {
+          spacing: 6
+          Text {
+            text: (fila.a.app ? fila.a.app + " · " : "") + fila.a.hora_texto
+            color: lista.c.tenue
+            font.family: lista.letra; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
+          }
+          Rectangle { visible: !fila.a.visto; anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: lista.acento }
+        }
         Text {
-          // Hasta 8 px antes de la hora (que va a 30 px del borde; la columna acaba a 44).
-          width: parent.width - Math.max(0, horaAviso.implicitWidth - 6)
+          width: parent.width
           text: fila.a.titulo
           color: lista.c.texto
-          font.family: lista.letra; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); font.bold: true
+          font.family: lista.letra; font.pixelSize: 13; font.variableAxes: ({ "opsz": 10.5 }); font.bold: true
           elide: Text.ElideRight
         }
         Text {
@@ -74,37 +87,31 @@ Column {
           width: parent.width
           text: fila.a.detalle || ""
           color: lista.c.tenue
-          font.family: lista.letra; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 })
+          font.family: lista.letra; font.pixelSize: 13; font.variableAxes: ({ "opsz": 10.5 })
           wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
         }
       }
-      Text {
-        id: horaAviso
-        anchors.right: parent.right; anchors.rightMargin: 30; y: 10
-        text: fila.a.hora_texto
-        color: lista.c.tenue
-        font.family: lista.letra; font.pixelSize: 10; font.variableAxes: ({ "opsz": 8 })
-      }
       Rectangle {          // quitarlo
+        visible: fila.encima
         anchors.right: parent.right; anchors.rightMargin: 6; y: 6
-        width: 20; height: 20; radius: 10
-        color: zx.containsMouse ? lista.velo(0.16) : "transparent"
+        width: 24; height: 24; radius: 4
+        color: zx.containsMouse ? lista.velo(0.14) : "transparent"
         Accessible.role: Accessible.Button; Accessible.name: "Quitar este aviso"
-        Text { anchors.centerIn: parent; text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: 9; font.variableAxes: ({ "opsz": 8 }); color: lista.c.tenue }
+        Text { anchors.centerIn: parent; text: "\uE711"; font.family: "Segoe Fluent Icons"; font.pixelSize: 10; font.variableAxes: ({ "opsz": 8 }); color: lista.c.tenue }
         MouseArea { id: zx; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: barra.historial.quitar(fila.a.id) }
       }
       Row {
         id: botones
         visible: (fila.a.acciones || []).length > 0
-        x: 42; anchors.bottom: parent.bottom; anchors.bottomMargin: 8
+        x: 40; anchors.bottom: parent.bottom; anchors.bottomMargin: 10
         spacing: 6
         Repeater {
           model: fila.a.acciones || []
           Rectangle {
-            width: tb.implicitWidth + 18; height: 22; radius: 11
+            width: tb.implicitWidth + 20; height: 26; radius: 4
             color: index === 0 ? lista.acento : zb.containsMouse ? lista.velo(0.16) : lista.velo(0.09)
             Accessible.role: Accessible.Button; Accessible.name: modelData
-            Text { id: tb; anchors.centerIn: parent; text: modelData; font.family: lista.letra; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }); font.bold: true
+            Text { id: tb; anchors.centerIn: parent; text: modelData; font.family: lista.letra; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
                    color: index === 0 ? (Qt.lighter(lista.acento, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF") : lista.c.texto }
             MouseArea { id: zb; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: barra.historial.pulsar(fila.a.id, index) }

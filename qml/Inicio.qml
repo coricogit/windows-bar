@@ -1,7 +1,7 @@
 import QtQuick
 
-// El menú Inicio de la barra (barra/inicio.py): buscar, tus programas, las carpetas de siempre, los
-// espacios, lo reciente (con su icono y cuándo) y, abajo, tu cuenta, los controles y apagar.
+// El menú Inicio de la barra (barra/inicio.py), 2.3: como el de Windows 11. Buscar, tus programas en dos
+// filas de seis, lo recomendado en dos columnas y, abajo, tu cuenta y apagar.
 // Con la forma, la letra, los colores y la opacidad del tema.
 // Teclado: escribir busca; Tab entre piezas; Intro abre; Esc cierra.
 FocusScope {
@@ -24,7 +24,7 @@ FocusScope {
   property alias texto: campo.text
   readonly property bool buscando: campo.text.trim() !== ""
   width: 600
-  height: cuerpo.height + pie.height + 44         // 2.3: el paisaje del tema (PaisajeMenu) va detrás del pie
+  height: cuerpo.y + cuerpo.height + 14 + pie.height + 1
   focus: true
   Keys.onEscapePressed: if (energiaAbierta) energiaAbierta = false; else ventana.cerrar()
   Keys.onPressed: function(e) {
@@ -76,18 +76,6 @@ FocusScope {
       MouseArea { id: zex; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: secc.pulsarExtra() }
     }
   }
-  // Iconos 2.1: el glifo en su insignia, teñida del acento (como en el panel de control).
-  component Insignia: Rectangle {
-    id: ins
-    property string glifo
-    property color marca: raiz.acento
-    property real lado: 28
-    width: lado; height: lado
-    radius: raiz.t.pixelado ? 0 : Math.round(lado * 0.3)
-    color: Qt.rgba(marca.r, marca.g, marca.b, 0.16)
-    border.width: 1; border.color: Qt.rgba(marca.r, marca.g, marca.b, 0.22)
-    Text { anchors.centerIn: parent; text: ins.glifo; font.family: "Segoe Fluent Icons"; font.pixelSize: Math.round(ins.lado * 0.5); font.variableAxes: ({ "opsz": (Math.round(ins.lado * 0.5)) >= 20 ? 36 : (Math.round(ins.lado * 0.5)) > 12 ? 10.5 : 8 }); color: ins.marca }
-  }
   component BotonGlifo: Rectangle {
     id: bg
     property string glifo
@@ -109,39 +97,7 @@ FocusScope {
     objectName: "escalon"          // 2.2: sus filas entran escalonadas (barra/emergente.py)
     x: 24; y: 22
     width: raiz.width - 48
-    spacing: 12
-
-    Item {                // el saludo, con la letra de la hora del tema (2.1), y la fecha
-      id: saludo
-      property date ahora: new Date()
-      Connections { target: raiz; function onAbiertaChanged() { if (raiz.abierta) saludo.ahora = new Date() } }
-      readonly property int h: ahora.getHours()
-      // El nombre de pila, con mayúscula aunque la cuenta lo tenga en minúscula («abram» → «Abram»).
-      readonly property string nombre: {
-        var n = (inicio.nombreUsuario || "").trim().split(" ")[0]
-        return n ? n.charAt(0).toLocaleUpperCase() + n.slice(1) : ""
-      }
-      width: parent.width; height: 30
-      Text {
-        anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
-        width: parent.width - fechaS.width - 16
-        elide: Text.ElideRight
-        text: (saludo.h < 6 ? "Buenas noches" : saludo.h < 13 ? "Buenos días" : saludo.h < 21 ? "Buenas tardes" : "Buenas noches")
-              + (saludo.nombre ? ", " + saludo.nombre : "")
-        color: raiz.c.texto
-        font.family: raiz.t.fuente
-        font.pixelSize: 19; font.variableAxes: ({ "opsz": 10.5 })
-        font.bold: true
-      }
-      Text {
-        id: fechaS
-        anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
-        text: saludo.ahora.toLocaleDateString(Qt.locale(), "ddd d MMM")
-        color: raiz.c.tenue
-        font.family: raiz.t.fuente
-        font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
-      }
-    }
+    spacing: 16
 
     Rectangle {           // buscar: los resultados salen aquí mismo, debajo
       id: cajaBuscar
@@ -152,8 +108,8 @@ FocusScope {
       clip: true
       Rectangle {          // 2.3: la raya del acento abajo, como los campos de Windows 11
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: cajaBuscar.radius * 0.6; rightMargin: cajaBuscar.radius * 0.6 }
-        height: campo.activeFocus ? 2 : 1
-        color: campo.activeFocus ? raiz.acento : raiz.velo(0.3)
+        height: 2
+        color: raiz.acento
       }
       Text { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "\uE721"; font.family: "Segoe Fluent Icons"; font.pixelSize: 13; font.variableAxes: ({ "opsz": 10.5 }); color: raiz.c.tenue }
       TextInput {
@@ -173,7 +129,7 @@ FocusScope {
         Keys.onReturnPressed: if (raiz.buscando) inicio.usar(raiz.elegido)
         Keys.onEnterPressed: if (raiz.buscando) inicio.usar(raiz.elegido)
         Keys.onEscapePressed: function(e) { if (text !== "") { text = ""; e.accepted = true } else ventana.cerrar() }
-        Texto { visible: campo.text === ""; text: "Buscar programas, ajustes, cuentas…"; color: raiz.c.tenue }
+        Texto { visible: campo.text === ""; text: "Escribe para buscar programas, ajustes y archivos"; color: raiz.c.tenue }
       }
       MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onPressed: function(m) { m.accepted = false; campo.forceActiveFocus() } }
     }
@@ -221,12 +177,12 @@ FocusScope {
     Grid {
       visible: !raiz.buscando
       width: parent.width
-      columns: 6; rowSpacing: 4
+      columns: 6; rowSpacing: 4; columnSpacing: 4
       Repeater {
         model: inicio.apps
         Rectangle {
           id: app
-          width: cuerpo.width / 6; height: 80
+          width: (cuerpo.width - 20) / 6; height: 76
           radius: raiz.pil(height)
           color: za.containsMouse || activeFocus ? raiz.velo(0.12) : "transparent"
           border.width: activeFocus ? 2 : 0; border.color: raiz.c.texto
@@ -235,19 +191,18 @@ FocusScope {
           Keys.onReturnPressed: inicio.abrir(index)
           Keys.onSpacePressed: inicio.abrir(index)
           Image {
-            anchors.horizontalCenter: parent.horizontalCenter; y: 10
+            anchors.horizontalCenter: parent.horizontalCenter; y: 8
             width: 32; height: 32
             sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
             source: modelData.icono || ""
             smooth: true; mipmap: true
           }
           Texto {
-            anchors.horizontalCenter: parent.horizontalCenter; y: 50
-            width: parent.width - 8
+            anchors.horizontalCenter: parent.horizontalCenter; y: 45
+            width: parent.width - 6
             horizontalAlignment: Text.AlignHCenter
-            // en dos líneas si hace falta («Explorador de archivos» ya no se corta en «Explorador de ...»)
-            wrapMode: Text.Wrap; maximumLineCount: 2; lineHeight: 0.95
-            text: modelData.nombre; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 })
+            wrapMode: Text.Wrap; maximumLineCount: 2; lineHeight: 0.9
+            text: modelData.nombre; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
           }
           MouseArea { id: za; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: inicio.abrir(index) }
           Onda { anchors.fill: parent; radius: parent.radius; pulsado: za.pressed; color: raiz.c.texto }
@@ -256,73 +211,35 @@ FocusScope {
     }
     Texto { visible: !raiz.buscando && inicio.apps.length === 0; text: "Ancla programas a la barra (clic derecho en un botón) y saldrán aquí."; color: raiz.c.tenue; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); width: parent.width; wrapMode: Text.Wrap }
 
-    // Las carpetas de siempre, a un clic (2.1).
-    Seccion { visible: !raiz.buscando; texto: "Carpetas" }
-    Grid {
-      visible: !raiz.buscando
-      width: parent.width
-      columns: 3; columnSpacing: 6; rowSpacing: 6
-      Repeater {
-        model: inicio.carpetas
-        Rectangle {
-          width: (cuerpo.width - 12) / 3; height: 40; radius: raiz.pil(height)
-          color: zc.containsMouse || activeFocus ? raiz.velo(0.1) : raiz.velo(0.05)
-          border.width: activeFocus ? 2 : 1; border.color: activeFocus ? raiz.c.texto : raiz.velo(0.05)
-          activeFocusOnTab: true
-          Accessible.role: Accessible.Button; Accessible.name: "Abrir " + modelData.nombre
-          Keys.onReturnPressed: inicio.abrir_carpeta(modelData.id)
-          Insignia { x: 7; anchors.verticalCenter: parent.verticalCenter; glifo: modelData.glifo; lado: 26 }
-          Texto { x: 40; width: parent.width - x - 6; anchors.verticalCenter: parent.verticalCenter; text: modelData.nombre; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }) }
-          MouseArea { id: zc; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: inicio.abrir_carpeta(modelData.id) }
-          Onda { anchors.fill: parent; radius: parent.radius; pulsado: zc.pressed; color: raiz.c.texto }
-        }
-      }
-    }
-
-    Seccion { visible: !raiz.buscando && barra.nombresEspacios.length > 0; texto: "Espacios" }
-    Flow {
-      visible: !raiz.buscando && barra.nombresEspacios.length > 0
-      width: parent.width
-      spacing: 8
-      Repeater {
-        model: barra.nombresEspacios
-        Rectangle {
-          width: Math.max(120, te.implicitWidth + 28); height: 34; radius: raiz.pil(height)
-          color: ze.containsMouse || activeFocus ? raiz.velo(0.14) : raiz.velo(0.07)
-          border.width: activeFocus ? 2 : 0; border.color: raiz.c.texto
-          activeFocusOnTab: true
-          Accessible.role: Accessible.Button; Accessible.name: "Abrir el espacio " + modelData
-          Keys.onReturnPressed: { barra.abrir_espacio(modelData); ventana.cerrar() }
-          Texto { id: te; anchors.centerIn: parent; text: modelData; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); font.bold: true }
-          MouseArea { id: ze; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                      onClicked: { barra.abrir_espacio(modelData); ventana.cerrar() } }
-        }
-      }
-    }
-
-    Seccion { visible: !raiz.buscando && inicio.archivos.length > 0; texto: "Recomendado" }
+    Seccion { visible: !raiz.buscando && inicio.archivos.length > 0; texto: "Recomendado"; extra: "Más  ›"; onPulsarExtra: inicio.mas() }
     Grid {                // 2.3: en dos columnas, el nombre y debajo cuándo (como Inicio de Windows)
       visible: !raiz.buscando && inicio.archivos.length > 0
       width: parent.width
       columns: 2; columnSpacing: 4; rowSpacing: 4
       Repeater {
-        model: inicio.archivos.slice(0, 6)
+        model: inicio.archivos.slice(0, 4)
         Rectangle {
           width: (cuerpo.width - 4) / 2; height: 52; radius: raiz.pil(height)
           color: zr.containsMouse || activeFocus ? raiz.velo(0.12) : "transparent"
           activeFocusOnTab: true
           Accessible.role: Accessible.Button; Accessible.name: "Abrir " + modelData.nombre + (modelData.cuando ? ", " + modelData.cuando : "")
           Keys.onReturnPressed: inicio.abrir_reciente(index)
-          Image {
-            id: iconoRec
-            visible: (modelData.icono || "") !== ""
-            x: 12; anchors.verticalCenter: parent.verticalCenter
-            width: 28; height: 28; sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
-            source: modelData.icono || ""; smooth: true; mipmap: true
+          Rectangle {        // el icono, en su cuadrito (como en la maqueta)
+            x: 10; anchors.verticalCenter: parent.verticalCenter
+            width: 32; height: 32; radius: raiz.r2
+            color: raiz.velo(0.08)
+            Image {
+              id: iconoRec
+              visible: (modelData.icono || "") !== ""
+              anchors.centerIn: parent
+              width: 20; height: 20; sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
+              source: modelData.icono || ""; smooth: true; mipmap: true
+            }
+            Text { visible: !iconoRec.visible; anchors.centerIn: parent; text: "\uE8A5"; font.family: "Segoe Fluent Icons"; font.pixelSize: 16
+                   font.variableAxes: ({ "opsz": 10.5 }); color: raiz.acento }
           }
-          Insignia { visible: !iconoRec.visible; x: 10; anchors.verticalCenter: parent.verticalCenter; glifo: "\uE8A5"; lado: 32 }
           Column {
-            x: 52; width: parent.width - x - 8; anchors.verticalCenter: parent.verticalCenter
+            x: 54; width: parent.width - x - 8; anchors.verticalCenter: parent.verticalCenter
             spacing: 1
             Texto { width: parent.width; text: modelData.nombre; font.pixelSize: 13; font.variableAxes: ({ "opsz": 10.5 }) }
             Texto { width: parent.width; visible: text !== ""; text: modelData.cuando || ""; color: raiz.c.tenue; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }) }
@@ -334,48 +251,42 @@ FocusScope {
     }
   }
 
-  // ---------- abajo: tu cuenta, los controles y apagar ----------
+  // ---------- abajo: tu cuenta y apagar ----------
   Rectangle {
     id: pie
     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1 }
     height: 60
     color: raiz.pieColor
-    bottomLeftRadius: raiz.radio; bottomRightRadius: raiz.radio
+    bottomLeftRadius: Math.max(0, raiz.radio - 1); bottomRightRadius: bottomLeftRadius
     Rectangle { width: parent.width; height: 1; color: raiz.velo(0.08) }
-    // Tu cuenta: tus iniciales en un círculo del acento y tu nombre. Clic: tu información en Configuración.
+    // Tu cuenta: tu inicial en un círculo del acento y tu nombre. Clic: tu información en Configuración.
     Rectangle {
       id: cuentaB
-      x: 18; anchors.verticalCenter: parent.verticalCenter
-      width: Math.min(nombreT.implicitWidth + 52, parent.width - controles.width - 40); height: 42; radius: raiz.pil(height)
-      color: zcu.containsMouse || activeFocus ? raiz.velo(0.12) : "transparent"
+      x: 16; anchors.verticalCenter: parent.verticalCenter
+      width: Math.min(nombreT.implicitWidth + 58, parent.width - 100); height: 44; radius: raiz.r2
+      color: zcu.containsMouse || activeFocus ? raiz.velo(0.1) : "transparent"
       activeFocusOnTab: true
       Accessible.role: Accessible.Button; Accessible.name: "Tu cuenta: " + inicio.nombreUsuario
       Keys.onReturnPressed: inicio.cuenta()
       Rectangle {
-        x: 6; anchors.verticalCenter: parent.verticalCenter
-        width: 30; height: 30; radius: raiz.t.pixelado ? 0 : 15
+        x: 8; anchors.verticalCenter: parent.verticalCenter
+        width: 32; height: 32; radius: raiz.t.pixelado ? 0 : 16
         color: raiz.acento
         Text {
           anchors.centerIn: parent
-          text: inicio.nombreUsuario.split(" ").filter(function(x) { return x !== "" }).slice(0, 2)
-                  .map(function(x) { return x[0].toUpperCase() }).join("")
+          text: (inicio.nombreUsuario.trim()[0] || "").toLocaleUpperCase()
           color: Qt.lighter(raiz.acento, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
-          font.family: raiz.t.fuente; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); font.bold: true
+          font.family: raiz.t.fuente; font.pixelSize: 14; font.variableAxes: ({ "opsz": 10.5 }); font.bold: true
         }
       }
-      Texto { id: nombreT; x: 44; width: parent.width - x - 8; anchors.verticalCenter: parent.verticalCenter; text: inicio.nombreUsuario.replace(/(^|\s)(\S)/g, function(m, e, l) { return e + l.toLocaleUpperCase() }); font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }) }
+      Texto { id: nombreT; x: 50; width: parent.width - x - 8; anchors.verticalCenter: parent.verticalCenter
+              text: inicio.nombreUsuario.trim().split(" ")[0].replace(/^./, function(l) { return l.toLocaleUpperCase() }) }
       MouseArea { id: zcu; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: inicio.cuenta() }
     }
-    Row {
-      id: controles
-      anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-      spacing: 2
-      BotonGlifo { glifo: "\uE767"; nombre: "Sonido"; onPulsar: barra.control_desde_inicio("sonido") }
-      BotonGlifo { glifo: "\uE701"; nombre: "Wi-Fi"; onPulsar: barra.control_desde_inicio("wifi") }
-      BotonGlifo { glifo: "\uE702"; nombre: "Bluetooth y más"; onPulsar: barra.control_desde_inicio("rapido") }
-      BotonGlifo { glifo: "\uE713"; nombre: "Configuración de Windows"; onPulsar: { ventana.cerrar(); barra.accion("configuracion") } }
-      Rectangle { width: 1; height: 24; anchors.verticalCenter: parent.verticalCenter; color: raiz.velo(0.14) }
-      BotonGlifo { glifo: "\uE7E8"; nombre: "Apagar, reiniciar o suspender"; onPulsar: raiz.energiaAbierta = !raiz.energiaAbierta }
+    BotonGlifo {
+      anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
+      width: 36; height: 36
+      glifo: "\uE7E8"; nombre: "Apagar, reiniciar o suspender"; onPulsar: raiz.energiaAbierta = !raiz.energiaAbierta
     }
   }
   // El menú de apagar, encima de su botón.

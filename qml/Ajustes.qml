@@ -1,10 +1,10 @@
 import QtQuick
 
-// El menú de ajustes (barra/menu.py): a la izquierda, el buscador y las categorías; a la
-// derecha, la barra en grande (que prueba cada opción al pasar el ratón o el teclado, sobre tu
-// fondo de escritorio) y las opciones de la categoría con imagen; al pie, lo rápido.
-// Teclado: Tab y Mayús+Tab entre piezas, flechas dentro, Intro o Espacio para elegir,
-// Esc para cerrar; Ctrl+Tab cambia de categoría, Ctrl+F (o escribir) busca, Ctrl+Z deshace.
+// El menú de ajustes (barra/menu.py), 2.3: como Configuración de Windows 11. A la izquierda, el logo, el
+// buscador y las categorías; a la derecha, el título y cada ajuste en su tarjeta: su icono, qué es, una
+// frase de qué hace y, a la derecha, su interruptor, su lista o sus botones. El tema, en su rejilla.
+// Teclado: Tab y Mayús+Tab entre piezas, Intro o Espacio para cambiar o abrir una lista, flechas en las
+// listas, Esc para cerrar; Ctrl+Tab cambia de categoría, Ctrl+F (o escribir) busca, Ctrl+Z deshace.
 FocusScope {
   id: raiz
   readonly property var d: menu.datos
@@ -14,14 +14,25 @@ FocusScope {
                                            sobreAcento: "#000000", foco: "#FFFFFF", linea: "#5A5A5A", fuente: "Segoe UI Variable",
                                            barra: "#202020" })
   readonly property real esc: d.escala || 1
-  readonly property real m: Math.round(14 * esc)            // el margen de todo
+  function px(n) { return Math.round(n * esc) }
+  function opsz(n) { return n >= 20 ? 36 : n > 12 ? 10.5 : 8 }
+  readonly property string letra: c.fuente || "Segoe UI Variable"
+  readonly property real m: px(14)
   property int cat: 0
   property var nuevas: ({})             // miniaturas que llegan después: id -> url
   property string probando: ""
   property string focoId: ""            // la opción con el foco, para devolvérselo al rehacer el menú
   property bool restaurando: false
-  width: Math.round(920 * esc)
-  height: Math.min(d.maxAlto || 9999, Math.round(700 * esc))
+  // El aro del foco, solo al moverse con el teclado (como Windows 11): con el ratón no hace falta.
+  property bool teclado: false
+  readonly property Item focoAhora: Window.activeFocusItem
+  onFocoAhoraChanged: if (focoAhora) {
+    var r = focoAhora.focusReason
+    if (r === Qt.TabFocusReason || r === Qt.BacktabFocusReason || r === Qt.ShortcutFocusReason) teclado = true
+    else if (r === Qt.MouseFocusReason) teclado = false
+  }
+  width: px(880)
+  height: Math.min(d.maxAlto || 9999, px(640))
   focus: true
 
   Accessible.role: Accessible.Dialog
@@ -38,7 +49,7 @@ FocusScope {
     function onConfirmarPedido(ident, texto, boton) { confirma.abrir(ident, texto, boton) }
     function onIrPedido(ci) { raiz.elegirCategoria(ci) }
   }
-  Keys.onEscapePressed: if (confirma.visible) confirma.cerrar(); else menu.cerrar()
+  Keys.onEscapePressed: if (confirma.visible) confirma.cerrar(); else if (desplegable.visible) desplegable.cerrar(); else menu.cerrar()
   Keys.onPressed: function(e) {
     var ctrl = e.modifiers & Qt.ControlModifier
     if (e.key === Qt.Key_Tab && ctrl) {
@@ -72,10 +83,10 @@ FocusScope {
   }
   Timer { id: soltar; interval: 400; onTriggered: { raiz.volver(); raiz.quieta = false } }
   function elegirCategoria(i) {
-    // Si la pestaña que se deja tiene el foco, pasa antes a la nueva (si no, Qt protesta).
     var antes = repCategorias.itemAt(cat)
     if (antes && antes.activeFocus && repCategorias.itemAt(i)) repCategorias.itemAt(i).forceActiveFocus(Qt.TabFocusReason)
     cat = i; lista.contentY = 0; menu.dejar(); menu.categoria(i); probando = ""
+    desplegable.cerrar()
   }
   // Ir a una opción concreta (desde el buscador): su categoría, y el foco en ella.
   function irA(ci, ident) {
@@ -126,48 +137,83 @@ FocusScope {
     irA(r.ci, r.id)
   }
 
+  // ---------- fondo ----------
   Rectangle {
     anchors.fill: parent
-    radius: d.radio === 0 ? 0 : 16          // 2.2: redondeada como los menús de la barra
+    radius: d.radio === 0 ? 0 : px(8)
     color: raiz.c.fondo || "#202020"
     border.width: 1
     border.color: raiz.c.linea || "#3A3A3A"
   }
 
-  // ---------- columna de la izquierda: buscar, categorías y lo rápido ----------
+  component Texto: Text {
+    color: raiz.c.texto || "#FFFFFF"
+    font.family: raiz.letra
+    property real tam: raiz.px(13)
+    font.pixelSize: tam; font.variableAxes: ({ "opsz": raiz.opsz(tam) })
+    textFormat: Text.PlainText
+    elide: Text.ElideRight
+  }
+  component Glifo: Text {
+    font.family: "Segoe Fluent Icons"
+    property real tam: raiz.px(16)
+    font.pixelSize: tam; font.variableAxes: ({ "opsz": raiz.opsz(tam) })
+    color: raiz.c.texto || "#FFFFFF"
+  }
+
+  // ---------- columna de la izquierda: el logo, buscar y las categorías ----------
+  Rectangle {
+    id: lateral
+    x: 1; y: 1
+    width: px(232); height: parent.height - 2
+    color: Qt.rgba(0, 0, 0, 0.14)
+    topLeftRadius: d.radio === 0 ? 0 : px(8) - 1; bottomLeftRadius: topLeftRadius
+  }
   Item {
     id: columnaIzq
-    x: raiz.m; y: raiz.m
-    width: Math.round(190 * esc)
-    height: filaRapidos.y - raiz.m - y
+    x: px(12); y: px(16)
+    width: lateral.width - px(24)
+    height: parent.height - y - px(12)
+
+    Row {                 // el logo y el nombre
+      id: logo
+      x: px(8); height: px(30)
+      spacing: px(10)
+      Grid {
+        anchors.verticalCenter: parent.verticalCenter
+        columns: 2; spacing: raiz.px(1)
+        Repeater { model: 4; Rectangle { width: raiz.px(8); height: width; radius: 1; color: index === 3 ? "#1689D9" : "#1A9FEC" } }
+      }
+      Texto { anchors.verticalCenter: parent.verticalCenter; text: "Windows Bar"; font.bold: true; tam: raiz.px(14) }
+    }
 
     Rectangle {
       id: cajaBuscar
-      width: parent.width; height: Math.round(40 * esc)
+      y: logo.height + px(12)
+      width: parent.width; height: px(34)
       radius: height / 2
-      color: raiz.c.hueco
-      border.width: campo.activeFocus ? 2 : 1
-      border.color: campo.activeFocus ? raiz.c.acento : raiz.c.linea
-      Text {
-        x: Math.round(10 * esc); anchors.verticalCenter: parent.verticalCenter
-        text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": (Math.round(13 * esc)) >= 20 ? 36 : (Math.round(13 * esc)) > 12 ? 10.5 : 8 }); color: raiz.c.tenue
+      color: campo.activeFocus ? raiz.c.hueco : Qt.rgba(1, 1, 1, 0.05)
+      border.width: 1
+      border.color: Qt.rgba(1, 1, 1, 0.08)
+      clip: true
+      Rectangle {          // la raya del acento abajo, como los campos de Windows 11
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: parent.radius * 0.6; rightMargin: parent.radius * 0.6 }
+        height: campo.activeFocus ? 2 : 1
+        color: campo.activeFocus ? raiz.c.acento : Qt.rgba(1, 1, 1, 0.25)
       }
+      Glifo { x: raiz.px(12); anchors.verticalCenter: parent.verticalCenter; text: "\uE721"; tam: raiz.px(12); color: raiz.c.tenue }
       TextInput {
         id: campo
-        x: Math.round(32 * esc); width: parent.width - x - Math.round(8 * esc)
+        x: raiz.px(34); width: parent.width - x - raiz.px(10)
         anchors.verticalCenter: parent.verticalCenter
         color: raiz.c.texto; selectionColor: raiz.c.acento; selectedTextColor: raiz.c.sobreAcento
-        font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": (Math.round(13 * esc)) >= 20 ? 36 : (Math.round(13 * esc)) > 12 ? 10.5 : 8 })
+        font.family: raiz.letra; font.pixelSize: raiz.px(13); font.variableAxes: ({ "opsz": 10.5 })
         clip: true
         activeFocusOnTab: true
         Accessible.role: Accessible.EditableText
         Accessible.name: "Buscar un ajuste"
         Accessible.description: raiz.resultados.length + " resultados"
-        Text {
-          visible: campo.text === ""
-          text: "Buscar un ajuste"; color: raiz.c.tenue
-          font: campo.font
-        }
+        Text { visible: campo.text === ""; text: "Buscar un ajuste"; color: raiz.c.tenue; font: campo.font }
         Keys.onDownPressed: raiz.elegidoBusqueda = Math.min(raiz.resultados.length - 1, raiz.elegidoBusqueda + 1)
         Keys.onUpPressed: raiz.elegidoBusqueda = Math.max(0, raiz.elegidoBusqueda - 1)
         Keys.onReturnPressed: raiz.abrirResultado(raiz.elegidoBusqueda)
@@ -178,33 +224,34 @@ FocusScope {
       }
     }
 
-    Rectangle {          // la categoría elegida: un tono suave que se desliza de una a otra, con la
-                         // rayita del acento a la izquierda (2.3, como Configuración de Windows 11)
+    Rectangle {          // la categoría elegida: un tono suave que se desliza, con la rayita del acento
       readonly property Item hacia: repCategorias.count > 0 ? repCategorias.itemAt(Math.min(raiz.cat, repCategorias.count - 1)) : null
       visible: hacia !== null
       x: categorias.x; y: categorias.y + (hacia ? hacia.y : 0)
       width: categorias.width; height: hacia ? hacia.height : 0
-      radius: Math.round(6 * raiz.esc)
+      radius: raiz.px(6)
       color: raiz.c.tarjetaEncima || raiz.c.tarjeta
+      Behavior on y { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
       Rectangle {
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.round(3 * raiz.esc); height: Math.round(16 * raiz.esc); radius: width / 2
+        width: raiz.px(3); height: raiz.px(16); radius: width / 2
         color: raiz.c.acento
       }
-      Behavior on y { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
     }
     Column {
       id: categorias
-      y: cajaBuscar.height + Math.round(10 * esc)
+      y: cajaBuscar.y + cajaBuscar.height + px(14)
       width: parent.width
-      spacing: Math.round(3 * esc)
+      spacing: px(2)
       Accessible.role: Accessible.PageTabList
       Repeater {
         id: repCategorias
         model: d.categorias || []
         AjustesPieza {
           forma: "categoria"
+          verFoco: raiz.teclado
           width: categorias.width
+          height: raiz.px(38)
           onFlecha: function(paso) {
             var n = (d.categorias || []).length
             var nueva = (raiz.cat + paso + n) % n
@@ -218,198 +265,190 @@ FocusScope {
         }
       }
     }
-
-  }
-
-  // ---------- lo rápido: una fila al pie, a todo lo ancho ----------
-  Item {
-    id: filaRapidos
-    x: raiz.m
-    width: raiz.width - 2 * raiz.m
-    height: Math.round(64 * esc)
-    y: raiz.height - raiz.m - height
-    Rectangle { width: parent.width; height: 1; color: raiz.c.linea; opacity: 0.6 }
-    Text {
-      y: Math.round(10 * esc)
-      text: "Rápido"; color: raiz.c.texto; font.bold: true
-      font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": 10.5 })
-      Accessible.role: Accessible.Heading; Accessible.name: "Rápido"
-    }
-    Row {
-      id: rapidos
-      x: Math.round(76 * esc)
-      y: Math.round(18 * esc)
-      width: parent.width - x
-      spacing: Math.round(8 * esc)
-      readonly property int n: Math.max(1, (d.rapidos || []).length)
-      Repeater {
-        model: d.rapidos || []
-        AjustesPieza {
-          forma: "interruptor"
-          fondoPropio: true
-          o: modelData
-          width: Math.floor((rapidos.width - (rapidos.n - 1) * rapidos.spacing) / rapidos.n)
-          height: Math.round(38 * esc)
-          quiereFoco: raiz.restaurando && modelData.id === raiz.focoId
-          onActiveFocusChanged: if (activeFocus) raiz.focoId = modelData.id
-          c: raiz.c; esc: raiz.esc
-          onActivar: raiz.hacer(function() { menu.pulsar(modelData.id) })
-        }
-      }
-    }
   }
 
   // ---------- lado derecho ----------
-  readonly property real xDer: columnaIzq.x + columnaIzq.width + raiz.m
-  readonly property real anDer: raiz.width - xDer - raiz.m
+  readonly property real xDer: lateral.x + lateral.width + px(28)
+  readonly property real anDer: raiz.width - xDer - px(20)
+  readonly property var categoriaAhora: (d.categorias && d.categorias[raiz.cat]) ? d.categorias[raiz.cat] : ({ titulo: "", secciones: [] })
+  readonly property var seccionesAhora: categoriaAhora.secciones
 
-  // ---------- vista previa, sobre tu fondo ----------
-  Rectangle {
-    id: previa
-    x: raiz.xDer; y: raiz.m
-    width: raiz.anDer; height: Math.round(118 * esc)
-    radius: Math.round(16 * esc)
-    clip: true
-    gradient: Gradient { GradientStop { position: 0; color: "#2E4A66" } GradientStop { position: 0.6; color: "#5E4A72" } GradientStop { position: 1; color: "#8E5E6E" } }
-    Accessible.role: Accessible.Graphic
-    Accessible.name: raiz.probando !== "" ? "Vista previa probando " + raiz.probando : "Vista previa de la barra"
-    Image {             // tu fondo de escritorio (la franja de abajo de la pantalla)
-      anchors.fill: parent
-      source: menu.fondo
-      visible: menu.fondo !== ""
-      fillMode: Image.PreserveAspectCrop
-      verticalAlignment: Image.AlignBottom
-      smooth: true
-      cache: false
+  Texto {
+    id: tituloCat
+    x: raiz.xDer; y: px(22)
+    text: raiz.categoriaAhora.titulo
+    tam: px(28); font.bold: true
+    Accessible.role: Accessible.Heading
+  }
+  Rectangle {          // cerrar
+    id: cerrar
+    anchors { right: parent.right; top: parent.top; margins: raiz.px(10) }
+    width: raiz.px(40); height: raiz.px(32); radius: raiz.px(4)
+    color: zCerrar.containsMouse || (activeFocus && raiz.teclado) ? "#C42B1C" : "transparent"
+    border.width: activeFocus && raiz.teclado ? 2 : 0; border.color: raiz.c.foco
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: "Cerrar ajustes"
+    Accessible.onPressAction: menu.cerrar()
+    Keys.onReturnPressed: menu.cerrar()
+    Keys.onSpacePressed: menu.cerrar()
+    Glifo { anchors.centerIn: parent; text: "\uE8BB"; tam: raiz.px(11); color: zCerrar.containsMouse || parent.activeFocus ? "#FFFFFF" : raiz.c.texto }
+    MouseArea { id: zCerrar; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: menu.cerrar() }
+  }
+
+  // Un ajuste en su tarjeta (como Configuración de Windows 11).
+  component Tarjeta: Rectangle {
+    id: tj
+    property var s: ({})
+    property var o: null                 // con una opción: un interruptor
+    readonly property string tipo: o ? "interruptor" : s.tipo === "botones" ? "botones" : s.tipo === "imagenes" ? "imagenes" : "lista"
+    readonly property string glifo: (o && o.glifo) || s.glifo || ""
+    readonly property string titulo: o ? (o.texto || "") : (s.titulo || "")
+    readonly property string detalle: o ? (o.detalle || "") : (s.ayuda || "")
+    readonly property var opciones: s.opciones || []
+    readonly property var elegida: { for (var i = 0; i < opciones.length; i++) if (opciones[i].elegido) return opciones[i]; return null }
+    readonly property bool marcado: !!o && !!o.marcado
+    readonly property bool mio: { if (o) return o.id === raiz.focoId; for (var i = 0; i < opciones.length; i++) if (opciones[i].id === raiz.focoId) return true; return false }
+    readonly property bool pulsable: tipo === "interruptor" || tipo === "lista"
+    property alias combo: combo
+    width: parent ? parent.width : 400
+    height: Math.max(raiz.px(68), textos.height + raiz.px(26)) + (tipo === "imagenes" ? rejilla.height + raiz.px(16) : 0)
+    radius: raiz.px(6)
+    color: pulsable && zt.containsMouse ? raiz.c.tarjetaEncima : raiz.c.tarjeta
+    Behavior on color { ColorAnimation { duration: 120 } }
+    readonly property bool anillo: activeFocus && raiz.teclado
+    border.width: anillo ? 2 : 1
+    border.color: anillo ? raiz.c.foco : Qt.rgba(0, 0, 0, 0.18)
+    activeFocusOnTab: pulsable
+    Accessible.role: tipo === "interruptor" ? Accessible.CheckBox : tipo === "lista" ? Accessible.ComboBox : Accessible.Grouping
+    Accessible.name: titulo + (detalle ? ". " + detalle : "") + (tipo === "lista" && elegida ? ": " + elegida.texto : "")
+    Accessible.checkable: tipo === "interruptor"
+    Accessible.checked: marcado
+    Accessible.onPressAction: tj.activar()
+    Accessible.onToggleAction: tj.activar()
+    Keys.onReturnPressed: tj.activar()
+    Keys.onSpacePressed: tj.activar()
+    onActiveFocusChanged: if (activeFocus) { if (!raiz.quieta) lista.mostrar(this); raiz.focoId = o ? o.id : (elegida ? elegida.id : "") }
+    Connections {
+      target: raiz
+      function onRestaurandoChanged() { if (raiz.restaurando && tj.mio && tj.pulsable) tj.forceActiveFocus(Qt.OtherFocusReason) }
     }
-    Rectangle {         // para que «Vista previa» se lea sobre cualquier fondo
-      x: Math.round(8 * esc); y: Math.round(7 * esc)
-      width: titulo.implicitWidth + Math.round(12 * esc); height: Math.round(20 * esc); radius: height / 2
-      color: "#99000000"
-      Text { id: titulo; anchors.centerIn: parent; text: "Vista previa"; color: "#FFFFFF"
-             font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(11 * esc); font.variableAxes: ({ "opsz": (Math.round(11 * esc)) >= 20 ? 36 : (Math.round(11 * esc)) > 12 ? 10.5 : 8 }) }
+    function activar() {
+      if (tipo === "interruptor") raiz.hacer(function() { menu.pulsar(tj.o.id) })
+      else if (tipo === "lista") desplegable.abrir(tj)
     }
-    Rectangle {          // deshacer, también aquí arriba (y con Ctrl+Z)
-      id: deshacerArriba
-      visible: menu.puedeDeshacer && raiz.probando === ""
-      anchors { right: cerrar.left; top: parent.top; margins: Math.round(7 * esc) }
-      width: textoDeshacerArriba.implicitWidth + Math.round(20 * esc); height: Math.round(24 * esc); radius: height / 2
-      color: zDeshacer.containsMouse || activeFocus ? "#E0000000" : "#A0000000"
-      border.width: activeFocus ? 2 : 0; border.color: "#FFFFFF"
-      activeFocusOnTab: true
-      Accessible.role: Accessible.Button
-      Accessible.name: "Deshacer: " + menu.textoDeshacer
-      Accessible.onPressAction: raiz.hacer(function() { menu.deshacer() })
-      Keys.onReturnPressed: raiz.hacer(function() { menu.deshacer() })
-      Keys.onSpacePressed: raiz.hacer(function() { menu.deshacer() })
-      Text { id: textoDeshacerArriba; anchors.centerIn: parent; text: "↶  Deshacer"; color: "#FFFFFF"
-             font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(11 * esc); font.variableAxes: ({ "opsz": (Math.round(11 * esc)) >= 20 ? 36 : (Math.round(11 * esc)) > 12 ? 10.5 : 8 }) }
-      MouseArea { id: zDeshacer; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                  onClicked: raiz.hacer(function() { menu.deshacer() }) }
+    MouseArea { id: zt; anchors.fill: parent; enabled: tj.pulsable; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                onPressed: raiz.teclado = false; onClicked: tj.activar() }
+
+    Glifo {
+      x: raiz.px(20); y: raiz.px(34) - height / 2 + (textos.height > raiz.px(42) ? (textos.height - raiz.px(42)) / 2 : 0)
+      text: tj.glifo; tam: raiz.px(18)
     }
-    Rectangle {
-      visible: raiz.probando !== ""
-      anchors { right: cerrar.left; top: parent.top; margins: Math.round(7 * esc) }
-      width: prueba.implicitWidth + Math.round(20 * esc); height: Math.round(22 * esc); radius: height / 2
-      color: "#B0000000"
-      Text { id: prueba; anchors.centerIn: parent; text: "Probando: " + raiz.probando; color: "#FFFFFF"
-             font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(11 * esc); font.variableAxes: ({ "opsz": (Math.round(11 * esc)) >= 20 ? 36 : (Math.round(11 * esc)) > 12 ? 10.5 : 8 }) }
-    }
-    // La barra, lo más grande que quepa. Una barra larga (de lado a lado de la pantalla) entera saldría
-    // diminuta: va partida en dos mitades, una encima de otra, cada una al doble de tamaño.
-    Image {
-      id: fotoPrevia
-      visible: false
-      source: menu.previa
-      cache: false
+    Column {
+      id: textos
+      x: raiz.px(58); y: Math.max(raiz.px(13), (raiz.px(68) - height) / 2)
+      width: tj.width - x - derecha.width - raiz.px(36)
+      spacing: raiz.px(2)
+      Texto { width: parent.width; text: tj.titulo; tam: raiz.px(14) }
+      Texto { width: parent.width; visible: text !== ""; text: tj.detalle; color: raiz.c.tenue; tam: raiz.px(12)
+              wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight }
     }
     Item {
-      id: cajaPrevia
-      readonly property real libreAn: previa.width - Math.round(20 * esc)
-      readonly property real libreAl: previa.height - Math.round(40 * esc)
-      readonly property real sw: Math.max(1, fotoPrevia.sourceSize.width)
-      readonly property real sh: Math.max(1, fotoPrevia.sourceSize.height)
-      readonly property real entera: Math.min(libreAl, sh * libreAn / sw, sh * 1.25)       // alto de la barra entera
-      readonly property real gap: Math.round(8 * esc)
-      readonly property bool partida: entera < Math.round(34 * esc) && 2 * Math.min(sh * 1.25, 2 * sh * libreAn / sw) + gap <= libreAl
-      readonly property real altoFila: partida ? Math.min(sh * 1.25, 2 * sh * libreAn / sw) : entera
-      readonly property real anchoFila: altoFila * sw / sh / (partida ? 2 : 1)
-      anchors.horizontalCenter: parent.horizontalCenter
-      anchors.bottom: parent.bottom; anchors.bottomMargin: Math.round(10 * esc)
-      width: anchoFila
-      height: partida ? 2 * altoFila + gap : altoFila
-      Repeater {
-        model: cajaPrevia.partida ? 2 : 1
-        Item {
-          y: index * (cajaPrevia.altoFila + cajaPrevia.gap)
-          width: cajaPrevia.anchoFila; height: cajaPrevia.altoFila
-          clip: true
-          Image {
-            x: -index * cajaPrevia.anchoFila
-            width: cajaPrevia.anchoFila * (cajaPrevia.partida ? 2 : 1); height: cajaPrevia.altoFila
-            source: menu.previa
-            smooth: true; mipmap: true
-            cache: false
+      id: derecha
+      anchors.right: parent.right; anchors.rightMargin: raiz.px(18)
+      y: Math.max(0, (raiz.px(68) - height) / 2) + (textos.height > raiz.px(42) ? (textos.height - raiz.px(42)) / 2 : 0)
+      width: tj.tipo === "interruptor" ? filaSw.width : tj.tipo === "lista" ? combo.width : tj.tipo === "botones" ? filaBotones.width : 0
+      height: raiz.px(34)
+      // el interruptor de Windows 11, con «Activado» al lado
+      Row {
+        id: filaSw
+        visible: tj.tipo === "interruptor"
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: raiz.px(12)
+        Texto { anchors.verticalCenter: parent.verticalCenter; text: tj.marcado ? "Activado" : "Desactivado"; color: raiz.c.tenue }
+        Rectangle {
+          anchors.verticalCenter: parent.verticalCenter
+          width: raiz.px(40); height: raiz.px(20); radius: height / 2
+          color: tj.marcado ? raiz.c.acento : "transparent"
+          border.width: tj.marcado ? 0 : 1; border.color: raiz.c.tenue
+          Behavior on color { ColorAnimation { duration: 150 } }
+          Rectangle {
+            readonly property real l: raiz.px(zt.containsMouse ? 14 : 12)
+            width: zt.pressed ? l + raiz.px(3) : l; height: l; radius: l / 2
+            anchors.verticalCenter: parent.verticalCenter
+            x: tj.marcado ? parent.width - width - raiz.px(4) : raiz.px(4)
+            color: tj.marcado ? raiz.c.sobreAcento : raiz.c.tenue
+            Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
+          }
+        }
+      }
+      // la lista: lo elegido y una flecha; al pulsar, sus opciones debajo
+      Rectangle {
+        id: combo
+        visible: tj.tipo === "lista"
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.max(raiz.px(150), textoCombo.implicitWidth + raiz.px(46)); height: raiz.px(32)
+        radius: raiz.px(4)
+        color: zt.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.06)
+        border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.08)
+        Texto { id: textoCombo; x: raiz.px(12); anchors.verticalCenter: parent.verticalCenter; text: tj.elegida ? tj.elegida.texto : "Elegir" }
+        Glifo { anchors.right: parent.right; anchors.rightMargin: raiz.px(12); anchors.verticalCenter: parent.verticalCenter
+                text: "\uE70D"; tam: raiz.px(10); color: raiz.c.tenue }
+      }
+      Row {
+        id: filaBotones
+        visible: tj.tipo === "botones"
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: raiz.px(8)
+        Repeater {
+          model: tj.tipo === "botones" ? tj.opciones : []
+          AjustesPieza {
+            forma: "boton"
+            o: modelData
+            verFoco: raiz.teclado
+            c: raiz.c; esc: raiz.esc
+            onActivar: raiz.hacer(function() { menu.pulsar(modelData.id) })
+            quiereFoco: raiz.restaurando && modelData.id === raiz.focoId
+            onActiveFocusChanged: if (activeFocus) { if (!raiz.quieta) lista.mostrar(this); raiz.focoId = modelData.id }
           }
         }
       }
     }
-    // Cerrar
-    Rectangle {
-      id: cerrar
-      anchors { right: parent.right; top: parent.top; margins: Math.round(6 * esc) }
-      width: Math.round(30 * esc); height: width; radius: Math.round(6 * esc)
-      color: raton.containsMouse || activeFocus ? "#D0000000" : "#90000000"
-      border.width: activeFocus ? 2 : 0; border.color: "#FFFFFF"
-      activeFocusOnTab: true
-      Accessible.role: Accessible.Button
-      Accessible.name: "Cerrar ajustes"
-      Accessible.onPressAction: menu.cerrar()
-      Keys.onReturnPressed: menu.cerrar()
-      Keys.onSpacePressed: menu.cerrar()
-      Text { anchors.centerIn: parent; text: ""; font.family: "Segoe Fluent Icons"; font.pixelSize: Math.round(12 * esc); font.variableAxes: ({ "opsz": (Math.round(12 * esc)) >= 20 ? 36 : (Math.round(12 * esc)) > 12 ? 10.5 : 8 }); color: "#FFFFFF" }
-      MouseArea { id: raton; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: menu.cerrar() }
-    }
-  }
-
-  // ---------- saltos a cada sección (en las categorías largas que los piden) ----------
-  readonly property var seccionesAhora: (d.categorias && d.categorias[raiz.cat]) ? d.categorias[raiz.cat].secciones : []
-  readonly property var saltos: {
-    var out = []
-    for (var i = 0; i < seccionesAhora.length; i++) if (seccionesAhora[i].salto) out.push({ texto: seccionesAhora[i].salto, i: i })
-    return out
-  }
-  Flow {
-    id: filaSaltos
-    x: raiz.xDer; y: previa.y + previa.height + Math.round(10 * esc)
-    width: raiz.anDer
-    spacing: Math.round(6 * esc)
-    visible: raiz.saltos.length > 0
-    height: visible ? implicitHeight : 0
-    Repeater {
-      model: raiz.saltos
-      AjustesPieza {
-        forma: "opcion"
-        o: ({ texto: modelData.texto, elegido: false })
-        c: raiz.c; esc: raiz.esc
-        height: Math.round(28 * esc)
-        Accessible.role: Accessible.Link
-        Accessible.name: "Ir a " + modelData.texto
-        onActivar: {
-          var it = repSecciones.itemAt(modelData.i)
-          if (it) lista.contentY = Math.max(0, Math.min(lista.contentHeight - lista.height, it.y))
+    // el tema: su rejilla de miniaturas, dentro de la tarjeta
+    Flow {
+      id: rejilla
+      visible: tj.tipo === "imagenes"
+      x: raiz.px(18); y: Math.max(raiz.px(68), textos.height + raiz.px(26))
+      width: tj.width - 2 * x
+      height: visible ? implicitHeight : 0
+      spacing: raiz.px(8)
+      Repeater {
+        model: tj.tipo === "imagenes" ? tj.opciones : []
+        AjustesPieza {
+          o: modelData
+          forma: "baldosa"
+          verFoco: raiz.teclado
+          seccion: tj.titulo
+          c: raiz.c; esc: raiz.esc
+          columnas: tj.s.columnas || 3
+          ancho: rejilla.width
+          imagen: raiz.nuevas[modelData.id] || modelData.imagen || ""
+          onActivar: raiz.hacer(function() { menu.pulsar(modelData.id) })
+          quiereFoco: raiz.restaurando && modelData.id === raiz.focoId
+          onActiveFocusChanged: if (activeFocus) { if (!raiz.quieta) lista.mostrar(this); raiz.focoId = modelData.id }
         }
       }
     }
   }
 
-  // ---------- opciones de la categoría ----------
+  // ---------- los ajustes de la categoría ----------
   Flickable {
     id: lista
+    objectName: "listaAjustes"
     x: raiz.xDer
-    y: (filaSaltos.visible ? filaSaltos.y + filaSaltos.height : previa.y + previa.height) + Math.round(12 * esc)
-    width: raiz.anDer - Math.round(10 * esc)          // a la derecha, la barra de desplazamiento
-    height: filaRapidos.y - y - Math.round(8 * esc)
+    y: tituloCat.y + tituloCat.height + px(18)
+    width: raiz.anDer
+    height: raiz.height - y - px(14)
     contentHeight: columna.height
     onContentHeightChanged: raiz.volver()
     onContentYChanged: if (raiz.quieta && Math.abs(contentY - raiz.yGuardada) > 1) Qt.callLater(raiz.volver)
@@ -423,8 +462,8 @@ FocusScope {
     }
     Column {
       id: columna
-      width: lista.width
-      spacing: Math.round(18 * esc)
+      width: lista.width - px(14)          // a la derecha, la barra de desplazamiento
+      spacing: px(4)
       Repeater {
         id: repSecciones
         model: raiz.seccionesAhora
@@ -432,79 +471,33 @@ FocusScope {
           id: sec
           readonly property var s: modelData
           width: columna.width
-          spacing: Math.round(6 * esc)
-          Text {
-            text: sec.s.titulo
-            color: raiz.c.texto || "#FFFFFF"
-            font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(14 * esc); font.variableAxes: ({ "opsz": (Math.round(14 * esc)) >= 20 ? 36 : (Math.round(14 * esc)) > 12 ? 10.5 : 8 }); font.bold: true
-            Accessible.role: Accessible.Heading
-            Accessible.name: text
+          spacing: raiz.px(4)
+          Repeater {          // los interruptores: una tarjeta cada uno
+            model: sec.s.tipo === "interruptores" ? sec.s.opciones : []
+            Tarjeta { s: sec.s; o: modelData; width: sec.width }
           }
-          Text {
-            visible: !!sec.s.ayuda
-            width: parent.width
-            wrapMode: Text.WordWrap
-            text: sec.s.ayuda || ""
-            color: raiz.c.tenue || "#A0A0A0"
-            font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(12 * esc); font.variableAxes: ({ "opsz": (Math.round(12 * esc)) >= 20 ? 36 : (Math.round(12 * esc)) > 12 ? 10.5 : 8 })
-          }
-          // Cada sección, en su tarjeta; los interruptores, una fila cada uno (como Configuración de Windows).
-          Rectangle {
-            id: tarjeta
-            readonly property bool filas: sec.s.tipo === "interruptores"
-            readonly property real pad: Math.round((filas ? 4 : 12) * esc)
-            width: parent.width
-            height: cont.height + 2 * pad
-            radius: Math.round(16 * esc)
-            color: raiz.c.tarjeta
-          Flow {
-            id: cont
-            x: tarjeta.pad; y: tarjeta.pad
-            width: parent.width - 2 * tarjeta.pad
-            spacing: tarjeta.filas ? 0 : Math.round(8 * esc)
-            Repeater {
-              model: sec.s.opciones
-              AjustesPieza {
-                o: modelData
-                forma: ({ imagenes: "baldosa", posicion: "baldosa", interruptores: "interruptor", botones: "boton" })[sec.s.tipo] || "opcion"
-                width: tarjeta.filas ? cont.width : implicitWidth
-                raya: tarjeta.filas && index > 0
-                seccion: sec.s.titulo
-                c: raiz.c; esc: raiz.esc
-                columnas: sec.s.columnas || 4
-                ancho: cont.width
-                imagen: raiz.nuevas[modelData.id] || modelData.imagen || ""
-                onActivar: raiz.hacer(function() { menu.pulsar(modelData.id) })
-                onProbar: { raiz.probando = modelData.texto; menu.probar(modelData.id) }
-                onDejar: { raiz.probando = ""; menu.dejar() }
-                quiereFoco: raiz.restaurando && modelData.id === raiz.focoId
-                onActiveFocusChanged: if (activeFocus) { if (!raiz.quieta) lista.mostrar(this); raiz.focoId = modelData.id }
-              }
-            }
-          }
-          }
+          Tarjeta { visible: sec.s.tipo !== "interruptores"; s: sec.s; width: sec.width }
         }
       }
-      Item { width: 1; height: Math.round(10 * esc) }      // que lo último no quede pegado al borde
+      Item { width: 1; height: raiz.px(10) }      // que lo último no quede pegado al borde
     }
   }
-  // La barra de desplazamiento: se ve que hay más, y se puede arrastrar.
+  // La barra de desplazamiento: fina, como la de Windows 11; se ensancha al acercarse.
   Item {
     id: pista
     visible: lista.contentHeight > lista.height + 1
-    x: lista.x + lista.width + Math.round(4 * esc); y: lista.y
-    width: Math.round(6 * esc); height: lista.height
-    Rectangle { anchors.fill: parent; radius: width / 2; color: raiz.c.hueco }
+    x: lista.x + lista.width - width; y: lista.y
+    width: arrastre.containsMouse || arrastre.pressed ? px(6) : px(3); height: lista.height
     Rectangle {
       width: parent.width; radius: width / 2
-      color: arrastre.pressed || arrastre.containsMouse ? raiz.c.texto : raiz.c.tenue
-      height: Math.max(Math.round(24 * esc), lista.visibleArea.heightRatio * parent.height)
+      color: raiz.c.tenue; opacity: arrastre.pressed || arrastre.containsMouse ? 0.9 : 0.5
+      height: Math.max(raiz.px(24), lista.visibleArea.heightRatio * parent.height)
       y: lista.visibleArea.yPosition * (parent.height - height) / Math.max(0.0001, 1 - lista.visibleArea.heightRatio)
     }
     MouseArea {
       id: arrastre
       anchors.fill: parent
-      anchors.margins: -4
+      anchors.margins: -6
       hoverEnabled: true
       function ir(y) {
         var f = Math.max(0, Math.min(1, y / pista.height))
@@ -515,14 +508,79 @@ FocusScope {
     }
   }
 
+  // ---------- la lista que se despliega de una tarjeta ----------
+  Item {
+    id: desplegable
+    property var opciones: []
+    property Item desde: null
+    function abrir(tj) {
+      opciones = tj.opciones; desde = tj
+      var p = tj.combo.mapToItem(raiz, 0, 0)
+      caja.width = Math.max(tj.combo.width, raiz.px(200))
+      caja.x = p.x + tj.combo.width - caja.width
+      caja.y = Math.max(raiz.px(8), Math.min(p.y + tj.combo.height + raiz.px(4), raiz.height - caja.height - raiz.px(8)))
+      visible = true
+      Qt.callLater(function() { var i = repDesp.itemAt(Math.max(0, desplegable.elegida())); if (i) i.forceActiveFocus(Qt.OtherFocusReason) })
+    }
+    function cerrar() {
+      if (!visible) return
+      visible = false
+      if (desde) desde.forceActiveFocus(Qt.OtherFocusReason)
+    }
+    function elegida() { for (var i = 0; i < opciones.length; i++) if (opciones[i].elegido) return i; return -1 }
+    visible: false
+    anchors.fill: parent
+    z: 25
+    MouseArea { anchors.fill: parent; onClicked: desplegable.cerrar() }
+    Rectangle {
+      id: caja
+      height: colDesp.height + raiz.px(8)
+      radius: raiz.px(8)
+      color: raiz.c.tarjeta
+      border.width: 1; border.color: raiz.c.linea
+      Accessible.role: Accessible.List
+      Column {
+        id: colDesp
+        x: raiz.px(4); y: raiz.px(4)
+        width: caja.width - raiz.px(8)
+        Repeater {
+          id: repDesp
+          model: desplegable.opciones
+          Rectangle {
+            id: itD
+            width: colDesp.width; height: raiz.px(36); radius: raiz.px(4)
+            color: zd.containsMouse || activeFocus ? raiz.c.tarjetaEncima : "transparent"
+            border.width: activeFocus && raiz.teclado ? 2 : 0; border.color: raiz.c.foco
+            activeFocusOnTab: true
+            Accessible.role: Accessible.ListItem
+            Accessible.name: modelData.texto + (modelData.elegido ? ", elegido" : "")
+            function elegir() { var id_ = modelData.id; desplegable.cerrar(); raiz.hacer(function() { menu.pulsar(id_) }) }
+            Keys.onReturnPressed: elegir()
+            Keys.onSpacePressed: elegir()
+            Keys.onDownPressed: { var n = repDesp.itemAt(index + 1); if (n) n.forceActiveFocus(Qt.TabFocusReason) }
+            Keys.onUpPressed: { var n = repDesp.itemAt(index - 1); if (n) n.forceActiveFocus(Qt.BacktabFocusReason) }
+            Rectangle {
+              visible: !!modelData.elegido
+              anchors.verticalCenter: parent.verticalCenter
+              width: raiz.px(3); height: raiz.px(16); radius: width / 2
+              color: raiz.c.acento
+            }
+            Texto { x: raiz.px(14); anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - raiz.px(8); text: modelData.texto }
+            MouseArea { id: zd; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: itD.elegir() }
+          }
+        }
+      }
+    }
+  }
+
   // ---------- lo que encuentra el buscador ----------
   Rectangle {
     id: hallados
     visible: campo.activeFocus && campo.text.trim() !== ""
-    x: columnaIzq.x; y: columnaIzq.y + cajaBuscar.height + Math.round(4 * esc)
-    width: Math.round(380 * esc)
-    height: filas.height + Math.round(12 * esc)
-    radius: Math.round(16 * esc)
+    x: columnaIzq.x; y: columnaIzq.y + cajaBuscar.y + cajaBuscar.height + px(4)
+    width: px(380)
+    height: filas.height + px(12)
+    radius: px(8)
     color: raiz.c.tarjeta
     border.width: 1; border.color: raiz.c.linea
     z: 20
@@ -530,39 +588,33 @@ FocusScope {
     Accessible.name: "Resultados de la búsqueda"
     Column {
       id: filas
-      x: Math.round(6 * esc); y: Math.round(6 * esc)
+      x: raiz.px(6); y: raiz.px(6)
       width: parent.width - 2 * x
-      spacing: Math.round(2 * esc)
-      Text {
+      spacing: raiz.px(2)
+      Texto {
         visible: raiz.resultados.length === 0
         width: parent.width
-        padding: Math.round(8 * esc)
+        padding: raiz.px(8)
         wrapMode: Text.WordWrap
-        text: "Nada con «" + campo.text.trim() + "». Prueba con otra palabra: reloj, opacidad, iconos…"
-        color: raiz.c.tenue; font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(12 * esc); font.variableAxes: ({ "opsz": (Math.round(12 * esc)) >= 20 ? 36 : (Math.round(12 * esc)) > 12 ? 10.5 : 8 })
+        text: "Nada con «" + campo.text.trim() + "». Prueba con otra palabra: tema, opacidad, avisos…"
+        color: raiz.c.tenue; tam: raiz.px(12)
       }
       Repeater {
         model: raiz.resultados
         Rectangle {
-          width: filas.width; height: Math.round(34 * esc); radius: Math.round(5 * esc)
+          width: filas.width; height: raiz.px(34); radius: raiz.px(4)
           color: index === raiz.elegidoBusqueda ? raiz.c.tarjetaEncima : "transparent"
-          border.width: index === raiz.elegidoBusqueda ? 1 : 0; border.color: raiz.c.acento
           Accessible.role: Accessible.ListItem
           Accessible.name: modelData.texto + ", en " + modelData.donde
-          Text {
-            x: Math.round(10 * esc); anchors.verticalCenter: parent.verticalCenter
-            width: parent.width * 0.5
-            elide: Text.ElideRight
-            text: modelData.texto; color: raiz.c.texto
-            font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": (Math.round(13 * esc)) >= 20 ? 36 : (Math.round(13 * esc)) > 12 ? 10.5 : 8 })
-          }
-          Text {
-            anchors { right: parent.right; rightMargin: Math.round(10 * esc); verticalCenter: parent.verticalCenter }
+          Rectangle { visible: index === raiz.elegidoBusqueda; anchors.verticalCenter: parent.verticalCenter
+                      width: raiz.px(3); height: raiz.px(16); radius: width / 2; color: raiz.c.acento }
+          Texto { x: raiz.px(12); anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.5; text: modelData.texto }
+          Texto {
+            anchors { right: parent.right; rightMargin: raiz.px(10); verticalCenter: parent.verticalCenter }
             width: parent.width * 0.45
             horizontalAlignment: Text.AlignRight
             elide: Text.ElideLeft
-            text: modelData.donde; color: raiz.c.tenue
-            font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(11 * esc); font.variableAxes: ({ "opsz": (Math.round(11 * esc)) >= 20 ? 36 : (Math.round(11 * esc)) > 12 ? 10.5 : 8 })
+            text: modelData.donde; color: raiz.c.tenue; tam: raiz.px(11)
           }
           MouseArea {
             anchors.fill: parent
@@ -581,45 +633,31 @@ FocusScope {
     id: avisoDeshacer
     visible: menu.puedeDeshacer
     anchors.horizontalCenter: lista.horizontalCenter
-    anchors.bottom: filaRapidos.top; anchors.bottomMargin: Math.round(14 * esc)
-    width: filaDeshacer.width + Math.round(28 * esc); height: Math.round(40 * esc)
-    radius: Math.round(16 * esc)
-    color: raiz.c.texto
+    anchors.bottom: parent.bottom; anchors.bottomMargin: px(18)
+    width: filaDeshacer.width + px(28); height: px(44)
+    radius: px(8)
+    color: raiz.c.tarjetaEncima
+    border.width: 1; border.color: raiz.c.linea
     z: 15
     Accessible.role: Accessible.AlertMessage
     Accessible.name: menu.textoDeshacer + ". Deshacer con Control más Z"
     Row {
       id: filaDeshacer
       anchors.centerIn: parent
-      spacing: Math.round(14 * esc)
-      Text {
+      spacing: raiz.px(14)
+      Texto {
         anchors.verticalCenter: parent.verticalCenter
-        text: menu.textoDeshacer; color: raiz.c.fondo
-        font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": (Math.round(13 * esc)) >= 20 ? 36 : (Math.round(13 * esc)) > 12 ? 10.5 : 8 })
-        elide: Text.ElideRight
-        width: Math.min(implicitWidth, Math.round(340 * esc))
+        text: menu.textoDeshacer
+        width: Math.min(implicitWidth, raiz.px(340))
       }
-      Rectangle {
+      AjustesPieza {
         anchors.verticalCenter: parent.verticalCenter
-        width: deshacerTexto.implicitWidth + Math.round(18 * esc); height: Math.round(28 * esc); radius: Math.round(5 * esc)
-        color: botonDeshacer.containsMouse || activeFocus ? raiz.c.acento : "transparent"
-        border.width: 1; border.color: raiz.c.fondo
-        activeFocusOnTab: true
-        Accessible.role: Accessible.Button
-        Accessible.name: "Deshacer"
-        Accessible.onPressAction: raiz.hacer(function() { menu.deshacer() })
-        Keys.onReturnPressed: raiz.hacer(function() { menu.deshacer() })
-        Keys.onSpacePressed: raiz.hacer(function() { menu.deshacer() })
-        Text { id: deshacerTexto; anchors.centerIn: parent; text: "Deshacer"; font.bold: true
-               color: botonDeshacer.containsMouse || parent.activeFocus ? raiz.c.sobreAcento : raiz.c.fondo
-               font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": (Math.round(13 * esc)) >= 20 ? 36 : (Math.round(13 * esc)) > 12 ? 10.5 : 8 }) }
-        MouseArea { id: botonDeshacer; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.hacer(function() { menu.deshacer() }) }
+        forma: "boton"; destacado: true
+        o: ({ texto: "Deshacer" })
+        c: raiz.c; esc: raiz.esc
+        onActivar: raiz.hacer(function() { menu.deshacer() })
       }
-      Text {
-        anchors.verticalCenter: parent.verticalCenter
-        text: "Ctrl+Z"; color: raiz.c.fondo; opacity: 0.7
-        font.family: raiz.c.fuente || "Segoe UI Variable"; font.pixelSize: Math.round(11 * esc); font.variableAxes: ({ "opsz": (Math.round(11 * esc)) >= 20 ? 36 : (Math.round(11 * esc)) > 12 ? 10.5 : 8 })
-      }
+      Texto { anchors.verticalCenter: parent.verticalCenter; text: "Ctrl+Z"; color: raiz.c.tenue; tam: raiz.px(11) }
     }
   }
 
@@ -649,7 +687,7 @@ FocusScope {
     Rectangle {
       anchors.centerIn: parent
       width: Math.round(420 * esc); height: cuerpo.height + Math.round(32 * esc)
-      radius: Math.round(16 * esc)
+      radius: Math.round(8 * esc)
       color: raiz.c.tarjeta
       border.width: 1; border.color: raiz.c.linea
       Accessible.role: Accessible.AlertMessage

@@ -39,7 +39,16 @@ def leer_tiempo(texto):
         return None
     f = next((f for f in CODIGOS if codigo <= f[0]), CODIGOS[-1])
     return {"hay": True, "icono": f[1] if dia else f[2], "grados": f"{grados}°", "texto": f[3],
-            "tipo": f[4], "noche": not dia, "horas": _leer_horas(texto)}
+            "tipo": f[4], "noche": not dia, "horas": _leer_horas(texto), **_leer_dia(texto)}
+
+
+def _leer_dia(texto):
+    """La máxima y la mínima de hoy ({"maxima": "26°", "minima": "11°"}), o {} si no vienen."""
+    try:
+        d = json.loads(texto)["daily"]
+        return {"maxima": f"{round(float(d['temperature_2m_max'][0]))}°", "minima": f"{round(float(d['temperature_2m_min'][0]))}°"}
+    except (ValueError, KeyError, IndexError, TypeError):
+        return {}
 
 
 def _leer_horas(texto):
@@ -79,5 +88,6 @@ def buscar_ciudad(nombre, carpeta, traer=actualizar.traer):
 def ahora(ciudad, carpeta, traer=actualizar.traer):
     q = urllib.parse.urlencode({"latitude": round(ciudad["lat"], 2), "longitude": round(ciudad["lon"], 2),
                                 "current": "temperature_2m,weather_code,is_day",
-                                "hourly": "temperature_2m,weather_code,is_day", "forecast_hours": 6, "timezone": "auto"})
+                                "hourly": "temperature_2m,weather_code,is_day", "forecast_hours": 6,
+                                "daily": "temperature_2m_max,temperature_2m_min", "forecast_days": 1, "timezone": "auto"})
     return leer_tiempo(_pedir(AHORA + q, carpeta, traer))

@@ -2,8 +2,8 @@ import QtQuick
 
 // Los iconos ocultos de la bandeja, en una ventanita que sale hacia arriba al pulsar la flecha «˄»,
 // como en Windows 11, pero con la forma, los colores y la opacidad del tema.
-// 2.1: con su título, iconos más grandes en celdas que se iluminan, una chincheta para dejar cada uno
-// a la vista en la barra y un enlace a los ajustes de la bandeja de Windows.
+// 2.3, como la maqueta (y Windows 11): solo los iconos, de cuatro en cuatro. Al pasar el ratón, una
+// chincheta para dejar cada uno a la vista en la barra.
 // Clic: el del icono · Clic derecho: su menú · Clic central o la chincheta: dejarlo a la vista en la barra.
 // Teclado: flechas entre iconos, Intro (clic), tecla Menú (clic derecho), Supr (a la vista), Esc cierra.
 FocusScope {
@@ -18,14 +18,14 @@ FocusScope {
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property color fondo: { var k = Qt.lighter(c.fondo, 1.0); return Qt.rgba(k.r, k.g, k.b, Math.max(t.translucida ? 0.9 : 0.97, k.a)) }
   readonly property color acento: c.acento_grafico || c.acento
-  readonly property int columnas: Math.max(3, Math.min(5, iconos.length))
+  readonly property int columnas: Math.max(1, Math.min(4, iconos.length))
   readonly property int celda: 40          // para iconos de 16-20 (antes 46, con los de 24)
   property int elegido: -1
   property bool abierta: false              // la pone barra/emergente.py
   onAbiertaChanged: if (abierta) elegido = -1
   readonly property string tipEncima: elegido >= 0 && elegido < iconos.length ? iconos[elegido].tip : ""
-  width: Math.max(columnas * (celda + 4) + 24, 196)
-  height: cabeza.height + rejilla.height + pie.height + 38 + (t.fondoUrl ? 22 : 0)         // 22: el paisaje del tema, al pie (con aire: no tapa la ayuda)
+  width: iconos.length === 0 ? pie.implicitWidth + 28 : rejilla.width + 16
+  height: iconos.length === 0 ? 44 : rejilla.height + 16
   focus: true
   Keys.onEscapePressed: ventana.cerrar()
   Keys.onRightPressed: elegido = Math.min(iconos.length - 1, elegido + 1)
@@ -51,44 +51,13 @@ FocusScope {
       x: raiz.radio; width: parent.width - 2 * raiz.radio; y: 1; height: 1
       color: Qt.rgba(1, 1, 1, raiz.t.clara ? 0.5 : 0.08)
     }
-    PaisajeMenu { t: raiz.t; radio: Math.max(0, raiz.radio - 1) }
   }
 
-  // ---------- arriba: el título y los ajustes ----------
-  Item {
-    id: cabeza
-    x: 14; y: 10
-    width: raiz.width - 28; height: 26
-    Text {
-      anchors.verticalCenter: parent.verticalCenter
-      text: "Iconos ocultos" + (raiz.iconos.length > 0 ? "  ·  " + raiz.iconos.length : "")
-      color: raiz.c.texto; font.family: raiz.t.fuente; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); font.bold: true
-    }
-    Rectangle {
-      anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-      width: 26; height: 26; radius: raiz.pil(height)
-      color: zaj.containsMouse ? raiz.velo(0.14) : "transparent"
-      Accessible.role: Accessible.Button; Accessible.name: "Ajustes de la bandeja de Windows"
-      Text { anchors.centerIn: parent; text: "\uE713"; font.family: "Segoe Fluent Icons"; font.pixelSize: 13; font.variableAxes: ({ "opsz": 10.5 }); color: raiz.c.tenue }
-      MouseArea {
-        id: zaj; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-        onClicked: { ventana.cerrar(); Qt.openUrlExternally("ms-settings:taskbar") }
-      }
-    }
-  }
-
-  Rectangle {
-    id: fondoRejilla
-    x: 10; y: cabeza.y + cabeza.height + 6
-    width: raiz.width - 20; height: rejilla.height + 12
-    radius: raiz.pil(height)
-    color: raiz.velo(0.05)
-  }
   Grid {
     id: rejilla
-    x: (raiz.width - width) / 2; y: fondoRejilla.y + 6
+    x: 8; y: 8
     columns: raiz.columnas
-    spacing: 4
+    spacing: 2
     Repeater {
       model: raiz.iconos
       Rectangle {
@@ -96,7 +65,7 @@ FocusScope {
         readonly property bool encima: index === raiz.elegido
         width: raiz.celda; height: raiz.celda
         radius: raiz.pil(height)
-        color: encima ? raiz.velo(0.14) : "transparent"
+        color: encima ? raiz.velo(0.1) : "transparent"
         border.width: encima && raiz.activeFocus ? 1 : 0
         border.color: raiz.acento
         Behavior on color { ColorAnimation { duration: 100 } }
@@ -151,15 +120,10 @@ FocusScope {
   }
   Text {
     id: pie
-    visible: true                 // siempre su sitio: si apareciera al pasar el ratón, la ventana saltaría
-    x: 14; y: fondoRejilla.y + fondoRejilla.height + 4
-    width: raiz.width - 28
-    height: 28
-    verticalAlignment: Text.AlignVCenter
-    text: raiz.iconos.length === 0 ? "No hay iconos ocultos."
-          : raiz.tipEncima !== "" ? raiz.tipEncima.split("\n")[0] : "Chincheta o clic central: dejarlo en la barra"
+    visible: raiz.iconos.length === 0
+    anchors.centerIn: parent
+    text: "No hay iconos ocultos."
     color: raiz.c.tenue
-    font.family: raiz.t.fuente; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 })
-    elide: Text.ElideRight
+    font.family: raiz.t.fuente; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
   }
 }

@@ -17,6 +17,7 @@ FocusScope {
   property bool destacado: false     // botón principal (el de confirmar)
   property bool raya: false          // interruptor: una línea fina encima (separa las filas de una tarjeta)
   property bool fondoPropio: false   // interruptor fuera de una tarjeta (lo rápido): lleva su propio fondo
+  property bool verFoco: true        // 2.3: el aro del foco, solo si se llegó con el teclado (Ajustes.qml lo dice)
   readonly property bool peligro: !!o.peligro
   readonly property real anchoBaldosa: ancho > 0 ? Math.floor((ancho - (columnas - 1) * Math.round(8 * esc)) / columnas)
                                                  : Math.round(176 * esc)
@@ -64,7 +65,7 @@ FocusScope {
 
   // ---- el foco: un anillo del color del texto, fuera de la pieza (3:1 con el fondo) ----
   Rectangle {
-    visible: pieza.activeFocus
+    visible: pieza.activeFocus && pieza.verFoco
     anchors { fill: forma === "baldosa" ? cuadro : parent; margins: -3 }
     radius: forma === "baldosa" ? Math.round(10 * esc) : Math.round(8 * esc)
     color: "transparent"

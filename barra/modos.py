@@ -374,6 +374,7 @@ if QObject is not object:
             self._ruta_hoy = ruta_hoy
             self._hoy = leer_hoy(self._leer_json(ruta_hoy), time.strftime("%Y-%m-%d"))
             self._suyo = {}                 # lo que encendió el modo activo, para deshacerlo al salir
+            self._antes_ahorro = ""         # el perfil de antes de pulsar Ahorro en los ajustes rápidos
             self._fuente = self._suprimido = ""
             self._perfil = ""
             self._gpu_temp, self._caliente_desde, self._avisado_temp = None, 0.0, False
@@ -607,6 +608,20 @@ if QObject is not object:
             else:
                 self._poner_etiquetas()
                 self.cambio.emit()
+
+        @Slot()
+        def alternar_ahorro(self):
+            """El botón Ahorro de los ajustes rápidos: el perfil Ahorro de energía, o volver al que había."""
+            if self.a["turbo"]["on"]:
+                self.turbo(False, guardar=False)
+            if perfil() == "ahorro":
+                poner_perfil(self._antes_ahorro if self._antes_ahorro in PERFILES and self._antes_ahorro != "ahorro" else "equilibrado")
+            else:
+                self._antes_ahorro = perfil()
+                poner_perfil("ahorro")
+            self._perfil = perfil()
+            self._poner_etiquetas()
+            self.cambio.emit()
 
         @Slot()
         def alternar_turbo(self):

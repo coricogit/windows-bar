@@ -1,13 +1,16 @@
 import QtQuick
 
 // El panel de la isla dinámica (formato Isla): al pulsar la pastilla, todo lo que está en marcha
-// (barra/actividades.py), lo más importante arriba, cada cosa con sus botones.
+// (barra/actividades.py), lo más importante arriba, cada cosa con sus botones. 2.3: la música, arriba y como
+// en la maqueta (la portada, el título, el artista, la salida, lo que lleva y sus tres botones).
 FocusScope {
   id: raiz
   property bool abierta: false
   readonly property var t: barra.tema
   readonly property var c: t.colores
   readonly property var todas: barra.actividades || []
+  readonly property var musica: { for (var i = 0; i < todas.length; i++) if (todas[i].id === "musica") return todas[i]; return null }
+  readonly property var otras: todas.filter(function(a) { return a.id !== "musica" })
   readonly property real radio: t.pixelado ? 0 : 12          // 2.3, Fluent: las esquinas de Windows 11
   readonly property real r2: t.pixelado ? 0 : 8
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
@@ -31,8 +34,9 @@ FocusScope {
               turbo: [["quitar", "Quitar", "Quitar Turbo", false]],
               modo: [["salir", "Salir", "Volver al modo estándar", false]] })[a.id] || []
   }
-  width: 400
-  height: cabeza.height + lista.height + 40
+  width: otras.length > 0 ? 380 : 320
+  height: (musica ? reproductor.height + 28 : cabeza.height + 18) + (otras.length > 0 || !musica ? lista.height + (musica ? 0 : 22) : 0)
+          + (musica && otras.length > 0 ? 10 : 0)
   focus: true
   Keys.onEscapePressed: ventana.cerrar()
   Accessible.role: Accessible.Dialog
@@ -56,8 +60,106 @@ FocusScope {
     border.color: raiz.c.borde && Qt.lighter(raiz.c.borde, 1.0).a > 0.05 ? raiz.c.borde : raiz.velo(0.14)
     VidrioMenu { fondo: raiz.fondo; radio: raiz.radio }
   }
+  // ===== la música (2.3, como la maqueta) =====
+  Column {
+    id: reproductor
+    visible: !!raiz.musica
+    x: 14; y: 14; width: parent.width - 28
+    spacing: 12
+    Row {
+      width: parent.width
+      spacing: 12
+      Item {
+        id: tapa
+        width: 64; height: 64
+        Rectangle {        // sin portada: un degradado del acento (como en la maqueta)
+          visible: !tapaImg.visible
+          anchors.fill: parent; radius: raiz.r2
+          gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: raiz.c.acento_grafico || raiz.c.acento }
+            GradientStop { position: 1; color: raiz.c.acento2 || raiz.c.acento }
+          }
+          Text { anchors.centerIn: parent; text: "\uE8D6"; font.family: "Segoe Fluent Icons"; font.pixelSize: 22; font.variableAxes: ({ "opsz": 36 })
+                 color: raiz.sobre(raiz.c.acento_grafico || raiz.c.acento) }
+        }
+        Image {
+          id: tapaImg
+          anchors.fill: parent
+          visible: source != "" && status === Image.Ready
+          source: barra.cancion.portada || ""
+          sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
+          fillMode: Image.PreserveAspectCrop
+          smooth: true
+        }
+      }
+      Column {
+        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width - tapa.width - 12
+        spacing: 2
+        Text { width: parent.width; elide: Text.ElideRight; text: barra.cancion.titulo || (raiz.musica ? raiz.musica.titulo : "")
+               color: raiz.c.texto; font.family: raiz.t.fuente; font.pixelSize: 14; font.variableAxes: ({ "opsz": 10.5 }); font.bold: true }
+        Text { width: parent.width; elide: Text.ElideRight; visible: text !== ""; text: barra.cancion.artista || ""
+               color: raiz.c.tenue; font.family: raiz.t.fuente; font.pixelSize: 13; font.variableAxes: ({ "opsz": 10.5 }) }
+        Row {
+          visible: barra.salidaSonido !== ""
+          spacing: 6
+          Text { anchors.verticalCenter: parent.verticalCenter; text: "\uE7F6"; font.family: "Segoe Fluent Icons"; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }); color: raiz.c.tenue }
+          Text { anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, reproductor.width - 100); elide: Text.ElideRight
+                 text: barra.salidaSonido; color: raiz.c.tenue; font.family: raiz.t.fuente; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }) }
+        }
+      }
+    }
+    Row {                  // lo que lleva: 1:12 ━━━━──── 3:08
+      visible: raiz.duracion > 0
+      width: parent.width
+      spacing: 8
+      Text { id: va; anchors.verticalCenter: parent.verticalCenter; text: raiz.minutos(raiz.posicion); color: raiz.c.tenue
+             font.family: raiz.t.fuente; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); font.features: { "tnum": 1 } }
+      Rectangle {
+        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width - va.width - total.width - 16; height: 4; radius: raiz.t.pixelado ? 0 : 2
+        color: raiz.velo(0.2)
+        Rectangle { width: parent.width * Math.max(0, Math.min(1, raiz.posicion / Math.max(1, raiz.duracion))); height: parent.height; radius: parent.radius
+                    color: raiz.c.acento_grafico || raiz.c.acento
+                    Behavior on width { enabled: barra.mover; NumberAnimation { duration: 900; easing.type: Easing.Linear } } }
+      }
+      Text { id: total; anchors.verticalCenter: parent.verticalCenter; text: raiz.minutos(raiz.duracion); color: raiz.c.tenue
+             font.family: raiz.t.fuente; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); font.features: { "tnum": 1 } }
+    }
+    Row {
+      anchors.horizontalCenter: parent.horizontalCenter
+      spacing: 8
+      Repeater {
+        model: [["anterior", "\uE892", "Anterior"], ["pausa", barra.cancion.sonando ? "\uE769" : "\uE768", "Reproducir o pausar"], ["siguiente", "\uE893", "Siguiente"]]
+        Rectangle {
+          readonly property bool play: modelData[0] === "pausa"
+          readonly property color acento: raiz.c.acento_grafico || raiz.c.acento
+          width: play ? 48 : 40; height: 40; radius: raiz.t.pixelado ? 0 : 6
+          color: play ? (zr.pressed ? Qt.darker(acento, 1.08) : zr.containsMouse ? Qt.lighter(acento, 1.08) : acento)
+                 : zr.pressed ? raiz.velo(0.05) : zr.containsMouse || activeFocus ? raiz.velo(0.1) : "transparent"
+          border.width: activeFocus ? 2 : 0; border.color: raiz.c.texto
+          activeFocusOnTab: true
+          Accessible.role: Accessible.Button; Accessible.name: modelData[2]
+          Accessible.onPressAction: barra.hacer_actividad("musica", modelData[0])
+          Keys.onReturnPressed: barra.hacer_actividad("musica", modelData[0])
+          Keys.onSpacePressed: barra.hacer_actividad("musica", modelData[0])
+          Text { anchors.centerIn: parent; text: modelData[1]; font.family: "Segoe Fluent Icons"; font.pixelSize: 16; font.variableAxes: ({ "opsz": 10.5 })
+                 color: parent.play ? raiz.sobre(parent.acento) : raiz.c.texto }
+          MouseArea { id: zr; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: barra.hacer_actividad("musica", modelData[0]) }
+        }
+      }
+    }
+  }
+  Rectangle {             // entre la música y lo demás
+    visible: !!raiz.musica && raiz.otras.length > 0
+    x: 1; width: parent.width - 2; y: reproductor.y + reproductor.height + 14; height: 1
+    color: raiz.velo(0.08)
+  }
+
   Item {
     id: cabeza
+    visible: !raiz.musica
     x: 18; y: 12; width: parent.width - 36; height: 28
     Text { anchors.verticalCenter: parent.verticalCenter; text: "En marcha"; color: raiz.c.texto
            font.family: raiz.t.fuente; font.pixelSize: 14; font.variableAxes: ({ "opsz": 10.5 }); font.bold: true }
@@ -65,9 +167,10 @@ FocusScope {
   Column {
     id: lista
     objectName: "escalon"
-    x: 12; y: cabeza.y + cabeza.height + 6
+    x: 12; y: raiz.musica ? reproductor.y + reproductor.height + 24 : cabeza.y + cabeza.height + 6
     width: parent.width - 24
     spacing: 6
+    visible: raiz.otras.length > 0 || !raiz.musica
     Text {
       visible: raiz.todas.length === 0
       width: lista.width
@@ -78,7 +181,7 @@ FocusScope {
       font.family: raiz.t.fuente; font.pixelSize: 13; font.variableAxes: ({ "opsz": 10.5 })
     }
     Repeater {
-      model: raiz.todas
+      model: raiz.otras
       Rectangle {
         id: tarjeta
         readonly property var a: modelData

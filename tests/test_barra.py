@@ -164,6 +164,15 @@ class Temas(unittest.TestCase):
         b = ajustes.normalizar({**a, "capsulas": False}, t, temas.FORMATOS)
         self.assertFalse(b["capsulas"])
 
+    def test_pildora_otra_vez(self):
+        # 2.3: una vez, vuelve la píldora (aunque tuvieras las islas) y un solo panel y calendario;
+        # después, si eliges las islas, se quedan.
+        t = temas.cargar()
+        a = ajustes.normalizar({"tema": "tokyo", "dock_islas": True, "panel": "lista", "calendario": "hoy"}, t, temas.FORMATOS)
+        self.assertEqual((a["dock_islas"], a["pildora_2_3"], a["panel"], a["calendario"]), (False, True, "tarjetas", "tarjeta"))
+        b = ajustes.normalizar({**a, "dock_islas": True}, t, temas.FORMATOS)
+        self.assertTrue(b["dock_islas"])
+
     def test_paleta(self):
         p = temas.paleta([(200, 30, 30)] * 50 + [(20, 20, 20)] * 50)
         r, g, b = (int(p["acento"][i:i + 2], 16) for i in (3, 5, 7))
@@ -878,6 +887,10 @@ class Tiempo(unittest.TestCase):
                                                       "temperature_2m": [21.4, 19.6], "is_day": [1, 0]}}))
         self.assertEqual(h["horas"], [{"hora": "15", "icono": "☀️", "grados": "21°"}, {"hora": "16", "icono": "🌧️", "grados": "20°"}])
         self.assertEqual(tiempo.leer_tiempo(json.dumps({"current": {"weather_code": 0, "temperature_2m": 1, "is_day": 1}}))["horas"], [])
+        con_dia = tiempo.leer_tiempo(json.dumps({"current": {"weather_code": 0, "temperature_2m": 20, "is_day": 1},
+                                                 "daily": {"temperature_2m_max": [25.6], "temperature_2m_min": [10.9]}}))
+        self.assertEqual((con_dia["maxima"], con_dia["minima"]), ("26°", "11°"))
+        self.assertNotIn("maxima", tiempo.leer_tiempo(json.dumps({"current": {"weather_code": 0, "temperature_2m": 1, "is_day": 1}})))
         c = tiempo.leer_ciudad('{"results": [{"name": "X", "latitude": 1.5, "longitude": -3}]}')
         self.assertEqual(c, {"nombre": "X", "lat": 1.5, "lon": -3.0})
         self.assertTrue(tiempo.ciudad_valida(c))
@@ -1199,8 +1212,8 @@ class Ajustes(unittest.TestCase):
 
 class Previa(unittest.TestCase):
     def test_encajar(self):
-        self.assertEqual(vista.encajar(1920, 1080), (240, 135))
-        self.assertEqual(vista.encajar(600, 1200), (75, 150))
+        self.assertEqual(vista.encajar(1920, 1080), (224, 126))
+        self.assertEqual(vista.encajar(600, 1200), (64, 128))
         self.assertEqual(vista.encajar(100, 80), (100, 80))
         self.assertEqual(vista.encajar(0, 0), (0, 0))
 
@@ -1210,9 +1223,11 @@ class Previa(unittest.TestCase):
                               ("Chrome", "chrome.exe", True), ("MSEdge", r"C:\e\msedge.exe", True),
                               ("Spotify.exe", "chrome.exe", False), ("", "x.exe", False), ("Chrome", "", False)]:
             self.assertEqual(vista.es_su_musica(app, exe), esp, (app, exe))
-        texto, botones = vista.fila_musica(vista.QRect(0, 0, 260, 200))
+        pastilla, botones = vista.fila_musica(vista.QRect(0, 0, 240, 200))
         self.assertEqual(list(botones), ["siguiente", "pausa", "anterior"])
-        self.assertTrue(all(texto.right() < b.left() for b in botones.values()))
+        self.assertTrue(all(pastilla.contains(b) for b in botones.values()))
+        self.assertTrue(botones["anterior"].right() < botones["pausa"].left() < botones["pausa"].right() < botones["siguiente"].left())
+        self.assertLessEqual(abs(botones["pausa"].center().x() - pastilla.center().x()), 1)          # en el centro
 
     def test_disponer(self):
         for n in (1, 2, 3, 5, 8, 20):
