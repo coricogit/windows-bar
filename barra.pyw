@@ -24,8 +24,8 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 
 from PySide6.QtCore import (Property, QAbstractListModel, QByteArray, QEvent, QFileInfo, QLockFile, QModelIndex,  # noqa: E402
-                            QObject, QPoint, QRect, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal, Slot)
-from PySide6.QtGui import QAction, QColor, QCursor, QFont, QGuiApplication, QImage, QPainter  # noqa: E402
+                            QObject, QPoint, QPointF, QRect, QRectF, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal, Slot)
+from PySide6.QtGui import QAction, QColor, QCursor, QFont, QGuiApplication, QImage, QPainter, QPainterPath  # noqa: E402
 from PySide6.QtQml import QQmlComponent, QQmlContext, QQmlEngine  # noqa: E402
 from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRendererInterface  # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
@@ -91,6 +91,28 @@ def anotar_errores():
     except OSError:
         pass
 
+
+
+def portada_disco(img):
+    """La carátula recortada en redondo (fuera, transparente) con un agujerito en medio: el disco que
+    gira en la isla (2.2). El dibujo por software no recorta en redondo, así que se hace aquí."""
+    lado = min(img.width(), img.height())
+    out = QImage(lado, lado, QImage.Format.Format_ARGB32_Premultiplied)
+    out.fill(Qt.GlobalColor.transparent)
+    p = QPainter(out)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    camino = QPainterPath()
+    camino.addEllipse(QRectF(0, 0, lado, lado))
+    p.setClipPath(camino)
+    p.drawImage(QRectF(0, 0, lado, lado), img, QRectF((img.width() - lado) / 2, (img.height() - lado) / 2, lado, lado))
+    p.setClipping(False)
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(0, 0, 0))
+    p.drawEllipse(QPointF(lado / 2, lado / 2), lado * 0.09, lado * 0.09)
+    p.end()
+    return out
 
 
 def icono_aclarado(b64):
@@ -1024,10 +1046,14 @@ class Barra(QObject):
             img = QImage.fromData(crudo) if crudo else QImage()
             if img.isNull():
                 self.almacen.imagenes.pop("portada", None)
+                self.almacen.imagenes.pop("portada-disco", None)
             else:
-                self.almacen.poner("portada", img.scaled(128, 128, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                                                         Qt.TransformationMode.SmoothTransformation))
+                cuadrada = img.scaled(128, 128, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                                      Qt.TransformationMode.SmoothTransformation)
+                self.almacen.poner("portada", cuadrada)
+                self.almacen.poner("portada-disco", portada_disco(cuadrada))
         d["portada"] = self.almacen.url("portada")
+        d["portadaDisco"] = self.almacen.url("portada-disco") if self.almacen.get("portada-disco") is not None else ""
         self._cancion = d
         self.musicaCambio.emit()
         if d.get("titulo") and d.get("sonando"):

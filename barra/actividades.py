@@ -6,6 +6,7 @@ panel con todas. Cada actividad es un diccionario que QML lee tal cual:
 
 - id: "microfono", "cuenta", "foco", "descarga", "turbo", "modo" o "musica"
 - icono: un glifo de Segoe Fluent Icons; imagen: una url (carátula, icono del programa) o ""
+- disco: la carátula recortada en redondo (la música, 2.2) o ""
 - texto: lo corto de la pastilla; titulo y detalle: lo del panel
 - parte: 0..1 lo que lleva (un aro o una barra), o -1 si no tiene medida
 - tono: "acento", "acento2" (descanso), "aviso" (naranja) o "alerta" (rojo)
@@ -74,6 +75,8 @@ def juntar(microfono=(), cuenta=None, concentrado=False, progreso=None, modos=No
                     "detalle": "puesto solo" if m.get("fuente") == "auto" else "", "parte": -1, "tono": "acento"})
     s = cancion or {}
     if s.get("titulo") and s.get("sonando"):
-        hay.append({"id": "musica", "icono": NOTA, "imagen": s.get("portada") or "", "texto": s["titulo"],
+        hay.append({"id": "musica", "icono": NOTA, "imagen": s.get("portada") or "", "disco": s.get("portadaDisco") or "", "texto": s["titulo"],
                     "titulo": s["titulo"], "detalle": s.get("artista") or "", "parte": -1, "tono": "acento"})
+    for a in hay:
+        a.setdefault("disco", "")        # la carátula en redondo (solo la música la lleva)
     return sorted(hay, key=lambda a: ORDEN.index(a["id"]))

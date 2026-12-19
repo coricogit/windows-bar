@@ -2047,7 +2047,7 @@ class Actividades(unittest.TestCase):
         self.assertEqual(por["turbo"]["texto"], "Turbo 24 min")
         self.assertEqual(por["musica"]["imagen"], "p")
         for a in hay:
-            self.assertEqual(set(a), {"id", "icono", "imagen", "texto", "titulo", "detalle", "parte", "tono"})
+            self.assertEqual(set(a), {"id", "icono", "imagen", "disco", "texto", "titulo", "detalle", "parte", "tono"})
 
     def test_detalles(self):
         mudo = actividades.juntar(microfono=["Discord"], micro_mudo=True)[0]

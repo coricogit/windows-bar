@@ -1127,27 +1127,16 @@ Loader {
               x.beginPath(); x.arc(12, 12, 11, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * parte); x.stroke()
             }
           }
-          // 2.2: con música, la portada es un disco redondo que gira despacio mientras suena.
-          Canvas {
+          // 2.2: con música, la portada es un disco redondo (recortado en barra.pyw: portada_disco) que
+          // gira despacio mientras suena.
+          Image {
             id: discoAct
-            readonly property string src: actividad.esMusica ? (actividad.a.imagen || "") : ""
-            visible: src !== "" && isImageLoaded(src)
+            visible: actividad.esMusica && (actividad.a.disco || "") !== "" && status === Image.Ready
             anchors.centerIn: parent
             width: 17; height: 17
-            renderStrategy: Canvas.Cooperative
-            onSrcChanged: { if (src !== "") loadImage(src); requestPaint() }
-            onImageLoaded: requestPaint()
-            onPaint: {
-              var x = getContext("2d")
-              x.reset()
-              if (src === "" || !isImageLoaded(src)) return
-              x.save()
-              x.beginPath(); x.arc(width / 2, height / 2, width / 2, 0, 2 * Math.PI); x.closePath(); x.clip()
-              x.drawImage(src, 0, 0, width, height)
-              x.restore()
-              x.fillStyle = mod.c.fondo                     // el agujerito del disco
-              x.beginPath(); x.arc(width / 2, height / 2, 1.6, 0, 2 * Math.PI); x.fill()
-            }
+            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
+            source: actividad.esMusica ? (actividad.a.disco || "") : ""
+            smooth: true; mipmap: true
             RotationAnimation on rotation {
               running: discoAct.visible && !!barra.cancion.sonando && barra.animar && barra.mover
               from: discoAct.rotation; to: discoAct.rotation + 360
@@ -1156,7 +1145,7 @@ Loader {
           }
           Image {
             id: imgAct
-            visible: !actividad.esMusica && (actividad.a.imagen || "") !== "" && status === Image.Ready
+            visible: !discoAct.visible && (actividad.a.imagen || "") !== "" && status === Image.Ready
             anchors.centerIn: parent
             width: actividad.medida || actividad.esMusica ? 15 : 22; height: width
             sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
