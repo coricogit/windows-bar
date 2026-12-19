@@ -93,6 +93,26 @@ def anotar_errores():
 
 
 
+def icono_aclarado(b64):
+    """Un icono casi negro y sin color (los monocromos pensados para una bandeja clara) no se ve en una barra
+    oscura: Windows los pinta claros. Devuelve sus píxeles en claro (base64) o "" si no hace falta."""
+    try:
+        raw = bytearray(base64.b64decode(b64 or ""))
+    except (ValueError, TypeError):
+        return ""
+    vistos = [(raw[i], raw[i + 1], raw[i + 2]) for i in range(0, len(raw) - 3, 4) if raw[i + 3] > 24]
+    if len(vistos) < 4:
+        return ""
+    luz = sum(0.0722 * b + 0.7152 * g + 0.2126 * r for b, g, r in vistos) / len(vistos) / 255
+    color = sum(max(p) - min(p) for p in vistos) / len(vistos) / 255
+    if luz > 0.22 or color > 0.12:
+        return ""
+    for i in range(0, len(raw) - 3, 4):
+        if raw[i + 3]:
+            raw[i] = raw[i + 1] = raw[i + 2] = 240
+    return base64.b64encode(bytes(raw)).decode()
+
+
 def icono_vacio(b64):
     """Si los píxeles BGRA en base64 de un icono no dejan ver casi nada (menos de 4 puntos con algo de opacidad)."""
     try:
@@ -456,6 +476,7 @@ class Barra(QObject):
         self._centrado, self._apariencia = temas.windows_centrado(), temas.apariencia_windows()
         self.fondo = vidrio.fondo = vidrio.Fondo()
         self.temaCambio.connect(self._zonas_vidrio)
+        self.temaCambio.connect(self._poner_bandeja)          # los iconos oscuros, en claro sobre barra oscura
         self.animarCambio.connect(self._zonas_vidrio)
         self._apuntado, self._previa_desde = None, 0
         self._t_previa = QTimer(self, singleShot=True, interval=380, timeout=self._mostrar_previa)
@@ -2085,7 +2106,11 @@ class Barra(QObject):
             nombre = "tray-" + m["key"]
             pix = m.pop("pixels")
             self.almacen.poner_pixeles(nombre, pix)
-            self._tray[m["key"]] = {**m, "icono": self.almacen.url(nombre), "vacio": icono_vacio(pix)}
+            claro = icono_aclarado(pix)
+            if claro:
+                self.almacen.poner_pixeles(nombre + "-claro", claro)
+            self._tray[m["key"]] = {**m, "icono": self.almacen.url(nombre), "vacio": icono_vacio(pix),
+                                    "iconoClaro": self.almacen.url(nombre + "-claro") if claro else ""}
         self._poner_bandeja()
 
     @staticmethod
@@ -2111,7 +2136,9 @@ class Barra(QObject):
         todos = self._en_bandeja()
         n = sum(o for _, _, o in todos)
         abierta = self._abierta and n > 0
-        self.tray.poner([{"key": k, "icono": v["icono"], "tip": v["tip"] or programas.nombre(v["exe"]), "oculto": o}
+        oscura = not self._get_tema()["clara"]
+        self.tray.poner([{"key": k, "icono": v.get("iconoClaro") if oscura and v.get("iconoClaro") else v["icono"],
+                          "tip": v["tip"] or programas.nombre(v["exe"]), "oculto": o}
                          for k, v, o in todos if abierta or not o])
         if (n, abierta) != (self._ocultos, self._abierta):
             self._ocultos, self._abierta = n, abierta
@@ -2135,7 +2162,9 @@ class Barra(QObject):
         for _, v, _ in todos:
             e = (v.get("exe") or "").lower()
             cuantos[e] = cuantos.get(e, 0) + 1
-        return [{"key": k, "icono": v["icono"], "programa": self._icono_programa(v, cuantos),
+        oscura = not self._get_tema()["clara"]
+        return [{"key": k, "icono": v.get("iconoClaro") if oscura and v.get("iconoClaro") else v["icono"],
+                 "programa": self._icono_programa(v, cuantos),
                  "tip": v["tip"] or programas.nombre(v["exe"])} for k, v, o in todos if o]
 
     # Los iconos tras la flecha, para la ventanita que sale hacia arriba (qml/Bandeja.qml).
