@@ -12,8 +12,9 @@ Item {
   readonly property real pieza: (lado - hueco) / 2
   width: lado
   height: lado
-  scale: encima ? 1.14 : 1
-  Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutBack } }
+  property bool abierto: false            // Inicio abierto: algo encogido
+  scale: abierto ? 0.86 : encima ? 1.14 : 1
+  Behavior on scale { NumberAnimation { duration: 350; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] } }
 
   function color(n) { return tema.colores[n] || n }
 

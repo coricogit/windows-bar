@@ -37,7 +37,36 @@ Item {
   readonly property bool unica: t.unica
   readonly property real aire: 10 + t.aire
   readonly property real margen: t.relleno + (unica ? aire : 0)
-  readonly property real sep: unica ? t.separacion : 12
+  readonly property real sep: unica ? (separadas ? huecoIsla + 2 * aire : (t.separacionZonas || t.separacion)) : 12
+
+  // ---------- Islas (Barra → Más → Islas) ----------
+  // El dock en tres piezas sueltas, una por zona. Al acercar el ratón se juntan despacio, y la que
+  // tocas sube un poco con su sombra.
+  readonly property bool separadas: unica && !!t.islasDock
+  // La ventana ocupa todo el borde de la pantalla: «cerca» es solo junto a las islas (con algo de margen,
+  // más ancho una vez dentro, para que no tiemble cuando se juntan y el borde se mueve).
+  readonly property real ratonL: cercaDock.hovered ? (v ? cercaDock.point.position.y : cercaDock.point.position.x) : -1e6
+  property bool cerca: false
+  onRatonLChanged: {
+    var m = cerca ? 60 : 36
+    cerca = ratonL >= inicio - aire - m && ratonL <= inicio + anchoIsla + aire + m
+  }
+  // La isla bajo el ratón (0, 1, 2) o -1.
+  readonly property int islaSobre: {
+    if (!separadas || !cerca) return -1
+    var zs = [izquierda, centro, derecha]
+    for (var i = 0; i < 3; i++) {
+      var p = v ? zs[i].y : zs[i].x
+      if (zs[i].mio > 0 && ratonL >= p - aire && ratonL <= p + zs[i].mio + aire) return i
+    }
+    return -1
+  }
+  property real huecoIsla: t.compactaDock ? (cerca ? 4 : 10) : (cerca ? 6 : 16)
+  Behavior on huecoIsla { enabled: barra.animar; NumberAnimation { duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+  readonly property real radioIsla: Math.min(t.radio, t.alto / 2)
+  // Hacia dónde sube una isla: lejos del borde de la pantalla.
+  readonly property point alzado: t.lado === "arriba" ? Qt.point(0, 3) : t.lado === "izquierda" ? Qt.point(3, 0)
+                                  : t.lado === "derecha" ? Qt.point(-3, 0) : Qt.point(0, -3)
   readonly property real total: largo - 2 * margen      // sitio para todo
 
   // En una isla va todo seguido y la isla entera se centra, aunque así los
@@ -83,6 +112,7 @@ Item {
     x: !root.v ? 0 : root.t.lado === "izquierda" ? -root.fuera : root.fuera
     y: root.v ? 0 : root.t.lado === "arriba" ? -root.fuera : root.fuera
   }
+  HoverHandler { id: cercaDock; enabled: root.separadas }
 
   // Archivos (o un texto) arrastrados a un hueco de la barra: al estante, si está encendido (Funciones).
   // Debajo de todo: los botones de programa tienen su propia zona (abrir con ese programa).
@@ -155,7 +185,7 @@ Item {
   // con el dock translúcido no lo oscurecen). En Píxel, una sombra dura de 3 px, a su estilo. Cabe en el margen (3 px).
   // Desde 2.1, más marcada y algo caída hacia abajo: el dock pesa, no flota como un velo.
   Item {
-    visible: root.unica && !!root.t.dock && !root.t.altoContraste
+    visible: root.unica && !root.separadas && !!root.t.dock && !root.t.altoContraste
     x: isla.x; y: isla.y; width: isla.width; height: isla.height
     Repeater {
       model: root.t.pixelado ? [] : [[1, 0.32], [2, 0.17], [3, 0.08]]
@@ -175,7 +205,8 @@ Item {
   Rectangle {          // el fondo de "una isla": el dock
     id: isla
     objectName: "islaDock"          // el buscador (barra/buscador.py) crece desde aquí
-    visible: root.unica
+    // Con islas no se ve, pero sigue midiendo el dock entero (el buscador crece desde aquí).
+    visible: root.unica && !root.separadas
     x: root.v ? cuerpo.x : root.inicio - root.aire
     y: root.v ? root.inicio - root.aire : cuerpo.y
     width: root.v ? cuerpo.width : root.anchoIsla + 2 * root.aire
@@ -239,9 +270,37 @@ Item {
     }
   }
 
+  // Las islas: una pieza por zona con algo dentro. La caja de cada una no se mueve (es la que sabe si
+  // el ratón está encima); lo que sube es su dibujo y su zona.
+  Repeater {
+    id: piezas
+    model: root.separadas ? [izquierda, centro, derecha] : []
+    Item {
+      readonly property var zn: modelData
+      readonly property bool alzada: zn.mio > 0 && root.islaSobre === index
+      visible: zn.mio > 0
+      x: root.v ? cuerpo.x : zn.x - root.aire
+      y: root.v ? zn.y - root.aire : cuerpo.y
+      width: root.v ? cuerpo.width : zn.mio + 2 * root.aire
+      height: root.v ? zn.mio + 2 * root.aire : cuerpo.height
+      PiezaDock {
+        anchors.fill: parent
+        t: root.t
+        radio: root.radioIsla
+        alzada: parent.alzada
+        conAstro: index === 2 || (index === 1 && derecha.mio <= 0)
+        transform: Translate { x: root.alzado.x * zn.sube; y: root.alzado.y * zn.sube }
+      }
+    }
+  }
+
   Zona {
     id: izquierda
     tema: root.t
+    // Islas: sube con su pieza cuando el ratón está encima.
+    property real sube: root.islaSobre === 0 ? 1 : 0
+    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    transform: Translate { x: root.alzado.x * izquierda.sube; y: root.alzado.y * izquierda.sube }
     alto: root.altoUtil
     // Con las ventanas aquí, todas las que dejen sitio a lo imprescindible.
     limite: Math.max(80, root.total - derecha.esencial - otros - 2 * root.sep)
@@ -257,6 +316,10 @@ Item {
   Zona {
     id: derecha
     tema: root.t
+    // Islas: sube con su pieza cuando el ratón está encima.
+    property real sube: root.islaSobre === 2 ? 1 : 0
+    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    transform: Translate { x: root.alzado.x * derecha.sube; y: root.alzado.y * derecha.sube }
     lineaAntes: izquierda.mio > 0 || centro.mio > 0
     alto: root.altoUtil
     // En una isla, el final (bandeja, reloj) va antes que lo de arriba/izquierda: cuenta solo
@@ -271,6 +334,10 @@ Item {
   Zona {
     id: centro
     tema: root.t
+    // Islas: sube con su pieza cuando el ratón está encima.
+    property real sube: root.islaSobre === 1 ? 1 : 0
+    Behavior on sube { enabled: barra.animar; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    transform: Translate { x: root.alzado.x * centro.sube; y: root.alzado.y * centro.sube }
     lineaAntes: izquierda.mio > 0
     alto: root.altoUtil
     // Las ventanas pueden usar el sitio de todo lo que se esconde (tiempo, medidores...):

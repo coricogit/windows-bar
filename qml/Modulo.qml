@@ -19,7 +19,7 @@ Loader {
   // Sin tamaño propio: cada módulo pone el suyo. Si el Loader lo impusiera,
   // rompería sus enlaces y al girar la barra se quedaría con el anterior.
   sourceComponent: ({ inicio: inicio, buscar: buscarC, tareas: tareasC, titulo: titulo, sistema: sistemaC,
-                      bandeja: bandejaC, vista: vistaC, volumen: volumen, reloj: reloj, widgets: widgetsC })[nombre]
+                      bandeja: bandejaC, vista: vistaC, volumen: volumen, reloj: reloj, widgets: widgetsC, isla: islaC })[nombre]
 
   Component {
     id: inicio
@@ -27,13 +27,14 @@ Loader {
       id: botonInicio
       alto: mod.alto
       colores: mod.c
-      ancho: mod.tema.compacto ? 30 : 38
+      ancho: mod.tema.maqueta ? 44 : mod.tema.compacto ? 30 : 38
+      abierto: !!barra.inicioAbierto
       ayuda: "Inicio · Clic derecho: menú Win+X · Clic central: buscar en Windows"
       onPulsado: function(b) {
         if (b === Qt.LeftButton) { var p = botonInicio.mapToGlobal(width / 2, height / 2); barra.abrir_inicio(p.x, p.y) }
         else barra.accion(b === Qt.RightButton ? "menu_inicio" : "buscador")
       }
-      Logo { anchors.centerIn: parent; tema: mod.tema; encima: botonInicio.encima }
+      Logo { anchors.centerIn: parent; tema: mod.tema; encima: botonInicio.encima; abierto: !!barra.inicioAbierto }
     }
   }
 
@@ -253,7 +254,7 @@ Loader {
           if (nuevo && a && nuevo !== a) aLaDerecha = nuevo.x > a.x
           a = nuevo
         }
-        visible: !!mod.tema.marcaDesliza && !mod.v && !!a && !!a.abierta
+        visible: !!mod.tema.marcaDesliza && !mod.v && !!a && !!a.abierta && !mod.tema.maqueta
                  && (mod.tema.indicador === "linea" || mod.tema.indicador === "punto")
         property bool vio: false
         onVisibleChanged: if (visible) Qt.callLater(function() { marca.vio = marca.visible }); else vio = false
@@ -298,6 +299,30 @@ Loader {
             NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine }
           }
         }
+      }
+      // 2.2 (maqueta): la cápsula del programa activo, una sola, que se desliza hasta él y se estira al llegar.
+      // En los temas, del contenedor del acento; en Original, un gris claro como el de Windows 11.
+      Rectangle {
+        id: navi
+        parent: contentItem
+        z: -1
+        readonly property Item a: activaItem
+        visible: !!mod.tema.maqueta && !mod.v && !!a
+        property bool vio: false
+        onVisibleChanged: if (visible) Qt.callLater(function() { navi.vio = navi.visible }); else vio = false
+        x: a ? a.x : 0
+        Behavior on x { enabled: navi.vio && barra.mover; NumberAnimation { duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+        width: a ? a.width : 0
+        height: 44
+        y: a ? a.y + (a.height - height) / 2 : 0
+        radius: mod.tema.pixelado ? 0 : mod.tema.radioBoton
+        readonly property color k: Qt.lighter(mod.c.acento_grafico || mod.c.acento, 1.0)
+        color: mod.tema.id === "original" ? mod.velo(0.12) : Qt.rgba(k.r, k.g, k.b, 0.3)
+        Behavior on color { ColorAnimation { duration: 450 } }
+        transform: Scale { id: naviEstira; origin.x: navi.width / 2 }
+        onAChanged: if (a && barra.animar && barra.mover) estiraNavi.restart()
+        NumberAnimation { id: estiraNavi; target: naviEstira; property: "xScale"; from: 0.25; to: 1; duration: 450
+                          easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] }
       }
       property real ratonX: -1000          // en el dock: dónde está el ratón, para la lupa
       Item {
@@ -683,6 +708,7 @@ Loader {
     Boton {
       alto: mod.alto
       colores: mod.c
+      abierto: (barra.abiertos || []).indexOf("control") >= 0
       readonly property bool mudo: barra.datos.silencio || barra.datos.volumen === 0
       texto: mod.tema.glifos ? (mudo ? "\uE74F" : ["\uE993", "\uE994", "\uE995"][Math.min(2, Math.floor(barra.datos.volumen / 34))])
              : (barra.datos.silencio ? "✕" : "♪") + (mod.v ? "\n" : " ") + barra.datos.volumen + "%"
@@ -705,10 +731,245 @@ Loader {
   }
 
   Component {
+    id: islaC
+    // Isla dinámica (formato Isla): lo que está en marcha (barra/actividades.py). La más importante, con
+    // su icono, su texto y su aro; un punto por cada una de las demás. Clic: el panel con todas
+    // (qml/PanelIsla.qml). Mientras hay un aviso, se aparta y lo cuenta «vivo».
+    Item {
+      id: actividad
+      // Lo que ya se ve en el dock no se repite aquí: el micro tiene su icono, el temporizador el anillo
+      // de la hora y el modo y el Turbo su cápsula junto al reloj. El panel de la isla los sigue listando.
+      readonly property var todas: (barra.actividades || []).filter(function(x) {
+        if (x.id === "microfono") return !!x.mudo || !(barra.datos.microfono || []).length
+        if (x.id === "cuenta") return !conAro
+        if (x.id === "turbo" || x.id === "modo") return !((modos.etiquetas || []).length > 0 && !mod.v)
+        return true
+      })
+      readonly property var a: todas.length ? todas[0] : ({})
+      // (2.2: pieza propia, «isla», delante del chip de Wi-Fi y sonido como en la maqueta: lo que antes
+      // miraba del reloj se calcula aquí.)
+      readonly property bool conAro: !!mod.tema.anilloReloj && !mod.v && ["pastilla", "windows"].indexOf(mod.tema.hora || "tema") < 0
+      readonly property bool avisoReloj: !!mod.tema.relojVivo && !mod.v && !!(barra.avisoReloj || {}).titulo
+      readonly property bool hay: !!mod.tema.islaDinamica && !mod.v && todas.length > 0 && !avisoReloj
+      function tinta(tono) {
+        return tono === "aviso" ? (mod.c.atencion || "#E8912D") : tono === "alerta" ? (mod.c.alerta || "#E5484D")
+               : tono === "acento2" ? mod.c.acento2 : (mod.c.acento_grafico || mod.c.acento)
+      }
+      readonly property color marca: tinta(a.tono)
+      readonly property bool medida: (a.parte === undefined ? -1 : a.parte) >= 0
+      // Rediseño 2.2: la música, mínima. En reposo solo la portada con un aro que se llena con la canción;
+      // con el ratón encima se abre (título, pausa y siguiente).
+      readonly property bool esMusica: a.id === "musica"
+      readonly property bool mini: esMusica && !sobreAct.hovered
+      HoverHandler { id: sobreAct }     // sigue «encima» también sobre pausa y siguiente
+      property real parteMusica: 0
+      function medirMusica() {
+        var c = barra.cancion, d = c.duracion || 0
+        var p = Math.min(d, (c.posicion || 0) + (c.sonando && c.leido ? Date.now() / 1000 - c.leido : 0))
+        parteMusica = d > 0 ? p / d : 0
+      }
+      Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: actividad.hay && actividad.esMusica && barra.mover
+              onTriggered: actividad.medirMusica() }
+      readonly property bool mq: !!mod.tema.maqueta        // las medidas de la maqueta: chip de 40, círculo de 32
+      width: hay ? filaAct.implicitWidth + (mini ? (mq ? 8 : 14) : 24) : 0
+      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+      height: mod.alto
+      visible: width > 1
+      clip: true
+      Accessible.role: Accessible.Button
+      Accessible.name: (a.titulo || "") + (a.detalle ? ". " + a.detalle : "")
+                       + (todas.length > 1 ? ". Y " + (todas.length - 1) + " más" : "") + ". Pulsar: abrir la isla"
+      Accessible.onPressAction: abrir()
+      function abrir() { var p = mapToGlobal(width / 2, height / 2); barra.abrir_isla(p.x, p.y) }
+      Rectangle {
+        anchors.centerIn: parent
+        width: parent.width - (actividad.mq ? 0 : 4); height: actividad.mq ? 40 : Math.min(parent.height - 10, 32)
+        radius: mod.tema.pixelado ? 0 : height / 2
+        color: zact.containsMouse ? mod.c.encima : mod.velo(actividad.mq ? 0.1 : 0.08)
+        border.width: actividad.a.tono === "aviso" || actividad.a.tono === "alerta" ? 1 : 0
+        border.color: actividad.marca
+        Behavior on border.color { ColorAnimation { duration: 200 } }
+      }
+      Row {
+        id: filaAct
+        anchors.verticalCenter: parent.verticalCenter
+        x: actividad.mini ? (actividad.mq ? 4 : 7) : (actividad.mq ? 4 : 12)
+        Behavior on x { enabled: barra.mover; NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+        spacing: actividad.mq ? 8 : 7
+        Item {
+          visible: true
+          anchors.verticalCenter: parent.verticalCenter
+          width: actividad.mq ? 32 : 24; height: width
+          Canvas {           // lo que lleva: un aro que se llena alrededor del icono
+            id: aroAct
+            visible: actividad.medida || actividad.esMusica
+            anchors.fill: parent
+            renderStrategy: Canvas.Cooperative
+            onWidthChanged: requestPaint()
+            readonly property real parte: Math.max(0, Math.min(1, actividad.esMusica ? actividad.parteMusica : (actividad.a.parte || 0)))
+            readonly property color tinta: actividad.marca
+            onParteChanged: requestPaint()
+            onTintaChanged: requestPaint()
+            onVisibleChanged: requestPaint()
+            onPaint: {
+              var x = getContext("2d")
+              x.reset()
+              x.lineWidth = 2
+              x.lineCap = "round"
+              x.strokeStyle = mod.c.tenue
+              var m = width / 2
+              x.globalAlpha = 0.3
+              x.beginPath(); x.arc(m, m, m - 1, 0, 2 * Math.PI); x.stroke()
+              x.globalAlpha = 1
+              x.strokeStyle = tinta
+              x.beginPath(); x.arc(m, m, m - 1, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * parte); x.stroke()
+            }
+          }
+          // 2.2: con música, la portada es un disco redondo (recortado en barra.pyw: portada_disco) que
+          // gira despacio mientras suena.
+          Image {
+            id: discoAct
+            visible: actividad.esMusica && (actividad.a.disco || "") !== "" && status === Image.Ready
+            anchors.centerIn: parent
+            width: actividad.mq ? 22 : 17; height: width
+            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
+            source: actividad.esMusica ? (actividad.a.disco || "") : ""
+            smooth: true; mipmap: true
+            RotationAnimation on rotation {
+              running: discoAct.visible && !!barra.cancion.sonando && barra.animar && barra.mover
+              from: discoAct.rotation; to: discoAct.rotation + 360
+              duration: 8000; loops: Animation.Infinite
+            }
+          }
+          Image {
+            id: imgAct
+            visible: !discoAct.visible && (actividad.a.imagen || "") !== "" && status === Image.Ready
+            anchors.centerIn: parent
+            width: actividad.medida || actividad.esMusica ? 15 : 22; height: width
+            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
+            source: actividad.a.imagen || ""
+            fillMode: Image.PreserveAspectCrop
+            smooth: true
+          }
+          Texto {
+            visible: !imgAct.visible && !discoAct.visible
+            anchors.centerIn: parent
+            text: actividad.a.icono || ""
+            font.family: "Segoe Fluent Icons"
+            font.pixelSize: actividad.medida ? 11 : 14; font.variableAxes: ({ "opsz": (actividad.medida ? 11 : 14) >= 20 ? 36 : (actividad.medida ? 11 : 14) > 12 ? 10.5 : 8 })
+            font.bold: false
+            color: actividad.marca
+          }
+        }
+        Row {             // la música: tres puntitos que laten, solo abierta
+          visible: actividad.esMusica && !actividad.mini && !!barra.cancion.sonando
+          anchors.verticalCenter: parent.verticalCenter
+          height: 16
+          spacing: 2
+          Repeater {
+            model: 3
+            Rectangle {          // laten uno detrás de otro, sin parar (con la curva enfatizada)
+              id: punto
+              anchors.verticalCenter: parent.verticalCenter
+              width: 3; height: 3
+              radius: 1.5
+              color: actividad.marca
+              SequentialAnimation {
+                running: punto.visible && barra.animar && barra.mover
+                loops: Animation.Infinite
+                onRunningChanged: if (!running) punto.height = 3
+                PauseAnimation { duration: index * 180 }
+                NumberAnimation { target: punto; property: "height"; to: 11; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+                NumberAnimation { target: punto; property: "height"; to: 3; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+                PauseAnimation { duration: (2 - index) * 180 }
+              }
+            }
+          }
+        }
+        Texto {
+          id: textoAct
+          visible: !actividad.mini
+          anchors.verticalCenter: parent.verticalCenter
+          text: actividad.a.texto || ""
+          width: Math.min(implicitWidth, 180)
+          elide: Text.ElideRight
+          font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
+          font.bold: false
+          // 2.2: entra deslizándose al abrirse y sube desde abajo cuando cambia (canción nueva...).
+          transform: Translate { id: corrTexto }
+          function entrar(dx, dy) {
+            if (!barra.animar || !barra.mover) return
+            corrTexto.x = dx; corrTexto.y = dy; textoAct.opacity = 0; animTexto.restart()
+          }
+          onVisibleChanged: if (visible) entrar(-8, 0)
+          onTextChanged: if (visible) entrar(0, 8)
+          ParallelAnimation {
+            id: animTexto
+            NumberAnimation { target: textoAct; property: "opacity"; to: 1; duration: 300 }
+            NumberAnimation { target: corrTexto; properties: "x,y"; to: 0; duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+          }
+        }
+        Row {             // abierta, con música: pausa y siguiente
+          id: botonesAct
+          visible: actividad.esMusica && !actividad.mini
+          anchors.verticalCenter: parent.verticalCenter
+          transform: Translate { id: corrBotones }
+          onVisibleChanged: if (visible && barra.animar && barra.mover) { opacity = 0; corrBotones.x = -8; animBotones.restart() }
+          SequentialAnimation {
+            id: animBotones
+            PauseAnimation { duration: 100 }
+            ParallelAnimation {
+              NumberAnimation { target: botonesAct; property: "opacity"; to: 1; duration: 300 }
+              NumberAnimation { target: corrBotones; property: "x"; to: 0; duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+            }
+          }
+          Repeater {
+            model: [["pausa", barra.cancion.sonando ? "\uE769" : "\uE768", "Pausa o seguir"], ["siguiente", "\uE893", "Siguiente"]]
+            Rectangle {
+              width: 24; height: 24; radius: mod.tema.pixelado ? 0 : 12
+              color: zbA.containsMouse ? mod.velo(0.16) : "transparent"
+              Accessible.role: Accessible.Button; Accessible.name: modelData[2]
+              Accessible.onPressAction: barra.accion(modelData[0])
+              Texto { anchors.centerIn: parent; text: modelData[1]; font.family: "Segoe Fluent Icons"; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }); font.bold: false }
+              MouseArea { id: zbA; anchors.fill: parent; hoverEnabled: true; onClicked: barra.accion(modelData[0]) }
+            }
+          }
+        }
+        Row {             // un punto por cada una de las demás, de su color
+          visible: actividad.todas.length > 1 && !actividad.mini
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: 4
+          Repeater {
+            model: actividad.todas.slice(1, 5)
+            Rectangle { width: 6; height: 6; radius: 3; color: actividad.tinta(modelData.tono) }
+          }
+        }
+      }
+      property int fase: 0
+      Timer { interval: 250; repeat: true; running: actividad.hay && actividad.a.id === "musica" && barra.mover
+              onTriggered: actividad.fase++ }
+      Aviso { texto: actividad.todas.map(function(x) { return x.titulo }).join(" · ") + " · Clic: abrir"; fuente: zact }
+      MouseArea {
+        id: zact
+        z: -1                    // debajo de pausa y siguiente
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+        onWheel: function(w) { if (actividad.a.id === "musica") barra.volumen_musica(w.angleDelta.y > 0 ? 5 : -5) }
+        onClicked: function(e) {
+          if (e.button === Qt.MiddleButton) { if (actividad.a.id === "musica") barra.accion("pausa") }
+          else actividad.abrir()
+        }
+      }
+    }
+  }
+
+  Component {
     id: reloj
     Grid {
     // Columnas justas: con alguna de más, Grid deja un hueco al final.
-    columns: mod.v ? 1 : 1 + (foco.visible ? 1 : 0) + (crono.visible ? 1 : 0) + (vivo.visible ? 1 : 0) + (actividad.visible ? 1 : 0) + (progresoReloj.visible ? 1 : 0) + (etiquetasReloj.visible ? 1 : 0)
+    columns: mod.v ? 1 : 1 + (foco.visible ? 1 : 0) + (crono.visible ? 1 : 0) + (vivo.visible ? 1 : 0) + (progresoReloj.visible ? 1 : 0) + (etiquetasReloj.visible ? 1 : 0)
     verticalItemAlignment: Grid.AlignVCenter
     horizontalItemAlignment: Grid.AlignHCenter
     Item {             // modo concentración: una luna; clic para salir
@@ -1041,155 +1302,11 @@ Loader {
         }
       }
     }
-    // Isla dinámica (formato Isla): lo que está en marcha (barra/actividades.py). La más importante, con
-    // su icono, su texto y su aro; un punto por cada una de las demás. Clic: el panel con todas
-    // (qml/PanelIsla.qml). Mientras hay un aviso, se aparta y lo cuenta «vivo».
-    Item {
-      id: actividad
-      // Lo que ya se ve en el dock no se repite aquí: el micro tiene su icono, el temporizador el anillo
-      // de la hora y el modo y el Turbo su cápsula junto al reloj. El panel de la isla los sigue listando.
-      readonly property var todas: (barra.actividades || []).filter(function(x) {
-        if (x.id === "microfono") return !!x.mudo || !(barra.datos.microfono || []).length
-        if (x.id === "cuenta") return !hora.conAro
-        if (x.id === "turbo" || x.id === "modo") return !etiquetasReloj.visible
-        return true
-      })
-      readonly property var a: todas.length ? todas[0] : ({})
-      readonly property bool hay: !!mod.tema.islaDinamica && !mod.v && todas.length > 0 && !vivo.conAviso
-      function tinta(tono) {
-        return tono === "aviso" ? (mod.c.atencion || "#E8912D") : tono === "alerta" ? (mod.c.alerta || "#E5484D")
-               : tono === "acento2" ? mod.c.acento2 : (mod.c.acento_grafico || mod.c.acento)
-      }
-      readonly property color marca: tinta(a.tono)
-      readonly property bool medida: (a.parte === undefined ? -1 : a.parte) >= 0
-      width: hay ? filaAct.implicitWidth + 24 : 0
-      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-      height: mod.alto
-      visible: width > 1
-      clip: true
-      Accessible.role: Accessible.Button
-      Accessible.name: (a.titulo || "") + (a.detalle ? ". " + a.detalle : "")
-                       + (todas.length > 1 ? ". Y " + (todas.length - 1) + " más" : "") + ". Pulsar: abrir la isla"
-      Accessible.onPressAction: abrir()
-      function abrir() { var p = mapToGlobal(width / 2, height / 2); barra.abrir_isla(p.x, p.y) }
-      Rectangle {
-        anchors.centerIn: parent
-        width: parent.width - 4; height: Math.min(parent.height - 10, 32)
-        radius: mod.tema.pixelado ? 0 : height / 2
-        color: zact.containsMouse ? mod.c.encima : mod.velo(0.08)
-        border.width: actividad.a.tono === "aviso" || actividad.a.tono === "alerta" ? 1 : 0
-        border.color: actividad.marca
-        Behavior on border.color { ColorAnimation { duration: 200 } }
-      }
-      Row {
-        id: filaAct
-        anchors.verticalCenter: parent.verticalCenter
-        x: 12
-        spacing: 7
-        Item {
-          // Con música, las barritas ya dicen que suena: sin la nota delante (eran dos iconos seguidos).
-          visible: actividad.a.id !== "musica" || !!actividad.a.imagen
-          anchors.verticalCenter: parent.verticalCenter
-          width: 24; height: 24
-          Canvas {           // lo que lleva: un aro que se llena alrededor del icono
-            id: aroAct
-            visible: actividad.medida
-            anchors.fill: parent
-            renderStrategy: Canvas.Cooperative
-            readonly property real parte: Math.max(0, Math.min(1, actividad.a.parte || 0))
-            readonly property color tinta: actividad.marca
-            onParteChanged: requestPaint()
-            onTintaChanged: requestPaint()
-            onVisibleChanged: requestPaint()
-            onPaint: {
-              var x = getContext("2d")
-              x.reset()
-              x.lineWidth = 2
-              x.lineCap = "round"
-              x.strokeStyle = mod.c.tenue
-              x.globalAlpha = 0.3
-              x.beginPath(); x.arc(12, 12, 11, 0, 2 * Math.PI); x.stroke()
-              x.globalAlpha = 1
-              x.strokeStyle = tinta
-              x.beginPath(); x.arc(12, 12, 11, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * parte); x.stroke()
-            }
-          }
-          Image {
-            id: imgAct
-            visible: (actividad.a.imagen || "") !== "" && status === Image.Ready
-            anchors.centerIn: parent
-            width: actividad.medida ? 14 : 22; height: width
-            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
-            source: actividad.a.imagen || ""
-            fillMode: Image.PreserveAspectCrop
-            smooth: true
-          }
-          Texto {
-            visible: !imgAct.visible
-            anchors.centerIn: parent
-            text: actividad.a.icono || ""
-            font.family: "Segoe Fluent Icons"
-            font.pixelSize: actividad.medida ? 11 : 14; font.variableAxes: ({ "opsz": (actividad.medida ? 11 : 14) >= 20 ? 36 : (actividad.medida ? 11 : 14) > 12 ? 10.5 : 8 })
-            font.bold: false
-            color: actividad.marca
-          }
-        }
-        Row {             // la música: cuatro barritas que se mueven despacio
-          visible: actividad.a.id === "musica"
-          anchors.verticalCenter: parent.verticalCenter
-          height: 16
-          spacing: 2
-          Repeater {
-            model: 4
-            Rectangle {
-              readonly property var pasos: [[0.55, 0.9, 0.4, 0.7], [0.8, 0.5, 0.75, 0.45], [0.4, 0.7, 0.95, 0.6], [0.7, 0.35, 0.6, 0.9]]
-              anchors.bottom: parent.bottom
-              width: 3
-              height: Math.max(3, Math.round(16 * pasos[actividad.fase % 4][index]))
-              radius: 1.5
-              color: actividad.marca
-            }
-          }
-        }
-        Texto {
-          anchors.verticalCenter: parent.verticalCenter
-          text: actividad.a.texto || ""
-          width: Math.min(implicitWidth, 180)
-          elide: Text.ElideRight
-          font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
-          font.bold: false
-        }
-        Row {             // un punto por cada una de las demás, de su color
-          visible: actividad.todas.length > 1
-          anchors.verticalCenter: parent.verticalCenter
-          spacing: 4
-          Repeater {
-            model: actividad.todas.slice(1, 5)
-            Rectangle { width: 6; height: 6; radius: 3; color: actividad.tinta(modelData.tono) }
-          }
-        }
-      }
-      property int fase: 0
-      Timer { interval: 250; repeat: true; running: actividad.hay && actividad.a.id === "musica" && barra.mover
-              onTriggered: actividad.fase++ }
-      Aviso { texto: actividad.todas.map(function(x) { return x.titulo }).join(" · ") + " · Clic: abrir"; fuente: zact }
-      MouseArea {
-        id: zact
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-        onWheel: function(w) { if (actividad.a.id === "musica") barra.volumen_musica(w.angleDelta.y > 0 ? 5 : -5) }
-        onClicked: function(e) {
-          if (e.button === Qt.MiddleButton) { if (actividad.a.id === "musica") barra.accion("pausa") }
-          else actividad.abrir()
-        }
-      }
-    }
     Boton {
       alto: mod.alto
       colores: mod.c
       id: hora
+      abierto: (barra.abiertos || []).indexOf("calendario") >= 0
       function reloj() { return barra.horaFija ? new Date(barra.horaFija) : new Date() }
       property date ahora: reloj()
       nombre: Qt.formatTime(ahora, "H:mm") + ", " + ahora.toLocaleDateString(Qt.locale(), Locale.LongFormat)
@@ -1390,7 +1507,7 @@ Loader {
           text: Qt.formatTime(hora.ahora, hora.formatoHora)
           color: hora.tinta
           font.family: hora.letra
-          font.bold: hora.estilo !== "windows"
+          font.bold: hora.estilo !== "windows" || !!mod.tema.maqueta      // la maqueta: la hora en negrita
           // Cifras del mismo ancho: la píldora no cambia de tamaño cada minuto.
           font.features: { "tnum": 1 }
           // En temas con un fondo muy dibujado (bosque), una sombra suave para que se lea.
@@ -1407,14 +1524,14 @@ Loader {
                 + hora.ahora.toLocaleDateString(Qt.locale(), hora.formatoSinDia)
           // La fecha, un paso por debajo de la hora: en el color tenue del tema (en pastilla, sobre el acento).
           color: hora.estilo === "pastilla" || hora.estilo === "windows" ? hora.tinta : mod.c.tenue
-          opacity: 1
+          opacity: mod.tema.maqueta ? 0.75 : 1          // la maqueta: la fecha, más pequeña y algo tenue
           font.features: { "tnum": 1 }
           style: mod.tema.sombraReloj && hora.estilo !== "pastilla" ? Text.Raised : Text.Normal
           styleColor: "#B0000000"
           font.family: hora.letra
           font.bold: false
           // La fecha, al menos 12 px (bajaba a 10).
-          font.pixelSize: Math.max(hora.doble ? 11 : 12, Math.round((hora.estilo === "windows" ? 12
+          font.pixelSize: mod.tema.maqueta ? 11 : Math.max(hora.doble ? 11 : 12, Math.round((hora.estilo === "windows" ? 12
                                       : Math.max(13, mod.tema.tamano)) * hora.f))
         }
       }

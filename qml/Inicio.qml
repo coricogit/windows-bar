@@ -98,6 +98,7 @@ FocusScope {
 
   Column {
     id: cuerpo
+    objectName: "escalon"          // 2.2: sus filas entran escalonadas (barra/emergente.py)
     x: 16; y: 16
     width: raiz.width - 32
     spacing: 12
@@ -234,6 +235,7 @@ FocusScope {
             text: modelData.nombre; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 })
           }
           MouseArea { id: za; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: inicio.abrir(index) }
+          Onda { anchors.fill: parent; radius: parent.radius; pulsado: za.pressed; color: raiz.c.texto }
         }
       }
     }
@@ -257,6 +259,7 @@ FocusScope {
           Insignia { x: 7; anchors.verticalCenter: parent.verticalCenter; glifo: modelData.glifo; lado: 26 }
           Texto { x: 40; width: parent.width - x - 6; anchors.verticalCenter: parent.verticalCenter; text: modelData.nombre; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }) }
           MouseArea { id: zc; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: inicio.abrir_carpeta(modelData.id) }
+          Onda { anchors.fill: parent; radius: parent.radius; pulsado: zc.pressed; color: raiz.c.texto }
         }
       }
     }
@@ -306,6 +309,7 @@ FocusScope {
           Texto { id: cuandoT; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                   text: modelData.cuando || ""; color: raiz.c.tenue; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }) }
           MouseArea { id: zr; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: inicio.abrir_reciente(index) }
+          Onda { anchors.fill: parent; radius: parent.radius; pulsado: zr.pressed; color: raiz.c.texto }
         }
       }
     }
@@ -379,6 +383,7 @@ FocusScope {
           Text { x: 10; anchors.verticalCenter: parent.verticalCenter; text: modelData[1]; font.family: "Segoe Fluent Icons"; font.pixelSize: 14; font.variableAxes: ({ "opsz": 10.5 }); color: raiz.c.texto }
           Texto { x: 36; anchors.verticalCenter: parent.verticalCenter; text: modelData[2] }
           MouseArea { id: zen; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: inicio.energia(modelData[0]) }
+          Onda { anchors.fill: parent; radius: parent.radius; pulsado: zen.pressed; color: raiz.c.texto }
         }
       }
     }

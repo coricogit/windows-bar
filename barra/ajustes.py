@@ -18,6 +18,12 @@ DEFECTO = {"tema": "original", "formatos": {}, "auto": False, "tema_dia": "origi
            "menus": "barra", "acrilico": True, "separar": True,
            "progreso": True, "anillo_reloj": True, "acento_fondo": False, "pilas": True,
            "marca_desliza": True, "marcas": True,
+           # 2.2: el dock en tres islas que se juntan al acercar el ratón (Barra → Más).
+           "dock_islas": False,
+    # El dock compacto, de 40 px (2.2): ocupa menos pantalla.
+    "compacta": True,
+    # El icono de Windows de siempre en el botón de Inicio, en vez del dibujado por el tema.
+    "logo_windows": True,
            # 1.1: Prisma (el color de cada icono en el dock), la hora que cuenta los avisos («Reloj vivo»),
            # el estante para dejar archivos y los espacios (programas que se abren juntos).
            "prisma": True, "reloj_vivo": True, "estante": True, "espacios": [],

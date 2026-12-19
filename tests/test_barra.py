@@ -102,6 +102,31 @@ class Temas(unittest.TestCase):
             self.assertNotIn(n["indicador"], ("linea", "relleno"), ident)
         self.assertEqual(temas.alto_total(temas.con_formato(temas.cargar()["original"])), 60)
 
+    def test_compacta_y_logo_de_windows(self):
+        # Compacta (2.2): el dock de 52 px ocupa 60, en todos los temas; el logo, el de siempre.
+        for ident, t in temas.cargar().items():
+            n = temas.con_compacta(temas.con_formato(t), True)
+            self.assertEqual(temas.alto_total(n), 60, ident)
+            self.assertLess(n["icono"], n["alto"], ident)
+            self.assertEqual(temas.con_compacta(temas.con_formato(t), False)["alto"], 54, ident)
+            self.assertEqual(temas.con_logo_windows(t, True)["logo"]["colores"], temas.LOGO_WINDOWS["colores"], ident)
+            self.assertEqual(temas.con_logo_windows(t, False)["logo"], t["logo"], ident)
+
+    def test_maqueta(self):
+        # 2.2: igual que la maqueta en todos los temas: una píldora de 56 px, Inicio y programas, la isla,
+        # el chip de Wi-Fi y sonido y la hora; sin tiempo, medidores ni Vista de tareas.
+        for ident, t in temas.cargar().items():
+            n = temas.con_maqueta(temas.con_alineacion(temas.con_formato(t), True))
+            self.assertTrue(n["maqueta"], ident)
+            self.assertEqual(n["alto"], 56, ident)
+            self.assertEqual(n["modulos"]["centro"], [["inicio", "tareas"]], ident)
+            self.assertEqual(n["modulos"]["derecha"][0], ["isla"], ident)
+            self.assertEqual(n["modulos"]["derecha"][-1], ["reloj"], ident)
+            todos = {x for grupos in n["modulos"].values() for g in grupos for x in g}
+            self.assertFalse({"widgets", "sistema", "vista", "buscar"} & todos, ident)
+            self.assertEqual(n["radioBoton"], round(n["radio"] * 0.7), ident)
+            self.assertEqual(temas.con_maqueta({**n, "vertical": True, "maqueta": False})["maqueta"], False, ident)
+
     def test_miniaturas_del_dock(self):
         # El principio del dock, 6 veces más ancho que alto (PROPORCION_TEMA en barra.pyw).
         from PySide6.QtGui import QImage
@@ -841,13 +866,18 @@ class Tiempo(unittest.TestCase):
         def r(codigo, grados=21.6, dia=1):
             return tiempo.leer_tiempo(json.dumps({"current": {"weather_code": codigo, "temperature_2m": grados, "is_day": dia}}))
         self.assertEqual(r(0), {"hay": True, "icono": "☀️", "grados": "22°", "texto": "Despejado",
-                                "tipo": "despejado", "noche": False})
+                                "tipo": "despejado", "noche": False, "horas": []})
         self.assertTrue(r(0, 5, 0)["noche"])
         self.assertEqual(r(0, -0.4, 0)["grados"], "0°")
         self.assertEqual([r(c)["texto"] for c in (3, 45, 61, 75, 95, 500)], ["Nublado", "Niebla", "Lluvia", "Nieve", "Tormenta", "Tormenta"])
         for malo in ("", "{}", "[]", "null", '{"current": {"weather_code": "x"}}'):
             self.assertIsNone(tiempo.leer_tiempo(malo))
             self.assertIsNone(tiempo.leer_ciudad(malo))
+        h = tiempo.leer_tiempo(json.dumps({"current": {"weather_code": 0, "temperature_2m": 20, "is_day": 1},
+                                           "hourly": {"time": ["2026-12-19T15:00", "2026-12-19T16:00"], "weather_code": [0, 61],
+                                                      "temperature_2m": [21.4, 19.6], "is_day": [1, 0]}}))
+        self.assertEqual(h["horas"], [{"hora": "15", "icono": "☀️", "grados": "21°"}, {"hora": "16", "icono": "🌧️", "grados": "20°"}])
+        self.assertEqual(tiempo.leer_tiempo(json.dumps({"current": {"weather_code": 0, "temperature_2m": 1, "is_day": 1}}))["horas"], [])
         c = tiempo.leer_ciudad('{"results": [{"name": "X", "latitude": 1.5, "longitude": -3}]}')
         self.assertEqual(c, {"nombre": "X", "lat": 1.5, "lon": -3.0})
         self.assertTrue(tiempo.ciudad_valida(c))
@@ -2032,7 +2062,7 @@ class Actividades(unittest.TestCase):
         self.assertEqual(por["turbo"]["texto"], "Turbo 24 min")
         self.assertEqual(por["musica"]["imagen"], "p")
         for a in hay:
-            self.assertEqual(set(a), {"id", "icono", "imagen", "texto", "titulo", "detalle", "parte", "tono"})
+            self.assertEqual(set(a), {"id", "icono", "imagen", "disco", "texto", "titulo", "detalle", "parte", "tono"})
 
     def test_detalles(self):
         mudo = actividades.juntar(microfono=["Discord"], micro_mudo=True)[0]

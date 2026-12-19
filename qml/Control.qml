@@ -29,7 +29,9 @@ FocusScope {
   readonly property color fondo: { var k = Qt.lighter(c.fondo, 1.0); return Qt.rgba(k.r, k.g, k.b, Math.max(t.translucida ? 0.86 : 0.96, k.a)) }
   readonly property color acento: c.acento_grafico || c.acento
   readonly property color sobreAcento: Qt.lighter(acento, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
+  function sobre(col) { return Qt.lighter(col, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF" }
   readonly property var cancion: barra.cancion
+  property string rutina: ""          // la rutina de un toque elegida (Jugar, Trabajar, Dormir) o ""
   readonly property var m: modos.estado
   readonly property var pestanas: [["sonido", "Sonido", "\uE767"], ["rapido", "Rápido", "\uE701"], ["modos", "Modos", "\uE945"], ["foco", "Foco", "\uE916"]]
   readonly property string pest: e.pestana || "sonido"
@@ -125,7 +127,9 @@ FocusScope {
     signal pulsar()
     signal abrir()
     height: 60
-    radius: raiz.pil(height)
+    // Material: encendida, la cápsula se vuelve un cuadrado redondeado (y vuelve al apagarla).
+    radius: raiz.t.pixelado ? 0 : encendida ? Math.min(16, raiz.pil(height)) : raiz.pil(height)
+    Behavior on radius { enabled: barra.mover; NumberAnimation { duration: 350; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     color: encendida ? raiz.acento : zt.containsMouse ? raiz.velo(0.14) : raiz.velo(0.08)
     border.width: activeFocus ? 2 : 0
     border.color: raiz.c.texto
@@ -140,6 +144,7 @@ FocusScope {
     Keys.onRightPressed: if (tj.flecha !== "") tj.abrir()
     Behavior on color { ColorAnimation { duration: 140 } }
     MouseArea { id: zt; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tj.pulsar() }
+    Onda { anchors.fill: parent; radius: tj.radius; pulsado: zt.pressed; color: tj.encendida ? raiz.sobreAcento : raiz.c.texto }
     Insignia {
       x: tj.estrecha ? 10 : 12; anchors.verticalCenter: parent.verticalCenter
       glifo: tj.glifo; lado: 30
@@ -180,52 +185,61 @@ FocusScope {
     signal glifoPulsado()
     property string icono: ""          // en vez del glifo, la imagen de un programa (el mezclador)
     property color marca: raiz.acento
-    height: 36
+    // Rediseño 2.2 (Material): una barra gruesa que se rellena, con el icono dentro a la izquierda y el
+    // porcentaje dentro a la derecha. Clic en el icono: lo suyo (silenciar...). Arrastrar, clic, rueda o flechas.
+    height: 40
     activeFocusOnTab: true
     Accessible.role: Accessible.Slider
     Accessible.name: nombre + " " + valor + " %"
     Keys.onLeftPressed: dz.mover(Math.max(0, valor - 5))
     Keys.onRightPressed: dz.mover(Math.min(100, valor + 5))
-    Insignia {
+    readonly property real rad: raiz.t.pixelado ? 0 : height / 2
+    property real visto: valor
+    Behavior on visto { enabled: barra.mover && !zd.pressed; NumberAnimation { duration: 220; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Rectangle {
+      id: pista
+      anchors.fill: parent
+      radius: dz.rad
+      color: raiz.velo(0.12)
+      border.width: dz.activeFocus ? 2 : 0
+      border.color: raiz.c.texto
+      clip: true
+      Rectangle {          // lo hecho
+        height: parent.height
+        width: Math.max(dz.height, parent.width * dz.visto / 100)
+        radius: dz.rad
+        color: dz.marca
+        opacity: dz.valor === 0 ? 0.35 : 1
+      }
+    }
+    Glifo {
       visible: dz.icono === ""
-      anchors.verticalCenter: parent.verticalCenter
-      glifo: dz.glifo; lado: 30; marca: dz.marca
-      MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: dz.glifoPulsado() }
+      x: 14; anchors.verticalCenter: parent.verticalCenter
+      text: dz.glifo; font.pixelSize: 15
+      color: raiz.sobre(dz.marca)
     }
     Image {
       visible: dz.icono !== ""
-      anchors.verticalCenter: parent.verticalCenter; x: 3
-      width: 24; height: 24; sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
+      x: 10; anchors.verticalCenter: parent.verticalCenter
+      width: 20; height: 20; sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
       source: dz.icono; smooth: true; mipmap: true
       opacity: dz.valor === 0 ? 0.45 : 1
-      MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: dz.glifoPulsado() }
     }
-    Item {
-      id: pista
-      x: 42; width: parent.width - x - 46; height: parent.height
-      Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; radius: 3; color: raiz.velo(0.14) }
-      Rectangle { anchors.verticalCenter: parent.verticalCenter; width: Math.max(6, parent.width * dz.valor / 100); height: 6; radius: 3; color: dz.marca }
-      Rectangle {
-        anchors.verticalCenter: parent.verticalCenter
-        x: parent.width * dz.valor / 100 - width / 2
-        width: zd.pressed || zd.containsMouse || dz.activeFocus ? 18 : 14; height: width; radius: raiz.t.pixelado ? 0 : width / 2
-        color: "#FFFFFF"
-        border.width: dz.activeFocus ? 2 : 1; border.color: dz.activeFocus ? raiz.acento : Qt.rgba(0, 0, 0, 0.25)
-        Behavior on width { NumberAnimation { duration: 90 } }
-      }
-      MouseArea {
-        id: zd
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        function en(x) { return Math.round(Math.max(0, Math.min(1, x / pista.width)) * 100) }
-        onPressed: function(m) { dz.mover(en(m.x)) }
-        onPositionChanged: function(m) { if (pressed) dz.mover(en(m.x)) }
-        onWheel: function(w) { dz.mover(Math.max(0, Math.min(100, dz.valor + (w.angleDelta.y > 0 ? 5 : -5)))) }
-      }
+    Texto { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+            text: dz.valor + " %"; color: dz.visto > 88 ? raiz.sobre(dz.marca) : raiz.c.texto
+            font.pixelSize: 12; font.bold: true; font.variableAxes: ({ "opsz": 8 }); font.features: { "tnum": 1 } }
+    MouseArea {
+      id: zd
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      property bool enIcono: false
+      function en(x) { return Math.round(Math.max(0, Math.min(1, x / width)) * 100) }
+      onPressed: function(m) { enIcono = m.x < 40; if (!enIcono) dz.mover(en(m.x)) }
+      onPositionChanged: function(m) { if (pressed && !enIcono) dz.mover(en(m.x)) }
+      onClicked: function(m) { if (enIcono) dz.glifoPulsado() }
+      onWheel: function(w) { dz.mover(Math.max(0, Math.min(100, dz.valor + (w.angleDelta.y > 0 ? 5 : -5)))) }
     }
-    Texto { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 40; horizontalAlignment: Text.AlignRight
-            text: dz.valor + " %"; color: raiz.c.tenue; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); font.features: { "tnum": 1 } }
   }
   // Una fila pulsable (listas de redes y dispositivos, y el estilo «lista»).
   component Fila: Rectangle {
@@ -251,6 +265,7 @@ FocusScope {
     Keys.onReturnPressed: fl.pulsar()
     Keys.onSpacePressed: fl.pulsar()
     MouseArea { id: zfl; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: fl.pulsar() }
+    Onda { anchors.fill: parent; radius: parent.radius; pulsado: zfl.pressed; color: raiz.c.texto }
     Insignia { visible: fl.glifo !== ""; x: 8; anchors.verticalCenter: parent.verticalCenter; glifo: fl.glifo; lado: 26
                marca: fl.marcada ? raiz.acento : raiz.c.texto }
     Texto {
@@ -380,6 +395,7 @@ FocusScope {
 
   Column {
     id: cuerpo
+    objectName: "escalon"          // 2.2: sus filas entran escalonadas (barra/emergente.py)
     x: 14; y: 14
     width: raiz.width - 28
     spacing: 10
@@ -576,21 +592,25 @@ FocusScope {
       Repeater {
         model: raiz.e.apps || []
         Item {
-          width: cuerpo.width; height: 50
-          Row {
-            x: 42; y: 2
-            spacing: 6
-            Texto { id: nombreApp; width: Math.min(implicitWidth, cuerpo.width - 110); text: modelData.nombre; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); color: modelData.suena ? raiz.c.texto : raiz.c.tenue }
-            Rectangle { visible: modelData.suena; anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: raiz.acento }
-          }
+          id: filaApp
+          width: cuerpo.width; height: 40
           Deslizador {
-            y: 14; width: parent.width
+            id: dzApp
+            y: 0; width: parent.width
             icono: modelData.icono || ""; glifo: "\uE8D6"
             nombre: "Volumen de " + modelData.nombre
             valor: modelData.nivel
             marca: modelData.nivel === 0 ? raiz.c.tenue : raiz.acento
             onMover: function(v) { control.poner_volumen_app(modelData.exe, v) }
             onGlifoPulsado: control.poner_volumen_app(modelData.exe, modelData.nivel > 0 ? 0 : 50)
+          }
+          // 2.2: el nombre del programa va dentro de su barra, junto al icono (y un punto si suena).
+          Row {
+            x: 40; anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
+            readonly property color tinta: dzApp.visto > 45 ? raiz.sobre(dzApp.marca) : raiz.c.texto
+            Texto { width: Math.min(implicitWidth, cuerpo.width - 130); text: modelData.nombre; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); color: parent.tinta }
+            Rectangle { visible: modelData.suena; anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: parent.tinta }
           }
         }
       }
@@ -670,6 +690,48 @@ FocusScope {
     }
 
     // ======== Rápido ========
+    // ======== Rápido: rutinas de un toque (2.2) ========
+    // Jugar, Trabajar o Dormir cambian a la vez el modo juego, la concentración, el brillo y el volumen.
+    Seccion { visible: !raiz.lista && raiz.enRapido; text: "RUTINAS" }
+    Row {
+      visible: !raiz.lista && raiz.enRapido
+      width: parent.width
+      spacing: 8
+      Repeater {
+        model: [["jugar", "\uE7FC", "Jugar", true, false, 100, 70],
+                ["trabajar", "\uE821", "Trabajar", false, true, 80, 35],
+                ["dormir", "\uE708", "Dormir", false, true, 20, 10]]
+        Rectangle {
+          id: ru
+          readonly property bool activa: raiz.rutina === modelData[0]
+          width: (cuerpo.width - 16) / 3; height: 56
+          radius: raiz.t.pixelado ? 0 : activa ? 14 : height / 2
+          Behavior on radius { enabled: barra.mover; NumberAnimation { duration: 350; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+          color: activa ? raiz.acento : zru.containsMouse ? raiz.velo(0.14) : raiz.velo(0.08)
+          Behavior on color { ColorAnimation { duration: 200 } }
+          Accessible.role: Accessible.Button
+          Accessible.name: "Rutina " + modelData[2]
+          Accessible.onPressAction: ru.poner()
+          function poner() {
+            if (ru.activa) { raiz.rutina = ""; return }
+            raiz.rutina = modelData[0]
+            if (barra.modoJuego !== modelData[3]) barra.alternar_juego()
+            barra.concentrarse(modelData[4])
+            if (raiz.e.conBrillo) control.poner_brillo(modelData[5])
+            control.poner_volumen(modelData[6])
+          }
+          Column {
+            anchors.centerIn: parent
+            spacing: 3
+            Glifo { anchors.horizontalCenter: parent.horizontalCenter; text: modelData[1]; color: ru.activa ? raiz.sobreAcento : raiz.c.texto }
+            Texto { anchors.horizontalCenter: parent.horizontalCenter; text: modelData[2]; font.bold: true; font.pixelSize: 12
+                    color: ru.activa ? raiz.sobreAcento : raiz.c.texto }
+          }
+          MouseArea { id: zru; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ru.poner() }
+          Onda { anchors.fill: parent; radius: ru.radius; pulsado: zru.pressed; color: ru.activa ? raiz.sobreAcento : raiz.c.texto }
+        }
+      }
+    }
     // ======== Rápido: estilo tarjetas ========
     Grid {
       visible: !raiz.lista && raiz.enRapido

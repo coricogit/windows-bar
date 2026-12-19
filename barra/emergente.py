@@ -7,7 +7,8 @@ nuevo en un momento.
 """
 import time
 
-from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Slot
+from PySide6.QtCore import (QEasingCurve, QObject, QParallelAnimationGroup, QPointF, QPropertyAnimation,
+                            QSequentialAnimationGroup, Qt, QTimer, QUrl, Signal, Slot)
 from PySide6.QtGui import QColor
 from PySide6.QtQml import QQmlComponent, QQmlContext
 from PySide6.QtQuick import QQuickView
@@ -15,9 +16,44 @@ from PySide6.QtQuick import QQuickView
 from . import registro, win
 
 SUELTA_MS = 120_000
+# Al abrirse, crece desde la barra como los menús de Material: la curva «enfatizada que frena».
+# 2.2: además sube desde la barra (SUBE px), y lo de dentro entra escalonado (ESCALON ms entre fila y
+# fila); al cerrarse baja un poco y se desvanece con la «enfatizada que acelera» (SALE_MS).
+ENTRA_MS = 450
+SALE_MS = 200
+SUBE = 18
+ESCALON = 35
+ESCALONES = 8
+DIRECCION = {"abajo": (0, 1), "arriba": (0, -1), "izquierda": (-1, 0), "derecha": (1, 0)}
+DESDE = {"abajo": 7, "arriba": 1, "izquierda": 3, "derecha": 5}        # Item.Bottom, Top, Left, Right
+
+
+def curva_material():
+    c = QEasingCurve(QEasingCurve.Type.BezierSpline)
+    c.addCubicBezierSegment(QPointF(0.05, 0.7), QPointF(0.1, 1.0), QPointF(1.0, 1.0))
+    return c
+
+
+def curva_sale():
+    c = QEasingCurve(QEasingCurve.Type.BezierSpline)
+    c.addCubicBezierSegment(QPointF(0.3, 0.0), QPointF(0.8, 0.15), QPointF(1.0, 1.0))
+    return c
+
+
+def _filas(o):
+    """Lo de dentro que entra escalonado: los hijos visibles del objeto «escalon» (si el menú lo marca)."""
+    try:
+        from PySide6.QtQuick import QQuickItem
+        col = o.findChild(QQuickItem, "escalon")
+        if col is None:
+            return []
+        return [h for h in col.childItems() if h.isVisible() and h.height() > 0][:ESCALONES]
+    except Exception:
+        return []
 
 
 class Emergente(QObject):
+    abiertaCambio = Signal(bool)
     def __init__(self, motor, archivo, propiedades, titulo):
         """`propiedades`: {nombre: objeto} que ve el QML (además de `barra`, que ya está en el motor)."""
         super().__init__()
@@ -26,6 +62,8 @@ class Emergente(QObject):
         self._poner = None
         self.cerrado = 0.0
         self._soltar = QTimer(self, singleShot=True, interval=SUELTA_MS, timeout=self.soltar)
+        self._anim = None
+        self._saliendo = False
 
     def _crear(self):
         v = QQuickView(self._motor, None)
@@ -48,7 +86,7 @@ class Emergente(QObject):
         self.vista, self._ctx, self._comp = v, ctx, comp
 
     def visible(self):
-        return self.vista is not None and self.vista.isVisible()
+        return self.vista is not None and self.vista.isVisible() and not self._saliendo
 
     def raiz(self):
         return self.vista.rootObject() if self.vista is not None else None
@@ -63,12 +101,17 @@ class Emergente(QObject):
 
     def mostrar(self, poner):
         self._soltar.stop()
+        if self._saliendo:                    # se estaba cerrando: se corta la salida y vuelve a entrar
+            if self._anim is not None:
+                self._anim.stop()
+            self._saliendo = False
         if self.vista is None:
             self._crear()
         self._poner = poner
         self._recolocar()
         v = self.vista
         self._abierta(True)
+        self._entrada()
         v.show()
         v.requestActivate()
         try:
@@ -81,6 +124,55 @@ class Emergente(QObject):
             win.sin_marco(int(v.winId()))
         except Exception:
             registro.fallo(self._titulo + ": primer plano")
+
+    def _entrada(self):
+        """Crece un poco y aparece desde el lado de la barra. Sin animaciones (modo juego), de golpe."""
+        o = self.raiz()
+        if o is None:
+            return
+        if self._anim is not None:
+            self._anim.stop()
+        o.setProperty("opacity", 1.0)
+        o.setProperty("scale", 1.0)
+        o.setProperty("x", 0.0)
+        o.setProperty("y", 0.0)
+        animar, lado = self._animar()
+        if not animar:
+            return
+        o.setProperty("transformOrigin", DESDE.get(lado, 7))
+        dx, dy = DIRECCION.get(lado, (0, 1))
+        g = QParallelAnimationGroup(self)
+        for prop, desde, hasta, ms in ((b"opacity", 0.0, 1.0, 200), (b"scale", 0.95, 1.0, ENTRA_MS),
+                                       (b"x", dx * SUBE, 0.0, ENTRA_MS), (b"y", dy * SUBE, 0.0, ENTRA_MS)):
+            a = QPropertyAnimation(o, prop, g)
+            a.setStartValue(desde)
+            a.setEndValue(hasta)
+            a.setDuration(ms)
+            a.setEasingCurve(curva_material())
+            g.addAnimation(a)
+        for i, h in enumerate(_filas(o)):          # cada fila aparece un poco después de la anterior
+            h.setProperty("opacity", 0.0)
+            s = QSequentialAnimationGroup(g)
+            s.addPause(50 + i * ESCALON)
+            a = QPropertyAnimation(h, b"opacity", s)
+            a.setStartValue(0.0)
+            a.setEndValue(1.0)
+            a.setDuration(400)
+            a.setEasingCurve(curva_material())
+            s.addAnimation(a)
+            g.addAnimation(s)
+        self._anim = g
+        g.start()
+
+    def _animar(self):
+        # La barra llega en las propiedades de cada ventanita (no está en el contexto raíz del motor:
+        # buscarla allí daba None y los menús nunca se animaban).
+        barra = self._props.get("barra") or self._motor.rootContext().contextProperty("barra")
+        try:
+            animar = bool(barra.property("animar")) if barra is not None else False
+            return animar, (barra.ajustes["posicion"] if animar else "abajo")
+        except Exception:
+            return False, "abajo"
 
     def _recolocar(self):
         o = self.raiz()
@@ -104,13 +196,38 @@ class Emergente(QObject):
         o = self.raiz()
         if o is not None and o.property("abierta") is not None:
             o.setProperty("abierta", si)
+        self.abiertaCambio.emit(si)
 
     def ocultar(self):
-        if self.vista is not None and self.vista.isVisible():
+        if self.vista is not None and self.vista.isVisible() and not self._saliendo:
             self._abierta(False)
-            self.vista.hide()
             self.cerrado = time.monotonic()
+            o = self.raiz()
+            animar, lado = self._animar()
+            if o is None or not animar:
+                self.vista.hide()
+            else:                       # baja un poco y se desvanece; luego se esconde la ventana
+                if self._anim is not None:
+                    self._anim.stop()
+                dx, dy = DIRECCION.get(lado, (0, 1))
+                g = QParallelAnimationGroup(self)
+                for prop, hasta in ((b"opacity", 0.0), (b"x", dx * SUBE * 0.55), (b"y", dy * SUBE * 0.55), (b"scale", 0.97)):
+                    a = QPropertyAnimation(o, prop, g)
+                    a.setEndValue(hasta)
+                    a.setDuration(SALE_MS)
+                    a.setEasingCurve(curva_sale())
+                    g.addAnimation(a)
+                self._saliendo = True
+                g.finished.connect(self._fin_salida)
+                self._anim = g
+                g.start()
         self._soltar.start()
+
+    def _fin_salida(self):
+        self._saliendo = False
+        if self.vista is not None and self.cerrado and time.monotonic() - self.cerrado < 2:
+            if not (self.raiz() is not None and self.raiz().property("abierta")):
+                self.vista.hide()
 
     def soltar(self):
         """Lleva un rato cerrada: fuera la ventana y su QML."""

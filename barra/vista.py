@@ -12,7 +12,7 @@ ratón y la X y la chincheta en su círculo."""
 import ctypes
 from ctypes import wintypes as w
 
-from PySide6.QtCore import QPointF, QRect, QRectF, Qt, QTimer
+from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
@@ -190,7 +190,21 @@ class Vista(QWidget):
         con_filas = bool(self._tarjetas) and self._tarjetas[0].height() > CABEZA
         self._fila = extra - mus if con_filas else 0
         self._mus = mus if con_filas else 0
-        self.setGeometry(QRect(*poner(ancho, alto), ancho, alto))
+        x, y = poner(ancho, alto)
+        nueva = not self.isVisible()
+        self.setGeometry(QRect(x, y, ancho, alto))
+        if nueva and tema.get("animar", True) is not False:
+            # 2.2: al aparecer sube un poco desde la barra (las miniaturas de Windows van pegadas a la ventana).
+            dx, dy = {"arriba": (0, -10), "izquierda": (-10, 0), "derecha": (10, 0)}.get(tema.get("lado"), (0, 10))
+            self._entra = QPropertyAnimation(self, b"pos", self)
+            self._entra.setStartValue(QPoint(x + dx, y + dy))
+            self._entra.setEndValue(QPoint(x, y))
+            self._entra.setDuration(350)
+            curva = QEasingCurve(QEasingCurve.Type.BezierSpline)
+            curva.addCubicBezierSegment(QPointF(0.05, 0.7), QPointF(0.1, 1.0), QPointF(1.0, 1.0))
+            self._entra.setEasingCurve(curva)
+            self.move(x + dx, y + dy)
+            self._entra.start()
         self.show()
         win.esquinas(int(self.winId()), esquinas)
         r = self.devicePixelRatioF()
@@ -391,8 +405,8 @@ class Vista(QWidget):
             encima = i == self._encima
             if encima:                                 # la tarjeta, en su cápsula
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(velo(0.08))
-                p.drawRoundedRect(QRectF(t).adjusted(0, 0, -0.5, -0.5), 10, 10)
+                p.setBrush(velo(0.10))                # 2.2: la de Material, más redonda
+                p.drawRoundedRect(QRectF(t).adjusted(0, 0, -0.5, -0.5), 14, 14)
             sonido = 18 if self._suena else 0          # un altavoz junto a la X: este programa está sonando
             izq = t.left() + MARGEN
             if self._icono is not None:                # el icono del programa, antes del título
@@ -481,10 +495,10 @@ class Vista(QWidget):
             pista.setAlphaF(0.18)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(pista)
-            p.drawRoundedRect(QRectF(barra.left(), m - 2, barra.width(), 4), 2, 2)
+            p.drawRoundedRect(QRectF(barra.left(), m - 3, barra.width(), 6), 3, 3)       # 2.2: pista gruesa
             lleno = barra.width() * self._volumen / 100
-            p.setBrush(c["acento"])
-            p.drawRoundedRect(QRectF(barra.left(), m - 2, lleno, 4), 2, 2)
+            p.setBrush(c.get("acento_grafico", c["acento"]))
+            p.drawRoundedRect(QRectF(barra.left(), m - 3, max(6, lleno), 6), 3, 3)
             if activo:
                 p.setBrush(c["texto"])
                 p.drawEllipse(QPointF(barra.left() + lleno, m), 6, 6)

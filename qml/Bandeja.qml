@@ -25,7 +25,7 @@ FocusScope {
   onAbiertaChanged: if (abierta) elegido = -1
   readonly property string tipEncima: elegido >= 0 && elegido < iconos.length ? iconos[elegido].tip : ""
   width: Math.max(columnas * (celda + 4) + 24, 196)
-  height: cabeza.height + rejilla.height + pie.height + 30 + 22         // 22: el paisaje del tema, al pie
+  height: cabeza.height + rejilla.height + pie.height + 38 + 22         // 22: el paisaje del tema, al pie (con aire: no tapa la ayuda)
   focus: true
   Keys.onEscapePressed: ventana.cerrar()
   Keys.onRightPressed: elegido = Math.min(iconos.length - 1, elegido + 1)

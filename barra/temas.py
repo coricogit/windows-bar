@@ -445,6 +445,58 @@ LUPAS = {"no": "Sin lupa", "suave": "Suave", "normal": "Normal", "grande": "Gran
 LUPA_VALOR = {"no": 0.0, "suave": 0.2, "normal": 0.38, "grande": 0.5}
 
 
+LETRA_WINDOWS = "Segoe UI Variable Text"
+
+
+def con_rediseno(t):
+    """El rediseño de 2.2: todos los temas con la letra de Windows (los temas cambian colores, formas y dibujo,
+    no la letra), y Original con los colores de Windows 11 y sin dibujo de fondo."""
+    t = {**t, "fuente": LETRA_WINDOWS}
+    if t.get("id") == "original":
+        t["fondoUrl"] = ""
+    return t
+
+
+def con_compacta(t, si):
+    """El dock del rediseño (Barra → «Compacta»): 52 px de alto en vez de 54, iconos de 26 y menos aire.
+    Vale para la píldora y para las islas. La lupa, más corta: no hay sitio para crecer tanto."""
+    if not si or not t.get("dock") or t.get("vertical"):
+        return t
+    return {**t, "alto": 52, "icono": 26, "relleno": 6, "aire": 5, "separacion": 12, "margen": 4,
+            "lupa": round(t["lupa"] * 0.6, 3), "compactaDock": True,
+            "radio": t["radio"] if t["radio"] == 0 else min(max(t["radio"], 14), 20)}
+
+
+# Rediseño 2.2, igual que la maqueta: una sola píldora flotante de 56 px con Inicio, los programas, una raya,
+# la isla (música...), el chip de Wi-Fi y sonido y el de la hora. Sin tiempo, medidores ni Vista de tareas.
+# El radio de la píldora de cada tema, el de la maqueta («rb»); los botones, el 70 % («rbtn»).
+RADIO_MAQUETA = {"original": 24, "aurora": 28, "bosque": 28, "minimo": 12, "pixel": 0, "sakura": 28, "tokyo": 16}
+
+
+def con_maqueta(t):
+    if not t.get("dock") or t.get("vertical"):
+        return t
+    tiene = {x for grupos in t["modulos"].values() for g in grupos for x in g}
+    derecha = [["isla"]] + ([["bandeja", "volumen"]] if "volumen" in tiene or "bandeja" in tiene else []) + [["reloj"]]
+    rb = 0 if t["pixelado"] or t.get("corchetes") else RADIO_MAQUETA.get(t.get("id"), min(max(t["radio"], 12), 28))
+    return {**t, "modulos": {"izquierda": [], "centro": [["inicio", "tareas"]], "derecha": derecha}, "centrado": True,
+            "maqueta": True, "alto": 56, "icono": 24, "margen": 12, "relleno": 0, "aire": 0, "separacion": 6,
+            "separacionZonas": 21, "lupa": 0, "compactaDock": False, "islasDock": False, "capsulas": False,
+            "anilloReloj": False, "hora": "windows", "fecha": "dd/MM/yyyy", "separar": True,
+            "radio": rb, "radioBoton": round(rb * 0.7)}
+
+
+# El icono de Windows de siempre (Barra → «Logo de Windows»): los cuatro paneles azules, igual en todos los temas.
+LOGO_WINDOWS = {"colores": ["#1A9FEC", "#1A9FEC", "#1A9FEC", "#1689D9"], "fuera": 0.1, "dentro": 0.1, "lados": 0.1,
+                "hueco": 2, "opacidad": 1, "contorno": False, "filo": "", "bisel": False}
+
+
+def con_logo_windows(t, si):
+    if not si or t.get("altoContraste"):
+        return t
+    return {**t, "logo": {**t["logo"], **LOGO_WINDOWS}, "logoClaros": []}
+
+
 def con_lupa(t, lupa):
     """El dock con la lupa elegida."""
     return {**t, "lupa": LUPA_VALOR.get(lupa, LUPA_VALOR["normal"])} if t.get("dock") else t

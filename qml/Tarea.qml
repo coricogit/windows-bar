@@ -46,7 +46,8 @@ Item {
   // pasarlos a color no tienen .r .g .b (el velo salía negro).
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property string estilo: tema.indicador
-  readonly property real paso: tema.dock ? tema.icono + 16 : tema.compacto ? 32 : 42
+  readonly property bool maqueta: !!tema.maqueta
+  readonly property real paso: maqueta ? 48 : tema.dock ? tema.icono + 16 : tema.compacto ? 32 : 42
   // Dock: los iconos crecen cuanto más cerca está el ratón, hacia dentro de la pantalla.
   readonly property real lupa: {
     if (!tema.dock || !lista || lista.ratonX < -500) return 1
@@ -54,21 +55,47 @@ Item {
     return 1 + tema.lupa * Math.max(0, 1 - d / 120)
   }
   readonly property int origen: ({ abajo: Item.Bottom, arriba: Item.Top, izquierda: Item.Left, derecha: Item.Right })[tema.lado] || Item.Bottom
-  readonly property real hacia: tema.dock ? 3 : 0        // un poco hacia el borde: así cabe al crecer
+  // Un poco hacia el borde: así cabe al crecer. En el compacto, algo hacia dentro: deja sitio a la raya.
+  readonly property real hacia: maqueta ? 0 : tema.compactaDock ? -2 : tema.dock ? 3 : 0
   width: v ? alto : paso
   height: v ? paso : alto
 
   Rectangle {
-    anchors { fill: parent; margins: tarea.tema.compacto ? 1 : 3 }
-    radius: Math.min(Math.max(tema.radio, tema.radioBoton), 10)
+    // En la maqueta, 44 px de alto con el radio de los botones; la activa la marca la cápsula que se
+    // desliza (Modulo.qml, «navi»), así que aquí solo el velo del ratón.
+    anchors { fill: parent; margins: tarea.maqueta ? 0 : tarea.tema.compacto ? 1 : 3
+              topMargin: tarea.maqueta ? (tarea.height - 44) / 2 : undefined; bottomMargin: tarea.maqueta ? (tarea.height - 44) / 2 : undefined }
+    radius: tarea.tema.pixelado ? 0 : tarea.maqueta ? tarea.tema.radioBoton : tarea.tema.dock ? Math.min(height / 2, 14) : Math.min(Math.max(tema.radio, tema.radioBoton), 10)
     // Sin fondo oscuro detrás de los iconos: la ventana activa se ve por su raya, y al pasar el ratón
     // (o al traer un archivo) solo un velo suave del color del texto, claro en los temas oscuros.
-    color: tarea.activa && tarea.estilo === "relleno" ? tarea.c.acento
+    // Rediseño 2.2 (Material): la ventana activa lleva una píldora detrás, del acento muy suave (en Original,
+    // un gris claro como el resaltado de Windows 11). Pasa de una a otra con un fundido.
+    readonly property color pildora: { var k = Qt.lighter(tarea.c.acento_grafico || tarea.c.acento, 1.0)
+                                       return tarea.tema.id === "original" ? tarea.velo(0.12) : Qt.rgba(k.r, k.g, k.b, 0.24) }
+    color: tarea.maqueta ? (raton.containsMouse || suelta.containsDrag ? tarea.velo(0.08) : "transparent")
+           : tarea.activa && tarea.estilo === "relleno" ? tarea.c.acento
+           : tarea.activa && tarea.tema.dock ? pildora
            : (raton.containsMouse && !tarea.tema.dock) || suelta.containsDrag ? tarea.velo(0.12)
            : "transparent"
     border.width: tarea.elegida ? 2 : 0        // elegida con el teclado
     border.color: tarea.c.acento
-    Behavior on color { ColorAnimation { duration: 140 } }
+    Behavior on color { ColorAnimation { duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    // 2.2: al pasar a ser la activa, la píldora sale estirándose desde el centro (Material).
+    transform: Scale { id: estira; origin.x: fondoTarea.width / 2; origin.y: fondoTarea.height / 2 }
+    id: fondoTarea
+    NumberAnimation { id: animEstira; target: estira; property: "xScale"; from: 0.25; to: 1; duration: 450
+                      easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] }
+    Connections {
+      target: tarea
+      function onActivaChanged() { if (tarea.activa && tarea.tema.dock && !tarea.maqueta && barra.animar) animEstira.restart() }
+    }
+  }
+  Onda {
+    anchors { fill: parent; margins: tarea.maqueta ? 0 : tarea.tema.compacto ? 1 : 3
+              topMargin: tarea.maqueta ? (tarea.height - 44) / 2 : undefined; bottomMargin: tarea.maqueta ? (tarea.height - 44) / 2 : undefined }
+    radius: tarea.tema.pixelado ? 0 : tarea.maqueta ? tarea.tema.radioBoton : tarea.tema.dock ? Math.min(height / 2, 14) : Math.min(Math.max(tarea.tema.radio, tarea.tema.radioBoton), 10)
+    pulsado: raton.pressed
+    color: tarea.c.texto
   }
   // Pide atención: un fondo cálido que late unas veces y se queda encendido.
   Rectangle {
@@ -132,9 +159,18 @@ Item {
     source: tarea.icono === "" ? "" : tarea.icono + tarea.tema.estiloIconos
     smooth: !tarea.tema.pixelado
     mipmap: !tarea.tema.pixelado
-    scale: tarea.tema.dock ? tarea.lupa * (raton.pressed ? 0.9 : 1)
+    scale: tarea.tema.dock ? tarea.lupa * (raton.pressed ? 0.86 : 1)
            : raton.pressed ? 0.85 : raton.containsMouse || suelta.containsDrag ? 1.1 : 1
-    Behavior on scale { NumberAnimation { duration: tarea.tema.dock ? 70 : 110 } }
+    Behavior on scale { NumberAnimation { duration: tarea.tema.dock ? (raton.pressed ? 120 : 70) : 110
+                                          easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    // 2.2: con el ratón encima, el icono sube un poquito (hacia dentro de la pantalla).
+    transform: Translate {
+      readonly property real d: tarea.tema.dock && raton.containsMouse && !raton.pressed && barra.animar ? 2 : 0
+      x: !tarea.v ? 0 : tarea.tema.lado === "izquierda" ? d : -d
+      y: tarea.v ? 0 : tarea.tema.lado === "arriba" ? d : -d
+      Behavior on x { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+      Behavior on y { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    }
   }
   // La marca del programa, dentro de la esquina de abajo a la derecha del icono como en Windows, con un
   // filo del color de la barra para que se despegue del dibujo. Sigue al icono cuando crece (la lupa del
@@ -178,7 +214,8 @@ Item {
     id: indicador
     visible: tarea.abierta && (tarea.estilo === "linea" || tarea.estilo === "punto")
     readonly property bool varias: tarea.cuenta > 1
-    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: tarea.tema.compacto ? 0 : 2 }
+    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom
+              bottomMargin: tarea.maqueta ? (tarea.height - 44) / 2 + 2 : tarea.tema.compacto ? 0 : 2 }
     width: raya.width + (varias ? 4 : 0); height: raya.height
     Rectangle {        // la segunda ventana, detrás
       visible: indicador.varias
@@ -189,12 +226,13 @@ Item {
     }
     // Con la marca que se desliza (Funciones), la raya de acento es una sola, de la lista
     // (Modulo.qml): aquí queda la corta y tenue también en la activa.
-    readonly property bool resaltada: tarea.activa && !(tarea.tema.marcaDesliza && !tarea.v)
+    readonly property bool resaltada: tarea.activa && !tarea.maqueta && !(tarea.tema.marcaDesliza && !tarea.v)
     Rectangle {
       id: raya
       // En el dock: un punto si está abierta y una píldora corta si es la activa.
-      width: tarea.tema.dock ? (indicador.resaltada ? 16 : 4) : (indicador.resaltada ? 24 : 6)
-      height: tarea.tema.dock ? 4 : (tarea.tema.compacto ? 2 : 3) + (indicador.resaltada ? 1 : 0)
+      // En la maqueta, una rayita gris de 6 x 3 en todos los abiertos (la activa ya tiene su cápsula).
+      width: tarea.maqueta ? 6 : tarea.tema.dock ? (indicador.resaltada ? 16 : 4) : (indicador.resaltada ? 24 : 6)
+      height: tarea.maqueta ? 3 : tarea.tema.dock ? 4 : (tarea.tema.compacto ? 2 : 3) + (indicador.resaltada ? 1 : 0)
       radius: tarea.tema.pixelado ? 0 : height / 2
       // Con Prisma, la activa del color de su icono (más oscuro en los temas claros).
       readonly property string tono: tarea.tema.prisma ? tarea.tono : ""

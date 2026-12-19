@@ -112,17 +112,24 @@ FocusScope {
       anchors.centerIn: parent
       width: Math.min(parent.width, parent.height) - 6; height: width
       radius: raiz.t.pixelado ? 0 : width / 2
+      // Material: el día elegido, relleno del acento (crece un poco al elegirlo); hoy, con un aro.
+      readonly property bool lleno: di.elegido && !di.hoy && raiz.estilo !== "hora"
       color: di.hoy && raiz.estilo === "hora" ? (raiz.pastilla ? raiz.tinta : raiz.acento)
-             : di.elegido && !di.hoy ? raiz.velo(0.14) : zd.containsMouse ? raiz.velo(0.1) : "transparent"
+             : lleno ? raiz.acento : zd.containsMouse ? raiz.velo(0.1) : "transparent"
       border.width: di.hoy && raiz.estilo !== "hora" ? 2 : 0
       border.color: raiz.acento
+      scale: lleno ? 1 : 0.92
+      Behavior on scale { enabled: barra.mover; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] } }
+      Behavior on color { ColorAnimation { duration: 150 } }
     }
+    Onda { anchors.centerIn: parent; width: Math.min(parent.width, parent.height) - 6; height: width; radius: width / 2; pulsado: zd.pressed; color: raiz.tinta }
     Texto {
       anchors.centerIn: parent
       text: di.d.getDate()
       font.pixelSize: 13; font.variableAxes: ({ "opsz": 10.5 })
       font.bold: di.hoy
-      color: di.hoy && raiz.estilo === "hora" ? (raiz.pastilla ? raiz.fondoHora : raiz.sobre(raiz.acento)) : raiz.tinta
+      color: di.hoy && raiz.estilo === "hora" ? (raiz.pastilla ? raiz.fondoHora : raiz.sobre(raiz.acento))
+             : di.elegido && !di.hoy && raiz.estilo !== "hora" ? raiz.sobre(raiz.acento) : raiz.tinta
       opacity: di.fuera ? 0.4 : 1
     }
     Rectangle {
@@ -173,6 +180,7 @@ FocusScope {
 
   Column {
     id: cuerpo
+    objectName: "escalon"          // 2.2: sus filas entran escalonadas (barra/emergente.py)
     x: 14; y: 14
     width: raiz.width - 28
     spacing: 10
@@ -182,6 +190,31 @@ FocusScope {
       visible: raiz.estilo !== "hora"
       Texto { text: Qt.formatTime(raiz.ahora, raiz.t.reloj || "HH:mm"); font.pixelSize: 34; font.variableAxes: ({ "opsz": 36 }); font.bold: true }
       Texto { text: raiz.ahora.toLocaleDateString(Qt.locale(), Locale.LongFormat); color: raiz.tenue }
+    }
+    // 2.2: el tiempo de las próximas horas (si hay ciudad elegida), en tarjetitas.
+    Row {
+      id: horas
+      readonly property var lista: (barra.tiempo && barra.tiempo.horas) || []
+      visible: raiz.estilo !== "hora" && lista.length > 0
+      width: parent.width
+      spacing: 6
+      Repeater {
+        model: horas.lista
+        Rectangle {
+          width: (horas.width - (horas.lista.length - 1) * horas.spacing) / horas.lista.length; height: 64
+          radius: raiz.r2 + 4
+          color: index === 0 ? Qt.rgba(Qt.lighter(raiz.acento, 1.0).r, Qt.lighter(raiz.acento, 1.0).g, Qt.lighter(raiz.acento, 1.0).b, 0.22) : raiz.velo(0.06)
+          Accessible.role: Accessible.StaticText
+          Accessible.name: "A las " + modelData.hora + ": " + modelData.grados
+          Column {
+            anchors.centerIn: parent
+            spacing: 1
+            Texto { anchors.horizontalCenter: parent.horizontalCenter; text: index === 0 ? "Ahora" : modelData.hora + " h"; color: raiz.tenue; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }) }
+            Texto { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.icono; font.family: "Segoe UI Emoji"; font.pixelSize: 16 }
+            Texto { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.grados; font.bold: true; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }) }
+          }
+        }
+      }
     }
     Item {
       visible: raiz.estilo === "hora"

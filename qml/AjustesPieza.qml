@@ -34,7 +34,7 @@ FocusScope {
   implicitWidth: forma === "baldosa" ? anchoBaldosa
                  : forma === "categoria" ? Math.round(190 * esc)
                  : etiqueta.implicitWidth + Math.round((forma === "interruptor" ? 88 : 30) * esc)
-  implicitHeight: forma === "baldosa" ? cuadro.height + Math.round(28 * esc) : forma === "categoria" ? Math.round(38 * esc)
+  implicitHeight: forma === "baldosa" ? cuadro.height + Math.round(28 * esc) : forma === "categoria" ? Math.round(44 * esc)
                   : forma === "interruptor" ? Math.round(44 * esc) : Math.round(32 * esc)
   width: implicitWidth
   height: implicitHeight
@@ -66,7 +66,7 @@ FocusScope {
   Rectangle {
     visible: pieza.activeFocus
     anchors { fill: forma === "baldosa" ? cuadro : parent; margins: -3 }
-    radius: forma === "opcion" ? height / 2 : forma === "baldosa" ? Math.round(12 * esc) : Math.round(6 * esc)
+    radius: forma === "opcion" || forma === "categoria" ? height / 2 : forma === "baldosa" ? Math.round(16 * esc) : Math.round(14 * esc)
     color: "transparent"
     border.width: 2
     border.color: pieza.c.foco || "#FFFFFF"
@@ -78,7 +78,7 @@ FocusScope {
     id: cuadro
     visible: forma === "baldosa"
     width: parent.width; height: Math.round(parent.width * 70 / 176)
-    radius: Math.round(8 * esc)
+    radius: Math.round(14 * esc)
     // Un trozo de la barra (el reloj, el tiempo...) va sobre el color de la barra: sin recuadro.
     color: (o.pegada && pieza.imagen !== "" ? pieza.c.barra : pieza.c.hueco) || "#1A1A1A"
     // Sin marco salvo la elegida (o bajo el ratón): más limpio.
@@ -142,19 +142,24 @@ FocusScope {
 
   // ---- pastilla (opción, botón), fila con interruptor, categoría ----
   Rectangle {
+    id: fondoPieza
     visible: forma !== "baldosa"
     anchors.fill: parent
-    radius: forma === "opcion" ? height / 2 : Math.round(6 * esc)
-    // Sin bordes: la opción elegida se rellena del acento (y lleva ✓); la categoría elegida, un velo y su raya.
-    color: forma === "categoria" ? (pieza.elegido || pieza.encima ? pieza.c.tarjetaEncima : "transparent")
+    // Rediseño 2.2 (Material): categorías y opciones en cápsula; filas con interruptor, redondeadas.
+    radius: forma === "opcion" || forma === "categoria" || forma === "boton" ? height / 2 : Math.round(12 * esc)
+    // Sin bordes: la opción elegida se rellena del acento (y lleva ✓); la categoría elegida, una cápsula
+    // del acento suave (la de Material).
+    color: forma === "categoria" ? (pieza.elegido ? "transparent" : pieza.encima ? pieza.c.tarjetaEncima : "transparent")   // la elegida: la cápsula que se desliza (Ajustes.qml)
            : forma === "interruptor" ? (pieza.encima ? pieza.c.tarjetaEncima : pieza.fondoPropio ? pieza.c.tarjeta : "transparent")
            : pieza.destacado || (forma === "opcion" && pieza.elegido) ? pieza.c.acento
            : pieza.encima ? pieza.c.tarjetaEncima : pieza.c.hueco
     border.width: pieza.peligro ? 1 : 0
     border.color: pieza.c.alerta || "#FF8A80"
+    Behavior on color { ColorAnimation { duration: 220; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
   }
-  Rectangle {          // categoría elegida: la raya del acento, como en Configuración de Windows
-    visible: forma === "categoria" && pieza.elegido
+  Onda { visible: forma !== "baldosa"; anchors.fill: parent; radius: fondoPieza.radius; pulsado: raton.pressed; color: pieza.c.texto || "#FFFFFF" }
+  Rectangle {          // (2.2: sin la raya de Windows; la cápsula ya dice cuál es)
+    visible: false
     x: 0; anchors.verticalCenter: parent.verticalCenter
     width: Math.round(3 * esc); height: Math.round(16 * esc); radius: width / 2
     color: pieza.c.acento
@@ -168,22 +173,25 @@ FocusScope {
   Rectangle {
     visible: forma === "interruptor"
     anchors { right: parent.right; rightMargin: Math.round(12 * esc); verticalCenter: parent.verticalCenter }
-    width: Math.round(40 * esc); height: Math.round(20 * esc); radius: height / 2
+    // El interruptor de Material: la bolita crece al encenderse y corre con la curva enfatizada.
+    width: Math.round(46 * esc); height: Math.round(26 * esc); radius: height / 2
     color: pieza.elegido ? pieza.c.acento : "transparent"
-    border.width: pieza.elegido ? 0 : 1; border.color: pieza.c.tenue
+    border.width: pieza.elegido ? 0 : 2; border.color: pieza.c.tenue
+    Behavior on color { ColorAnimation { duration: 200 } }
     Rectangle {
-      readonly property real t: Math.round((pieza.encima ? 14 : 12) * esc)
+      readonly property real t: Math.round((pieza.elegido ? 18 : raton.pressed ? 16 : 12) * esc)
       width: t; height: t; radius: t / 2
       anchors.verticalCenter: parent.verticalCenter
-      x: pieza.elegido ? parent.width - width - Math.round(4 * esc) : Math.round(4 * esc)
+      x: pieza.elegido ? parent.width - width - Math.round(4 * esc) : Math.round(7 * esc)
       color: pieza.elegido ? pieza.c.sobreAcento : pieza.c.tenue
-      Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+      Behavior on x { NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+      Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
     }
   }
   // Categoría: icono a la izquierda y el nombre al lado.
   Text {
     visible: forma === "categoria"
-    x: Math.round(12 * esc)
+    x: Math.round(16 * esc)
     anchors.verticalCenter: parent.verticalCenter
     text: o.glifo || ""
     font.family: "Segoe Fluent Icons"
@@ -200,7 +208,7 @@ FocusScope {
     elide: Text.ElideRight
     width: forma === "baldosa" ? parent.width : forma === "interruptor" ? Math.min(implicitWidth, parent.width - x - Math.round(64 * esc)) : implicitWidth
     horizontalAlignment: forma === "categoria" || forma === "interruptor" ? Text.AlignLeft : Text.AlignHCenter
-    x: forma === "interruptor" ? Math.round(14 * esc) : forma === "categoria" ? Math.round(40 * esc) : forma === "baldosa" ? 0 : (parent.width - width) / 2
+    x: forma === "interruptor" ? Math.round(14 * esc) : forma === "categoria" ? Math.round(46 * esc) : forma === "baldosa" ? 0 : (parent.width - width) / 2
     y: forma === "baldosa" ? cuadro.height + Math.round(6 * esc) : (parent.height - height) / 2
   }
 

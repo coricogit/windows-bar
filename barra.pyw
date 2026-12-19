@@ -24,8 +24,8 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 
 from PySide6.QtCore import (Property, QAbstractListModel, QByteArray, QEvent, QFileInfo, QLockFile, QModelIndex,  # noqa: E402
-                            QObject, QPoint, QRect, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal, Slot)
-from PySide6.QtGui import QAction, QColor, QCursor, QFont, QGuiApplication, QImage, QPainter  # noqa: E402
+                            QObject, QPoint, QPointF, QRect, QRectF, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal, Slot)
+from PySide6.QtGui import QAction, QColor, QCursor, QFont, QGuiApplication, QImage, QPainter, QPainterPath  # noqa: E402
 from PySide6.QtQml import QQmlComponent, QQmlContext, QQmlEngine  # noqa: E402
 from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRendererInterface  # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
@@ -91,6 +91,59 @@ def anotar_errores():
     except OSError:
         pass
 
+
+
+def portada_disco(img):
+    """La carátula recortada en redondo (fuera, transparente) con un agujerito en medio: el disco que
+    gira en la isla (2.2). El dibujo por software no recorta en redondo, así que se hace aquí."""
+    lado = min(img.width(), img.height())
+    out = QImage(lado, lado, QImage.Format.Format_ARGB32_Premultiplied)
+    out.fill(Qt.GlobalColor.transparent)
+    p = QPainter(out)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    camino = QPainterPath()
+    camino.addEllipse(QRectF(0, 0, lado, lado))
+    p.setClipPath(camino)
+    p.drawImage(QRectF(0, 0, lado, lado), img, QRectF((img.width() - lado) / 2, (img.height() - lado) / 2, lado, lado))
+    p.setClipping(False)
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(0, 0, 0))
+    p.drawEllipse(QPointF(lado / 2, lado / 2), lado * 0.09, lado * 0.09)
+    p.end()
+    return out
+
+
+def icono_aclarado(b64):
+    """Un icono casi negro y sin color (los monocromos pensados para una bandeja clara) no se ve en una barra
+    oscura: Windows los pinta claros. Devuelve sus píxeles en claro (base64) o "" si no hace falta."""
+    try:
+        raw = bytearray(base64.b64decode(b64 or ""))
+    except (ValueError, TypeError):
+        return ""
+    vistos = [(raw[i], raw[i + 1], raw[i + 2]) for i in range(0, len(raw) - 3, 4) if raw[i + 3] > 24]
+    if len(vistos) < 4:
+        return ""
+    luz = sum(0.0722 * b + 0.7152 * g + 0.2126 * r for b, g, r in vistos) / len(vistos) / 255
+    color = sum(max(p) - min(p) for p in vistos) / len(vistos) / 255
+    if luz > 0.22 or color > 0.12:
+        return ""
+    for i in range(0, len(raw) - 3, 4):
+        if raw[i + 3]:
+            raw[i] = raw[i + 1] = raw[i + 2] = 240
+    return base64.b64encode(bytes(raw)).decode()
+
+
+def icono_vacio(b64):
+    """Si los píxeles BGRA en base64 de un icono no dejan ver casi nada (menos de 4 puntos con algo de opacidad)."""
+    try:
+        raw = base64.b64decode(b64 or "")
+    except (ValueError, TypeError):
+        return False
+    if not raw:
+        return True
+    return sum(1 for a in raw[3::4] if a > 24) < 4
 
 class Lista(QAbstractListModel):
     """Lista de diccionarios con clave "key"; solo avisa de lo que cambia."""
@@ -356,6 +409,8 @@ class Barra(QObject):
     momentoCambio = Signal()
     ritmoCambio = Signal()
     bandejaCambio = Signal()
+    inicioCambio = Signal()
+    abiertosCambio = Signal()
     seleccionCambio = Signal()
     tiempoCambio = Signal()
     actividadesCambio = Signal()
@@ -445,6 +500,7 @@ class Barra(QObject):
         self._centrado, self._apariencia = temas.windows_centrado(), temas.apariencia_windows()
         self.fondo = vidrio.fondo = vidrio.Fondo()
         self.temaCambio.connect(self._zonas_vidrio)
+        self.temaCambio.connect(self._poner_bandeja)          # los iconos oscuros, en claro sobre barra oscura
         self.animarCambio.connect(self._zonas_vidrio)
         self._apuntado, self._previa_desde = None, 0
         self._t_previa = QTimer(self, singleShot=True, interval=380, timeout=self._mostrar_previa)
@@ -618,7 +674,7 @@ class Barra(QObject):
                  repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"],
                        self._opacidad(), a["disenos"], a["sistema"], a["iconos"], a["icono"],
                        a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"], a["siempre_dia"],
-                       a["prisma"], a["reloj_vivo"], a["capsulas"], a["lupa"]]))
+                       a["prisma"], a["reloj_vivo"], a["capsulas"], a["lupa"], a["dock_islas"], a["compacta"], a["logo_windows"]]))
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
         t = self._calcular_tema()
@@ -638,14 +694,19 @@ class Barra(QObject):
         t = temas.con_windows_y_opacidad(t, self._apariencia, "dock", op, detras)
         t = temas.con_posicion(t, self.ajustes["posicion"])
         t = temas.con_lupa(t, self.ajustes["lupa"])
+        t = temas.con_compacta(t, self.ajustes["compacta"])
+        t = temas.con_rediseno(t)
         # Lo elegido en Widgets manda sobre el formato y la posición.
         t = temas.con_widgets(t, self.ajustes["disenos"], self.ajustes["sistema"])
         t = temas.con_concentracion(t, self._concentrado)
         t = iconos.con_iconos(t, self.ajustes["iconos"])
         t = temas.con_icono(t, self._tono_fondo if self.ajustes["icono"] == "fondo" or t["vidrio"] or t["adapta"] else None)
-        t = temas.con_busqueda(t, self.ajustes["barra_busqueda"] and (not self.vista or self._es_estudio))
+        t = temas.con_logo_windows(t, self.ajustes["logo_windows"] and not self._contraste)
+        # Rediseño 2.2: sin el campo «Buscar» en la barra; Inicio busca al escribir.
+        t = temas.con_busqueda(t, False)
         t = temas.con_vista_tareas(t, self.ajustes["vista_tareas"])
         t = temas.con_alineacion(t, True)          # el dock, siempre en el centro
+        t = temas.con_maqueta(t)                   # 2.2: igual que la maqueta (una píldora, sin tiempo ni medidores)
         # El acento del fondo de pantalla (Funciones), si tiene algún color vivo; el contraste, justo después.
         if self.ajustes["acento_fondo"] and self._tono_fondo and not self._contraste:
             t = temas.con_acento_fondo(t, self._camaleon)
@@ -675,8 +736,12 @@ class Barra(QObject):
         # Translúcida: el acrílico crece con la opacidad; en «Transparente» no hay (se ve todo lo de detrás).
         op = self._opacidad() if t["translucida"] else 100
         acrilico = bool(a["acrilico"] and t["translucida"] and 0 < op < 100 and not self._contraste)
+        if t.get("maqueta"):        # 2.2: la maqueta manda (una píldora con su raya, sin cápsulas ni aro en la hora)
+            return {**self._con_retoques({**t, "maqueta": False}), "maqueta": True, "separar": True, "islasDock": False,
+                    "anilloReloj": False, "capsulas": False}
         return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, temas.alfa_de(op) / 0.6) if acrilico else 0.0,
-                "separar": bool(a["separar"] and t["unica"]), "anilloReloj": bool(a["anillo_reloj"]), "pilas": bool(a["pilas"]),
+                "separar": bool(a["separar"] and t["unica"] and not a["dock_islas"]),
+                "islasDock": bool(a["dock_islas"] and t["unica"]), "anilloReloj": bool(a["anillo_reloj"]), "pilas": bool(a["pilas"]),
                 "marcaDesliza": bool(a["marca_desliza"]), "prisma": bool(a["prisma"] and not self._contraste),
                 "relojVivo": bool(a["reloj_vivo"]) or self._es_isla(), "capsulas": bool(a["capsulas"]),
                 "islaDinamica": self._es_isla(),
@@ -986,10 +1051,14 @@ class Barra(QObject):
             img = QImage.fromData(crudo) if crudo else QImage()
             if img.isNull():
                 self.almacen.imagenes.pop("portada", None)
+                self.almacen.imagenes.pop("portada-disco", None)
             else:
-                self.almacen.poner("portada", img.scaled(128, 128, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                                                         Qt.TransformationMode.SmoothTransformation))
+                cuadrada = img.scaled(128, 128, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                                      Qt.TransformationMode.SmoothTransformation)
+                self.almacen.poner("portada", cuadrada)
+                self.almacen.poner("portada-disco", portada_disco(cuadrada))
         d["portada"] = self.almacen.url("portada")
+        d["portadaDisco"] = self.almacen.url("portada-disco") if self.almacen.get("portada-disco") is not None else ""
         self._cancion = d
         self.musicaCambio.emit()
         if d.get("titulo") and d.get("sonando"):
@@ -1836,7 +1905,7 @@ class Barra(QObject):
         ancho = pantalla.geometry().width() - 24 - (self.alto() if self._get_tema()["vertical"] else 0)
         partes = (f.get("icono") or "").split("/")           # image://iconos/<nombre>/<revisión>
         icono = self.almacen.get(partes[3]) if len(partes) >= 5 else None
-        self.previa.mostrar(clave, ventanas, self.sitio(x, y), ancho, self._get_tema(), f.get("exe") or "",
+        self.previa.mostrar(clave, ventanas, self.sitio(x, y), ancho, {**self._get_tema(), "animar": self._animar}, f.get("exe") or "",
                             icono, self.esquinas_menus())
 
     def _musica_de(self, exe):
@@ -2069,8 +2138,13 @@ class Barra(QObject):
             self._tray.pop(m["key"], None)
         else:
             nombre = "tray-" + m["key"]
-            self.almacen.poner_pixeles(nombre, m.pop("pixels"))
-            self._tray[m["key"]] = {**m, "icono": self.almacen.url(nombre)}
+            pix = m.pop("pixels")
+            self.almacen.poner_pixeles(nombre, pix)
+            claro = icono_aclarado(pix)
+            if claro:
+                self.almacen.poner_pixeles(nombre + "-claro", claro)
+            self._tray[m["key"]] = {**m, "icono": self.almacen.url(nombre), "vacio": icono_vacio(pix),
+                                    "iconoClaro": self.almacen.url(nombre + "-claro") if claro else ""}
         self._poner_bandeja()
 
     @staticmethod
@@ -2086,7 +2160,9 @@ class Barra(QObject):
 
     def _en_bandeja(self):
         """[(clave del icono, sus datos, si está oculto)], los ocultos primero."""
-        out = [(k, v, self._esta_oculto(self._clave_bandeja(v)))
+        # Un icono que llega sin nada que ver (transparente del todo) dejaba un hueco en la barra: va tras
+        # la flecha, donde se ve con el icono del programa.
+        out = [(k, v, self._esta_oculto(self._clave_bandeja(v)) or bool(v.get("vacio")))
                for k, v in self._tray.items() if not v["hidden"] and v["icono"]]
         return sorted(out, key=lambda x: not x[2])
 
@@ -2094,7 +2170,9 @@ class Barra(QObject):
         todos = self._en_bandeja()
         n = sum(o for _, _, o in todos)
         abierta = self._abierta and n > 0
-        self.tray.poner([{"key": k, "icono": v["icono"], "tip": v["tip"] or programas.nombre(v["exe"]), "oculto": o}
+        oscura = not self._get_tema()["clara"]
+        self.tray.poner([{"key": k, "icono": v.get("iconoClaro") if oscura and v.get("iconoClaro") else v["icono"],
+                          "tip": v["tip"] or programas.nombre(v["exe"]), "oculto": o}
                          for k, v, o in todos if abierta or not o])
         if (n, abierta) != (self._ocultos, self._abierta):
             self._ocultos, self._abierta = n, abierta
@@ -2118,7 +2196,9 @@ class Barra(QObject):
         for _, v, _ in todos:
             e = (v.get("exe") or "").lower()
             cuantos[e] = cuantos.get(e, 0) + 1
-        return [{"key": k, "icono": v["icono"], "programa": self._icono_programa(v, cuantos),
+        oscura = not self._get_tema()["clara"]
+        return [{"key": k, "icono": v.get("iconoClaro") if oscura and v.get("iconoClaro") else v["icono"],
+                 "programa": self._icono_programa(v, cuantos),
                  "tip": v["tip"] or programas.nombre(v["exe"])} for k, v, o in todos if o]
 
     # Los iconos tras la flecha, para la ventanita que sale hacia arriba (qml/Bandeja.qml).
@@ -2220,6 +2300,7 @@ class Barra(QObject):
         e = getattr(self, atributo)
         if e is None:
             e = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", archivo), {"barra": self}, titulo)
+            e.abiertaCambio.connect(lambda si, cual=atributo.strip("_"): self._menu_abierto(cual, si))
             setattr(self, atributo, e)
         return e
 
@@ -2261,6 +2342,26 @@ class Barra(QObject):
 
     # ----- el menú Inicio de la barra (barra/inicio.py, qml/Inicio.qml) -----
     @Slot(float, float)
+    def _inicio_abierto(self, si):
+        if si != self._con_inicio:
+            self._con_inicio = si
+            self.inicioCambio.emit()
+
+    _con_inicio = False
+    # Inicio abierto: el logo de la barra se queda algo encogido (2.2, como un botón pulsado de Material).
+    inicioAbierto = Property(bool, lambda self: self._con_inicio, notify=inicioCambio)
+
+    # 2.2: qué menú está abierto («control», «calendario»...), para que su chip de la barra se rellene.
+    _abiertos = frozenset()
+
+    def _menu_abierto(self, cual, si):
+        nuevo = self._abiertos | {cual} if si else self._abiertos - {cual}
+        if nuevo != self._abiertos:
+            self._abiertos = nuevo
+            self.abiertosCambio.emit()
+
+    abiertos = Property("QVariantList", lambda self: sorted(self._abiertos), notify=abiertosCambio)
+
     def abrir_inicio(self, x, y):
         """Clic en Inicio: el menú de la barra (Funciones → Botón Inicio) o el de Windows."""
         self._donde_inicio = (x, y)
@@ -2273,6 +2374,7 @@ class Barra(QObject):
                 self._inicio_datos = menu_inicio.Inicio(self)
                 self._inicio = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "Inicio.qml"),
                                                    {"barra": self, "inicio": self._inicio_datos}, "Inicio")
+                self._inicio.abiertaCambio.connect(self._inicio_abierto)
             if self._inicio.visible() or time.monotonic() - self._inicio.cerrado < 0.3:
                 self._inicio.ocultar()
                 return
@@ -2708,13 +2810,17 @@ class Barra(QObject):
                   {"titulo": "Más", "tipo": "interruptores",
                    "opciones": [marca("Cápsulas: tiempo, bandeja y hora en píldoras", a["capsulas"],
                                       lambda v: self._set_retoque("capsulas", v)),
-                                marca("Separar zonas con una raya (isla)", a["separar"], lambda v: self._set_retoque("separar", v))]}]
+                                marca("Compacta: el dock de 52 px, ocupa menos pantalla", a["compacta"],
+                                      lambda v: self._set_retoque("compacta", v)),
+                                marca("Logo de Windows de siempre en Inicio", a["logo_windows"],
+                                      lambda v: self._set_retoque("logo_windows", v)),
+                                marca("Islas: el dock en tres piezas que se juntan al acercar el ratón", a["dock_islas"],
+                                      lambda v: self._set_retoque("dock_islas", v)),
+                                marca("Separar zonas con una raya (sin islas)", a["separar"], lambda v: self._set_retoque("separar", v))]}]
         widgets = [{"titulo": "En la barra", "tipo": "interruptores",
                     "opciones": [marca("Tiempo (clic: los widgets de Windows)", a["widgets"],
                                        lambda v: self._set_widget("clima", "tema" if v else "no")),
                                  marca("CPU, RAM y GPU", a["sistema"], lambda v: self._set_widget("medidor", "tema" if v else "no")),
-                                 marca("Campo «Buscar» junto a Inicio", a["barra_busqueda"],
-                                       lambda v: self._set_con_oculto("busqueda", "barra_busqueda", "auto" if v else "no")),
                                  marca("Vista de tareas", a["vista_tareas"],
                                        lambda v: self._set_con_oculto("vista", "vista_tareas", "insignia" if v else "no"))]},
                    {"titulo": "Ciudad del tiempo", "tipo": "botones",
@@ -3106,6 +3212,7 @@ class Barra(QObject):
                 self._control = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "Control.qml"),
                                                     {"control": self._ctrl(), "barra": self, "modos": self.modos},
                                                     "Panel de control")
+                self._control.abiertaCambio.connect(lambda si: self._menu_abierto("control", si))
             if self._control.visible() or time.monotonic() - self._control.cerrado < 0.3:
                 self._control.ocultar()
                 return

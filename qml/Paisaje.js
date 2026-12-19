@@ -97,6 +97,7 @@ function capas(clave, L, o) {
   // menú (o.menu) solo se ve la franja de abajo del paisaje y lo de arriba queda bajo el contenido: va más
   // abajo, en el claro de la parte central, y encima de «la calma» para que no se apague.
   function astro(x, y, halo, r, color, op) {
+    if (o.sinAstro) return
     if (o.menu) {
       var mx = L > 2 * EXTREMO + 40 ? L - EXTREMO - 16 : n(L * 0.62), my = 30
       C.push({ d: circ(mx, my, halo * 0.8), fill: color, op: op, dx: 0, encima: true })
@@ -108,12 +109,12 @@ function capas(clave, L, o) {
   }
 
   if (clave === "original") {
-    // Mica: los colores de tu fondo de pantalla, muy difuminados, y un filo de luz arriba.
+    // Mica: los colores de tu fondo de pantalla en dos olas nítidas al pie (2.2: antes, manchas difuminadas),
+    // y un filo de luz arriba.
     var m1 = (o.mica && o.mica[0]) || o.acento || "#3D7BC4", m2 = (o.mica && o.mica[1]) || "#8A5CC0"
     var f = o.clara ? 0.55 : 1
-    C.push({ brillo: [140, 46, 190, 46], color: m1, op: 0.42 * f })
-    C.push({ brillo: [630, 14, 180, 40], color: m2, op: 0.32 * f, dx: dx })
-    C.push({ brillo: [L / 2, 70, 160, 30], color: m1, op: 0.18 * f })
+    relleno("M0 " + ALTO + "V44C" + S(120) + " 34 " + S(230) + " 52 " + S(380) + " 46S" + S(620) + " 36 " + n(L) + " 48V" + ALTO + "Z", m1, 0.26 * f)
+    relleno("M0 " + ALTO + "V54C" + S(160) + " 48 " + S(300) + " 60 " + S(470) + " 52S" + S(680) + " 44 " + n(L) + " 50V" + ALTO + "Z", m2, 0.3 * f)
     trazo("M24 1.2H" + n(L - 24), o.clara ? "#000000" : "#FFFFFF", 1, o.clara ? 0.08 : 0.16)
     calma = 0.3
   } else if (clave === "aurora") {
@@ -156,8 +157,10 @@ function capas(clave, L, o) {
       relleno("M48 8" + nube + "M150 16" + nube, "#FFF4D6", 0.85)
       relleno("M560 10" + nube, "#FFF4D6", 0.85, dx)
     }
-    relleno("M694 6h12v3h3v12h-3v3h-12v-3h-3v-12h3Z", noche ? "#FFE9A8" : "#FFD23F", 1, dx)
-    if (noche) relleno("M700 9h6v3h-6Z", "#2B2350", 0.35, dx)
+    if (!o.sinAstro) {
+      relleno("M694 6h12v3h3v12h-3v3h-12v-3h-3v-12h3Z", noche ? "#FFE9A8" : "#FFD23F", 1, dx)
+      if (noche) relleno("M700 9h6v3h-6Z", "#2B2350", 0.35, dx)
+    }
     relleno(colina(-4, 270, 44, 20, 2, 4), "#3F7D4E", 1)
     relleno(colina(490, 764, 44, 22, 4, 4), "#3F7D4E", 1, dx)
     relleno(colina(-4, 200, 56, 14, 6, 4), "#2F5E3B", 1)
