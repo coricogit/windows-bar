@@ -19,24 +19,28 @@ SUELTA_MS = 120_000
 # Al abrirse, crece desde la barra como los menús de Material: la curva «enfatizada que frena».
 # 2.2: además sube desde la barra (SUBE px), y lo de dentro entra escalonado (ESCALON ms entre fila y
 # fila); al cerrarse baja un poco y se desvanece con la «enfatizada que acelera» (SALE_MS).
-ENTRA_MS = 450
-SALE_MS = 200
-SUBE = 18
-ESCALON = 35
-ESCALONES = 8
+# Fluent (Windows 11, desde 2.2.1): el menú sube deslizándose (SUBE px) con la curva «decelerate», sin crecer
+# ni filas escalonadas; al cerrarse vuelve a bajar con la «accelerate».
+ENTRA_MS = 250
+SALE_MS = 150
+SUBE = 40
+ESCALON = 0
+ESCALONES = 0
 DIRECCION = {"abajo": (0, 1), "arriba": (0, -1), "izquierda": (-1, 0), "derecha": (1, 0)}
 DESDE = {"abajo": 7, "arriba": 1, "izquierda": 3, "derecha": 5}        # Item.Bottom, Top, Left, Right
 
 
 def curva_material():
+    """La de entrada (el nombre se queda por compatibilidad): «decelerate» de Fluent."""
     c = QEasingCurve(QEasingCurve.Type.BezierSpline)
-    c.addCubicBezierSegment(QPointF(0.05, 0.7), QPointF(0.1, 1.0), QPointF(1.0, 1.0))
+    c.addCubicBezierSegment(QPointF(0.0, 0.0), QPointF(0.0, 1.0), QPointF(1.0, 1.0))
     return c
 
 
 def curva_sale():
+    """«accelerate» de Fluent."""
     c = QEasingCurve(QEasingCurve.Type.BezierSpline)
-    c.addCubicBezierSegment(QPointF(0.3, 0.0), QPointF(0.8, 0.15), QPointF(1.0, 1.0))
+    c.addCubicBezierSegment(QPointF(0.4, 0.0), QPointF(1.0, 1.0), QPointF(1.0, 1.0))
     return c
 
 
@@ -142,7 +146,7 @@ class Emergente(QObject):
         o.setProperty("transformOrigin", DESDE.get(lado, 7))
         dx, dy = DIRECCION.get(lado, (0, 1))
         g = QParallelAnimationGroup(self)
-        for prop, desde, hasta, ms in ((b"opacity", 0.0, 1.0, 200), (b"scale", 0.95, 1.0, ENTRA_MS),
+        for prop, desde, hasta, ms in ((b"opacity", 0.0, 1.0, 120), (b"scale", 1.0, 1.0, ENTRA_MS),
                                        (b"x", dx * SUBE, 0.0, ENTRA_MS), (b"y", dy * SUBE, 0.0, ENTRA_MS)):
             a = QPropertyAnimation(o, prop, g)
             a.setStartValue(desde)
@@ -211,7 +215,7 @@ class Emergente(QObject):
                     self._anim.stop()
                 dx, dy = DIRECCION.get(lado, (0, 1))
                 g = QParallelAnimationGroup(self)
-                for prop, hasta in ((b"opacity", 0.0), (b"x", dx * SUBE * 0.55), (b"y", dy * SUBE * 0.55), (b"scale", 0.97)):
+                for prop, hasta in ((b"opacity", 0.0), (b"x", dx * SUBE), (b"y", dy * SUBE), (b"scale", 1.0)):
                     a = QPropertyAnimation(o, prop, g)
                     a.setEndValue(hasta)
                     a.setDuration(SALE_MS)

@@ -79,12 +79,12 @@ Item {
            : "transparent"
     border.width: tarea.elegida ? 2 : 0        // elegida con el teclado
     border.color: tarea.c.acento
-    Behavior on color { ColorAnimation { duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on color { ColorAnimation { duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
     // 2.2: al pasar a ser la activa, la píldora sale estirándose desde el centro (Material).
     transform: Scale { id: estira; origin.x: fondoTarea.width / 2; origin.y: fondoTarea.height / 2 }
     id: fondoTarea
-    NumberAnimation { id: animEstira; target: estira; property: "xScale"; from: 0.25; to: 1; duration: 450
-                      easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] }
+    NumberAnimation { id: animEstira; target: estira; property: "xScale"; from: 0.25; to: 1; duration: 250
+                      easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] }
     Connections {
       target: tarea
       function onActivaChanged() { if (tarea.activa && tarea.tema.dock && !tarea.maqueta && barra.animar) animEstira.restart() }
@@ -159,17 +159,17 @@ Item {
     source: tarea.icono === "" ? "" : tarea.icono + tarea.tema.estiloIconos
     smooth: !tarea.tema.pixelado
     mipmap: !tarea.tema.pixelado
-    scale: tarea.tema.dock ? tarea.lupa * (raton.pressed ? 0.86 : 1)
+    scale: tarea.tema.dock ? tarea.lupa * (raton.pressed ? 0.9 : 1)
            : raton.pressed ? 0.85 : raton.containsMouse || suelta.containsDrag ? 1.1 : 1
     Behavior on scale { NumberAnimation { duration: tarea.tema.dock ? (raton.pressed ? 120 : 70) : 110
-                                          easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
-    // 2.2: con el ratón encima, el icono sube un poquito (hacia dentro de la pantalla).
+                                          easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
+    // Fluent: el icono no se mueve al pasar el ratón (solo el velo de fondo); en el dock sin maqueta, sube un poco.
     transform: Translate {
-      readonly property real d: tarea.tema.dock && raton.containsMouse && !raton.pressed && barra.animar ? 2 : 0
+      readonly property real d: tarea.tema.dock && !tarea.maqueta && raton.containsMouse && !raton.pressed && barra.animar ? 2 : 0
       x: !tarea.v ? 0 : tarea.tema.lado === "izquierda" ? d : -d
       y: tarea.v ? 0 : tarea.tema.lado === "arriba" ? d : -d
-      Behavior on x { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
-      Behavior on y { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+      Behavior on x { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
+      Behavior on y { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
     }
   }
   // La marca del programa, dentro de la esquina de abajo a la derecha del icono como en Windows, con un

@@ -155,7 +155,7 @@ FocusScope {
            : pieza.encima ? pieza.c.tarjetaEncima : pieza.c.hueco
     border.width: pieza.peligro ? 1 : 0
     border.color: pieza.c.alerta || "#FF8A80"
-    Behavior on color { ColorAnimation { duration: 220; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on color { ColorAnimation { duration: 220; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
   }
   Onda { visible: forma !== "baldosa"; anchors.fill: parent; radius: fondoPieza.radius; pulsado: raton.pressed; color: pieza.c.texto || "#FFFFFF" }
   Rectangle {          // (2.2: sin la raya de Windows; la cápsula ya dice cuál es)
@@ -184,8 +184,8 @@ FocusScope {
       anchors.verticalCenter: parent.verticalCenter
       x: pieza.elegido ? parent.width - width - Math.round(4 * esc) : Math.round(7 * esc)
       color: pieza.elegido ? pieza.c.sobreAcento : pieza.c.tenue
-      Behavior on x { NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
-      Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+      Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
+      Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
     }
   }
   // Categoría: icono a la izquierda y el nombre al lado.

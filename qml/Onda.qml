@@ -1,23 +1,12 @@
 import QtQuick
 
-// La onda de Material al pulsar: un velo del color del texto que nace pequeño en el centro, crece hasta
-// llenar el botón y se apaga. Con la forma del botón (mismo radio), sin salirse de él.
+// Al pulsar, como en Windows 11 (Fluent): un velo plano del color del texto mientras se pulsa, que se
+// apaga al soltar. Con la forma del botón (mismo radio). Antes, la onda de Material.
 // Uso: Onda { anchors.fill: fondo; radius: fondo.radius; pulsado: raton.pressed; color: ... }
 Rectangle {
   id: onda
   property bool pulsado: false
   color: "white"
-  opacity: 0
-  scale: 0.6
-  onPulsadoChanged: if (pulsado && (typeof barra === "undefined" || barra.animar)) anim.restart()
-  ParallelAnimation {
-    id: anim
-    NumberAnimation { target: onda; property: "scale"; from: 0.55; to: 1; duration: 420
-                      easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] }
-    SequentialAnimation {
-      NumberAnimation { target: onda; property: "opacity"; from: 0; to: 0.16; duration: 90 }
-      PauseAnimation { duration: 140 }
-      NumberAnimation { target: onda; property: "opacity"; to: 0; duration: 380; easing.type: Easing.OutCubic }
-    }
-  }
+  opacity: pulsado ? 0.1 : 0
+  Behavior on opacity { enabled: typeof barra === "undefined" || barra.animar; NumberAnimation { duration: onda.pulsado ? 80 : 170 } }
 }

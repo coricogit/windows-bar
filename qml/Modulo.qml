@@ -306,23 +306,38 @@ Loader {
         id: navi
         parent: contentItem
         z: -1
-        readonly property Item a: activaItem
+        // El último programa activo: al cambiar de ventana hay un instante sin ninguna activa, y con eso la
+        // cápsula se escondía, perdía «vio» y saltaba en vez de deslizarse. Solo se va si sigue sin haber.
+        property Item a: null
+        readonly property Item activa: activaItem
+        onActivaChanged: {
+          if (activa) { sinActiva.stop(); aDerecha = !!a && activa.x > a.x; a = activa }
+          else sinActiva.restart()
+        }
+        Component.onCompleted: a = activaItem
+        Timer { id: sinActiva; interval: 150; onTriggered: if (!navi.activa) navi.a = null }
         visible: !!mod.tema.maqueta && !mod.v && !!a
         property bool vio: false
-        onVisibleChanged: if (visible) Qt.callLater(function() { navi.vio = navi.visible }); else vio = false
-        x: a ? a.x : 0
-        Behavior on x { enabled: navi.vio && barra.mover; NumberAnimation { duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
-        width: a ? a.width : 0
+        // Al aparecer se pone en su sitio sin animar; un momento después ya se desliza.
+        onVisibleChanged: { vio = false; if (visible) listoNavi.restart() }
+        Timer { id: listoNavi; interval: 300; running: navi.visible; onTriggered: navi.vio = navi.visible }
+        // Fluent (como Windows 11): el borde que va delante llega antes y el de detrás le sigue, así la
+        // cápsula se estira hacia el programa nuevo y se recoge al llegar.
+        property real izq: a ? a.x : 0
+        property real der: a ? a.x + a.width : 0
+        property bool aDerecha: true          // hacia dónde va (se decide justo antes de cambiar)
+        Behavior on izq { enabled: navi.vio && barra.mover
+                          NumberAnimation { duration: navi.aDerecha ? 250 : 150; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
+        Behavior on der { enabled: navi.vio && barra.mover
+                          NumberAnimation { duration: navi.aDerecha ? 150 : 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
+        x: Math.min(izq, der)
+        width: Math.max(0, Math.abs(der - izq))
         height: 44
         y: a ? a.y + (a.height - height) / 2 : 0
         radius: mod.tema.pixelado ? 0 : mod.tema.radioBoton
         readonly property color k: Qt.lighter(mod.c.acento_grafico || mod.c.acento, 1.0)
         color: mod.tema.id === "original" ? mod.velo(0.12) : Qt.rgba(k.r, k.g, k.b, 0.3)
-        Behavior on color { ColorAnimation { duration: 450 } }
-        transform: Scale { id: naviEstira; origin.x: navi.width / 2 }
-        onAChanged: if (a && barra.animar && barra.mover) estiraNavi.restart()
-        NumberAnimation { id: estiraNavi; target: naviEstira; property: "xScale"; from: 0.25; to: 1; duration: 450
-                          easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1] }
+        Behavior on color { ColorAnimation { duration: 250 } }
       }
       property real ratonX: -1000          // en el dock: dónde está el ratón, para la lupa
       Item {
@@ -774,7 +789,7 @@ Loader {
               onTriggered: actividad.medirMusica() }
       readonly property bool mq: !!mod.tema.maqueta        // las medidas de la maqueta: chip de 40, círculo de 32
       width: hay ? filaAct.implicitWidth + (mini ? (mq ? 8 : 14) : 24) : 0
-      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
       height: mod.alto
       visible: width > 1
       clip: true
@@ -796,7 +811,7 @@ Loader {
         id: filaAct
         anchors.verticalCenter: parent.verticalCenter
         x: actividad.mini ? (actividad.mq ? 4 : 7) : (actividad.mq ? 4 : 12)
-        Behavior on x { enabled: barra.mover; NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+        Behavior on x { enabled: barra.mover; NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
         spacing: actividad.mq ? 8 : 7
         Item {
           visible: true
@@ -881,8 +896,8 @@ Loader {
                 loops: Animation.Infinite
                 onRunningChanged: if (!running) punto.height = 3
                 PauseAnimation { duration: index * 180 }
-                NumberAnimation { target: punto; property: "height"; to: 11; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
-                NumberAnimation { target: punto; property: "height"; to: 3; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+                NumberAnimation { target: punto; property: "height"; to: 11; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] }
+                NumberAnimation { target: punto; property: "height"; to: 3; duration: 550; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] }
                 PauseAnimation { duration: (2 - index) * 180 }
               }
             }
@@ -908,7 +923,7 @@ Loader {
           ParallelAnimation {
             id: animTexto
             NumberAnimation { target: textoAct; property: "opacity"; to: 1; duration: 300 }
-            NumberAnimation { target: corrTexto; properties: "x,y"; to: 0; duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+            NumberAnimation { target: corrTexto; properties: "x,y"; to: 0; duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] }
           }
         }
         Row {             // abierta, con música: pausa y siguiente
@@ -922,7 +937,7 @@ Loader {
             PauseAnimation { duration: 100 }
             ParallelAnimation {
               NumberAnimation { target: botonesAct; property: "opacity"; to: 1; duration: 300 }
-              NumberAnimation { target: corrBotones; property: "x"; to: 0; duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] }
+              NumberAnimation { target: corrBotones; property: "x"; to: 0; duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] }
             }
           }
           Repeater {

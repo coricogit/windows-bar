@@ -199,9 +199,9 @@ class Vista(QWidget):
             self._entra = QPropertyAnimation(self, b"pos", self)
             self._entra.setStartValue(QPoint(x + dx, y + dy))
             self._entra.setEndValue(QPoint(x, y))
-            self._entra.setDuration(350)
-            curva = QEasingCurve(QEasingCurve.Type.BezierSpline)
-            curva.addCubicBezierSegment(QPointF(0.05, 0.7), QPointF(0.1, 1.0), QPointF(1.0, 1.0))
+            self._entra.setDuration(250)
+            curva = QEasingCurve(QEasingCurve.Type.BezierSpline)            # Fluent: «decelerate»
+            curva.addCubicBezierSegment(QPointF(0.0, 0.0), QPointF(0.0, 1.0), QPointF(1.0, 1.0))
             self._entra.setEasingCurve(curva)
             self.move(x + dx, y + dy)
             self._entra.start()

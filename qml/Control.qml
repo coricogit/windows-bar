@@ -129,7 +129,7 @@ FocusScope {
     height: 60
     // Material: encendida, la cápsula se vuelve un cuadrado redondeado (y vuelve al apagarla).
     radius: raiz.t.pixelado ? 0 : encendida ? Math.min(16, raiz.pil(height)) : raiz.pil(height)
-    Behavior on radius { enabled: barra.mover; NumberAnimation { duration: 350; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on radius { enabled: barra.mover; NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
     color: encendida ? raiz.acento : zt.containsMouse ? raiz.velo(0.14) : raiz.velo(0.08)
     border.width: activeFocus ? 2 : 0
     border.color: raiz.c.texto
@@ -195,7 +195,7 @@ FocusScope {
     Keys.onRightPressed: dz.mover(Math.min(100, valor + 5))
     readonly property real rad: raiz.t.pixelado ? 0 : height / 2
     property real visto: valor
-    Behavior on visto { enabled: barra.mover && !zd.pressed; NumberAnimation { duration: 220; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+    Behavior on visto { enabled: barra.mover && !zd.pressed; NumberAnimation { duration: 220; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
     Rectangle {
       id: pista
       anchors.fill: parent
@@ -706,7 +706,7 @@ FocusScope {
           readonly property bool activa: raiz.rutina === modelData[0]
           width: (cuerpo.width - 16) / 3; height: 56
           radius: raiz.t.pixelado ? 0 : activa ? 14 : height / 2
-          Behavior on radius { enabled: barra.mover; NumberAnimation { duration: 350; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
+          Behavior on radius { enabled: barra.mover; NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
           color: activa ? raiz.acento : zru.containsMouse ? raiz.velo(0.14) : raiz.velo(0.08)
           Behavior on color { ColorAnimation { duration: 200 } }
           Accessible.role: Accessible.Button
