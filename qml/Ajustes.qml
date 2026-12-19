@@ -128,7 +128,7 @@ FocusScope {
 
   Rectangle {
     anchors.fill: parent
-    radius: d.radio === undefined ? 8 : d.radio
+    radius: d.radio === 0 ? 0 : 16          // 2.2: redondeada como los menús de la barra
     color: raiz.c.fondo || "#202020"
     border.width: 1
     border.color: raiz.c.linea || "#3A3A3A"
@@ -143,8 +143,8 @@ FocusScope {
 
     Rectangle {
       id: cajaBuscar
-      width: parent.width; height: Math.round(34 * esc)
-      radius: Math.round(6 * esc)
+      width: parent.width; height: Math.round(40 * esc)
+      radius: height / 2
       color: raiz.c.hueco
       border.width: campo.activeFocus ? 2 : 1
       border.color: campo.activeFocus ? raiz.c.acento : raiz.c.linea
@@ -253,7 +253,7 @@ FocusScope {
     id: previa
     x: raiz.xDer; y: raiz.m
     width: raiz.anDer; height: Math.round(118 * esc)
-    radius: Math.round(8 * esc)
+    radius: Math.round(16 * esc)
     clip: true
     gradient: Gradient { GradientStop { position: 0; color: "#2E4A66" } GradientStop { position: 0.6; color: "#5E4A72" } GradientStop { position: 1; color: "#8E5E6E" } }
     Accessible.role: Accessible.Graphic
@@ -440,7 +440,7 @@ FocusScope {
             readonly property real pad: Math.round((filas ? 4 : 12) * esc)
             width: parent.width
             height: cont.height + 2 * pad
-            radius: Math.round(8 * esc)
+            radius: Math.round(16 * esc)
             color: raiz.c.tarjeta
           Flow {
             id: cont
@@ -507,7 +507,7 @@ FocusScope {
     x: columnaIzq.x; y: columnaIzq.y + cajaBuscar.height + Math.round(4 * esc)
     width: Math.round(380 * esc)
     height: filas.height + Math.round(12 * esc)
-    radius: Math.round(8 * esc)
+    radius: Math.round(16 * esc)
     color: raiz.c.tarjeta
     border.width: 1; border.color: raiz.c.linea
     z: 20
@@ -568,7 +568,7 @@ FocusScope {
     anchors.horizontalCenter: lista.horizontalCenter
     anchors.bottom: filaRapidos.top; anchors.bottomMargin: Math.round(14 * esc)
     width: filaDeshacer.width + Math.round(28 * esc); height: Math.round(40 * esc)
-    radius: Math.round(8 * esc)
+    radius: Math.round(16 * esc)
     color: raiz.c.texto
     z: 15
     Accessible.role: Accessible.AlertMessage
@@ -634,7 +634,7 @@ FocusScope {
     Rectangle {
       anchors.centerIn: parent
       width: Math.round(420 * esc); height: cuerpo.height + Math.round(32 * esc)
-      radius: Math.round(8 * esc)
+      radius: Math.round(16 * esc)
       color: raiz.c.tarjeta
       border.width: 1; border.color: raiz.c.linea
       Accessible.role: Accessible.AlertMessage

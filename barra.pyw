@@ -671,13 +671,15 @@ class Barra(QObject):
         t = temas.con_posicion(t, self.ajustes["posicion"])
         t = temas.con_lupa(t, self.ajustes["lupa"])
         t = temas.con_compacta(t, self.ajustes["compacta"])
+        t = temas.con_rediseno(t)
         # Lo elegido en Widgets manda sobre el formato y la posición.
         t = temas.con_widgets(t, self.ajustes["disenos"], self.ajustes["sistema"])
         t = temas.con_concentracion(t, self._concentrado)
         t = iconos.con_iconos(t, self.ajustes["iconos"])
         t = temas.con_icono(t, self._tono_fondo if self.ajustes["icono"] == "fondo" or t["vidrio"] or t["adapta"] else None)
         t = temas.con_logo_windows(t, self.ajustes["logo_windows"] and not self._contraste)
-        t = temas.con_busqueda(t, self.ajustes["barra_busqueda"] and (not self.vista or self._es_estudio))
+        # Rediseño 2.2: sin el campo «Buscar» en la barra; Inicio busca al escribir.
+        t = temas.con_busqueda(t, False)
         t = temas.con_vista_tareas(t, self.ajustes["vista_tareas"])
         t = temas.con_alineacion(t, True)          # el dock, siempre en el centro
         # El acento del fondo de pantalla (Funciones), si tiene algún color vivo; el contraste, justo después.
@@ -2754,7 +2756,7 @@ class Barra(QObject):
                   {"titulo": "Más", "tipo": "interruptores",
                    "opciones": [marca("Cápsulas: tiempo, bandeja y hora en píldoras", a["capsulas"],
                                       lambda v: self._set_retoque("capsulas", v)),
-                                marca("Compacta: el dock de 44 px, ocupa menos pantalla", a["compacta"],
+                                marca("Compacta: el dock de 52 px, ocupa menos pantalla", a["compacta"],
                                       lambda v: self._set_retoque("compacta", v)),
                                 marca("Logo de Windows de siempre en Inicio", a["logo_windows"],
                                       lambda v: self._set_retoque("logo_windows", v)),
@@ -2765,8 +2767,6 @@ class Barra(QObject):
                     "opciones": [marca("Tiempo (clic: los widgets de Windows)", a["widgets"],
                                        lambda v: self._set_widget("clima", "tema" if v else "no")),
                                  marca("CPU, RAM y GPU", a["sistema"], lambda v: self._set_widget("medidor", "tema" if v else "no")),
-                                 marca("Campo «Buscar» junto a Inicio", a["barra_busqueda"],
-                                       lambda v: self._set_con_oculto("busqueda", "barra_busqueda", "auto" if v else "no")),
                                  marca("Vista de tareas", a["vista_tareas"],
                                        lambda v: self._set_con_oculto("vista", "vista_tareas", "insignia" if v else "no"))]},
                    {"titulo": "Ciudad del tiempo", "tipo": "botones",

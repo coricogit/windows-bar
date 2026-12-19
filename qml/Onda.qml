@@ -9,7 +9,7 @@ Rectangle {
   color: "white"
   opacity: 0
   scale: 0.6
-  onPulsadoChanged: if (pulsado && barra.animar) { anim.restart() }
+  onPulsadoChanged: if (pulsado && (typeof barra === "undefined" || barra.animar)) anim.restart()
   ParallelAnimation {
     id: anim
     NumberAnimation { target: onda; property: "scale"; from: 0.55; to: 1; duration: 420

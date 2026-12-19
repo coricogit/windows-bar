@@ -1062,8 +1062,21 @@ Loader {
       }
       readonly property color marca: tinta(a.tono)
       readonly property bool medida: (a.parte === undefined ? -1 : a.parte) >= 0
-      width: hay ? filaAct.implicitWidth + 24 : 0
-      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+      // Rediseño 2.2: la música, mínima. En reposo solo la portada con un aro que se llena con la canción;
+      // con el ratón encima se abre (título, pausa y siguiente).
+      readonly property bool esMusica: a.id === "musica"
+      readonly property bool mini: esMusica && !sobreAct.hovered
+      HoverHandler { id: sobreAct }     // sigue «encima» también sobre pausa y siguiente
+      property real parteMusica: 0
+      function medirMusica() {
+        var c = barra.cancion, d = c.duracion || 0
+        var p = Math.min(d, (c.posicion || 0) + (c.sonando && c.leido ? Date.now() / 1000 - c.leido : 0))
+        parteMusica = d > 0 ? p / d : 0
+      }
+      Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: actividad.hay && actividad.esMusica && barra.mover
+              onTriggered: actividad.medirMusica() }
+      width: hay ? filaAct.implicitWidth + (mini ? 14 : 24) : 0
+      Behavior on width { enabled: barra.mover; NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
       height: mod.alto
       visible: width > 1
       clip: true
@@ -1084,19 +1097,19 @@ Loader {
       Row {
         id: filaAct
         anchors.verticalCenter: parent.verticalCenter
-        x: 12
+        x: actividad.mini ? 7 : 12
+        Behavior on x { enabled: barra.mover; NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
         spacing: 7
         Item {
-          // Con música, las barritas ya dicen que suena: sin la nota delante (eran dos iconos seguidos).
-          visible: actividad.a.id !== "musica" || !!actividad.a.imagen
+          visible: true
           anchors.verticalCenter: parent.verticalCenter
           width: 24; height: 24
           Canvas {           // lo que lleva: un aro que se llena alrededor del icono
             id: aroAct
-            visible: actividad.medida
+            visible: actividad.medida || actividad.esMusica
             anchors.fill: parent
             renderStrategy: Canvas.Cooperative
-            readonly property real parte: Math.max(0, Math.min(1, actividad.a.parte || 0))
+            readonly property real parte: Math.max(0, Math.min(1, actividad.esMusica ? actividad.parteMusica : (actividad.a.parte || 0)))
             readonly property color tinta: actividad.marca
             onParteChanged: requestPaint()
             onTintaChanged: requestPaint()
@@ -1118,7 +1131,7 @@ Loader {
             id: imgAct
             visible: (actividad.a.imagen || "") !== "" && status === Image.Ready
             anchors.centerIn: parent
-            width: actividad.medida ? 14 : 22; height: width
+            width: actividad.medida || actividad.esMusica ? 15 : 22; height: width
             sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
             source: actividad.a.imagen || ""
             fillMode: Image.PreserveAspectCrop
@@ -1134,24 +1147,26 @@ Loader {
             color: actividad.marca
           }
         }
-        Row {             // la música: cuatro barritas que se mueven despacio
-          visible: actividad.a.id === "musica"
+        Row {             // la música: tres puntitos que laten, solo abierta
+          visible: actividad.esMusica && !actividad.mini && !!barra.cancion.sonando
           anchors.verticalCenter: parent.verticalCenter
           height: 16
           spacing: 2
           Repeater {
-            model: 4
+            model: 3
             Rectangle {
-              readonly property var pasos: [[0.55, 0.9, 0.4, 0.7], [0.8, 0.5, 0.75, 0.45], [0.4, 0.7, 0.95, 0.6], [0.7, 0.35, 0.6, 0.9]]
-              anchors.bottom: parent.bottom
+              readonly property var pasos: [[0.3, 0.8, 0.5, 1], [0.8, 0.4, 1, 0.5], [0.5, 1, 0.3, 0.7]]
+              anchors.verticalCenter: parent.verticalCenter
               width: 3
-              height: Math.max(3, Math.round(16 * pasos[actividad.fase % 4][index]))
+              height: Math.max(3, Math.round(12 * pasos[actividad.fase % 4][index]))
+              Behavior on height { enabled: barra.mover; NumberAnimation { duration: 240; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.2, 0, 0, 1, 1, 1] } }
               radius: 1.5
               color: actividad.marca
             }
           }
         }
         Texto {
+          visible: !actividad.mini
           anchors.verticalCenter: parent.verticalCenter
           text: actividad.a.texto || ""
           width: Math.min(implicitWidth, 180)
@@ -1159,8 +1174,23 @@ Loader {
           font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
           font.bold: false
         }
+        Row {             // abierta, con música: pausa y siguiente
+          visible: actividad.esMusica && !actividad.mini
+          anchors.verticalCenter: parent.verticalCenter
+          Repeater {
+            model: [["pausa", barra.cancion.sonando ? "\uE769" : "\uE768", "Pausa o seguir"], ["siguiente", "\uE893", "Siguiente"]]
+            Rectangle {
+              width: 24; height: 24; radius: mod.tema.pixelado ? 0 : 12
+              color: zbA.containsMouse ? mod.velo(0.16) : "transparent"
+              Accessible.role: Accessible.Button; Accessible.name: modelData[2]
+              Accessible.onPressAction: barra.accion(modelData[0])
+              Texto { anchors.centerIn: parent; text: modelData[1]; font.family: "Segoe Fluent Icons"; font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 }); font.bold: false }
+              MouseArea { id: zbA; anchors.fill: parent; hoverEnabled: true; onClicked: barra.accion(modelData[0]) }
+            }
+          }
+        }
         Row {             // un punto por cada una de las demás, de su color
-          visible: actividad.todas.length > 1
+          visible: actividad.todas.length > 1 && !actividad.mini
           anchors.verticalCenter: parent.verticalCenter
           spacing: 4
           Repeater {
@@ -1175,6 +1205,7 @@ Loader {
       Aviso { texto: actividad.todas.map(function(x) { return x.titulo }).join(" · ") + " · Clic: abrir"; fuente: zact }
       MouseArea {
         id: zact
+        z: -1                    // debajo de pausa y siguiente
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor

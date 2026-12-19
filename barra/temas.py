@@ -445,12 +445,24 @@ LUPAS = {"no": "Sin lupa", "suave": "Suave", "normal": "Normal", "grande": "Gran
 LUPA_VALOR = {"no": 0.0, "suave": 0.2, "normal": 0.38, "grande": 0.5}
 
 
+LETRA_WINDOWS = "Segoe UI Variable Text"
+
+
+def con_rediseno(t):
+    """El rediseño de 2.2: todos los temas con la letra de Windows (los temas cambian colores, formas y dibujo,
+    no la letra), y Original con los colores de Windows 11 y sin dibujo de fondo."""
+    t = {**t, "fuente": LETRA_WINDOWS}
+    if t.get("id") == "original":
+        t["fondoUrl"] = ""
+    return t
+
+
 def con_compacta(t, si):
-    """El dock compacto (Barra → «Compacta»): 44 px de alto en vez de 54, iconos de 28 y menos aire.
+    """El dock del rediseño (Barra → «Compacta»): 52 px de alto en vez de 54, iconos de 26 y menos aire.
     Vale para la píldora y para las islas. La lupa, más corta: no hay sitio para crecer tanto."""
     if not si or not t.get("dock") or t.get("vertical"):
         return t
-    return {**t, "alto": 44, "icono": 28, "relleno": 7, "aire": 5, "separacion": 12, "margen": 4,
+    return {**t, "alto": 52, "icono": 26, "relleno": 6, "aire": 5, "separacion": 12, "margen": 4,
             "lupa": round(t["lupa"] * 0.6, 3), "compactaDock": True,
             "radio": t["radio"] if t["radio"] == 0 else min(max(t["radio"], 14), 20)}
 

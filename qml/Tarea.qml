@@ -61,10 +61,15 @@ Item {
 
   Rectangle {
     anchors { fill: parent; margins: tarea.tema.compacto ? 1 : 3 }
-    radius: Math.min(Math.max(tema.radio, tema.radioBoton), 10)
+    radius: tarea.tema.pixelado ? 0 : tarea.tema.dock ? Math.min(height / 2, 14) : Math.min(Math.max(tema.radio, tema.radioBoton), 10)
     // Sin fondo oscuro detrás de los iconos: la ventana activa se ve por su raya, y al pasar el ratón
     // (o al traer un archivo) solo un velo suave del color del texto, claro en los temas oscuros.
+    // Rediseño 2.2 (Material): la ventana activa lleva una píldora detrás, del acento muy suave (en Original,
+    // un gris claro como el resaltado de Windows 11). Pasa de una a otra con un fundido.
+    readonly property color pildora: { var k = Qt.lighter(tarea.c.acento_grafico || tarea.c.acento, 1.0)
+                                       return tarea.tema.id === "original" ? tarea.velo(0.12) : Qt.rgba(k.r, k.g, k.b, 0.24) }
     color: tarea.activa && tarea.estilo === "relleno" ? tarea.c.acento
+           : tarea.activa && tarea.tema.dock ? pildora
            : (raton.containsMouse && !tarea.tema.dock) || suelta.containsDrag ? tarea.velo(0.12)
            : "transparent"
     border.width: tarea.elegida ? 2 : 0        // elegida con el teclado
@@ -73,7 +78,7 @@ Item {
   }
   Onda {
     anchors { fill: parent; margins: tarea.tema.compacto ? 1 : 3 }
-    radius: Math.min(Math.max(tarea.tema.radio, tarea.tema.radioBoton), 10)
+    radius: tarea.tema.pixelado ? 0 : tarea.tema.dock ? Math.min(height / 2, 14) : Math.min(Math.max(tarea.tema.radio, tarea.tema.radioBoton), 10)
     pulsado: raton.pressed
     color: tarea.c.texto
   }
