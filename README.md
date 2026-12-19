@@ -41,6 +41,12 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **2.2.0**: **rediseño Material**. Una sola píldora flotante de 56 px como la maqueta: Inicio, tus programas
+  con una cápsula que se desliza hasta el activo, la música en un chip mínimo (un disco que gira con su aro de
+  progreso, que se abre al pasar el ratón), Wi-Fi y sonido, y la hora. La letra de Windows en todos los temas y
+  Original con los colores de Windows 11. Menús que suben desde la barra con sus filas escalonadas, panel con
+  rutinas (Jugar, Trabajar, Dormir) y deslizadores gruesos, el tiempo por horas en el calendario, tarjeta de
+  música con pausa que cambia de forma y Ajustes al estilo Material.
 - **2.1.8**: **más limpia, con acrílico y menos errores**. Los menús (sonido, iconos ocultos, Inicio, calendario,
   avisos, isla) llevan detrás tu escritorio difuminado y ya no se ven transparentes. Ajustes en tarjetas con
   interruptores como los de Windows 11; el dock, con cápsulas sin borde. RGB, Mini pantalla y otros programas con
