@@ -2674,7 +2674,9 @@ class Barra(QObject):
         a = self.ajustes
         return [self._elegido, a["variantes"].get(self._elegido, "tema"),
                 self._momento, a["integrado"], bool(self._contraste), a["iconos"], a["alineacion"], a["disenos"],
-                [a[k] for k in ("widgets", "sistema", "barra_busqueda", "vista_tareas")], a["medidores"], 1]
+                [a[k] for k in ("widgets", "sistema", "barra_busqueda", "vista_tareas")], a["medidores"], 1,
+                # Las medidas de la píldora: si cambian (2.3.1, 2.3.2), las guardadas ya no se parecen a la barra.
+                temas.ALTO_MAQUETA, temas.MARGEN_MAQUETA, temas.ICONO_MAQUETA, sorted(temas.MEDIDAS_MAQUETA.items())]
 
     # ----- los ajustes enteros: deshacer, importar, exportar, restablecer -----
     def _estado_ajustes(self):

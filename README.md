@@ -41,6 +41,9 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **2.3.2**: la barra, un poco más grande: 56 px en total (la píldora de 46 y 5 de aire) con iconos de 26, y lo de
+  dentro a juego. Las miniaturas de los temas en Ajustes se rehacen solas cuando cambian estas medidas (antes
+  seguían con la altura vieja).
 - **2.3.1**: la barra, tan alta como la de Windows: ocupa sus mismos 48 px (la píldora de 40 y 4 de aire), así
   las ventanas maximizadas ganan espacio. Los botones, la cápsula del programa activo, la isla y el círculo de la
   música, a juego.
