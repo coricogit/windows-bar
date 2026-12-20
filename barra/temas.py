@@ -472,10 +472,11 @@ def con_compacta(t, si):
 # El radio de la píldora de cada tema, el de la maqueta («rb»); los botones, el 70 % («rbtn»).
 # 2.3.1: tan alta como la barra de Windows (48 px en total, lo que ella reserva): la píldora de 40 px, como sus
 # botones, y 4 px de aire arriba y abajo.
-ALTO_MAQUETA, MARGEN_MAQUETA = 40, 4
-# Lo de dentro, a juego (con 56 eran 44, 48, 40, 32 y 26): el botón y su cápsula, el paso de cada programa, el chip
-# de la isla, el círculo de la música y la raya entre grupos.
-MEDIDAS_MAQUETA = {"botonMq": 34, "pasoMq": 40, "chipMq": 34, "circuloMq": 26, "portadaMq": 18, "rayaMq": 20}
+# 2.3.2: un poco más grande: la píldora de 46 px y 5 de aire (56 en total), con iconos de 26.
+ALTO_MAQUETA, MARGEN_MAQUETA, ICONO_MAQUETA = 46, 5, 26
+# Lo de dentro, a juego (con 56 eran 44, 48, 40, 32 y 26; con 40, 34, 40, 34, 26 y 20): el botón y su cápsula, el
+# paso de cada programa, el chip de la isla, el círculo de la música y la raya entre grupos.
+MEDIDAS_MAQUETA = {"botonMq": 40, "pasoMq": 46, "chipMq": 40, "circuloMq": 30, "portadaMq": 20, "rayaMq": 24}
 RADIO_MAQUETA = {"original": 24, "aurora": 28, "bosque": 28, "minimo": 12, "pixel": 0, "sakura": 28, "tokyo": 16}
 
 
@@ -489,7 +490,7 @@ def con_maqueta(t, islas=False):
     rb = 0 if t["pixelado"] or t.get("corchetes") else RADIO_MAQUETA.get(t.get("id"), min(max(t["radio"], 12), 28))
     izquierda = [["widgets"]] if islas else []
     return {**t, "modulos": {"izquierda": izquierda, "centro": [["inicio", "tareas"]], "derecha": derecha}, "centrado": True,
-            "maqueta": True, "alto": ALTO_MAQUETA, "icono": 24, "margen": MARGEN_MAQUETA, "relleno": 0, "aire": 0, "separacion": 6,
+            "maqueta": True, "alto": ALTO_MAQUETA, "icono": ICONO_MAQUETA, "margen": MARGEN_MAQUETA, "relleno": 0, "aire": 0, "separacion": 6,
             "separacionZonas": 21, "lupa": 0, "compactaDock": False, "islasDock": False, "capsulas": False,
             "anilloReloj": False, "hora": "windows", "fecha": "dd/MM/yyyy", "separar": True,
             "radio": rb, "radioBoton": round(rb * 0.7), **MEDIDAS_MAQUETA}

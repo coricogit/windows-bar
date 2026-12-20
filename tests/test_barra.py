@@ -113,14 +113,16 @@ class Temas(unittest.TestCase):
             self.assertEqual(temas.con_logo_windows(t, False)["logo"], t["logo"], ident)
 
     def test_maqueta(self):
-        # 2.2: igual que la maqueta en todos los temas: una píldora (2.3.1: que ocupa lo mismo que la barra de
-        # Windows, con lo de dentro más pequeño que ella), Inicio y programas, la isla,
+        # 2.2: igual que la maqueta en todos los temas: una píldora (2.3.2: 56 px en total, algo más que los 48 de
+        # la barra de Windows, con lo de dentro más pequeño que ella), Inicio y programas, la isla,
         # el chip de Wi-Fi y sonido y la hora; sin tiempo, medidores ni Vista de tareas.
         for ident, t in temas.cargar().items():
             n = temas.con_maqueta(temas.con_alineacion(temas.con_formato(t), True))
             self.assertTrue(n["maqueta"], ident)
-            self.assertEqual(temas.alto_total(n), temas.NORMAL, ident)
+            self.assertEqual(temas.alto_total(n), 56, ident)
             self.assertLess(n["botonMq"], n["alto"], ident)
+            self.assertLess(n["icono"], n["botonMq"], ident)
+            self.assertLessEqual(n["botonMq"], n["pasoMq"], ident)
             self.assertLess(n["circuloMq"], n["chipMq"], ident)
             self.assertEqual(n["modulos"]["centro"], [["inicio", "tareas"]], ident)
             self.assertEqual(n["modulos"]["derecha"][0], ["isla"], ident)
@@ -1687,8 +1689,10 @@ class TodoCarga(unittest.TestCase):
     def test_barra_pyw_compila(self):
         import ast
         raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        ast.parse(open(os.path.join(raiz, "barra.pyw"), encoding="utf-8").read(), "barra.pyw")
-        compile(open(os.path.join(raiz, "barra.pyw"), encoding="utf-8").read(), "barra.pyw", "exec")
+        with open(os.path.join(raiz, "barra.pyw"), encoding="utf-8") as f:
+            codigo = f.read()
+        ast.parse(codigo, "barra.pyw")
+        compile(codigo, "barra.pyw", "exec")
 
     def test_qml_compila(self):
         import glob
