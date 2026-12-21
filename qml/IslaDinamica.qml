@@ -67,9 +67,10 @@ Item {
   readonly property color fondoPildora: {
     if (altoContraste) return c.fondo
     if (dashAbierto) return m3.primaryCont
-    if (transparente) return clara ? Qt.rgba(1, 1, 1, 0.36) : Qt.rgba(0.06, 0.08, 0.12, 0.42)
+    if (transparente) return clara ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0.05, 0.06, 0.09, 0.32)
+    if (esIslas) return c.isla
     var k = Qt.lighter(m3.surface || c.isla || c.fondo, 1.0)
-    return Qt.rgba(k.r, k.g, k.b, esIslas ? (t && t.cristal ? 0.72 : 0.92) : 0.94)
+    return Qt.rgba(k.r, k.g, k.b, 0.94)
   }
   readonly property color bordePildora: {
     if (altoContraste) return c.texto
@@ -131,12 +132,15 @@ Item {
       Behavior on color { enabled: isla.animar; ColorAnimation { duration: 220 } }
       Behavior on border.color { enabled: isla.animar; ColorAnimation { duration: 180 } }
 
-      // Filo especular superior 1 px
+      // El mismo degradado que las píldoras de los lados (PiezaDock.qml): las tres, del mismo color.
       Rectangle {
-        visible: !isla.pixelado && !isla.altoContraste
-        x: cuerpoPildora.radius; width: Math.max(0, parent.width - 2 * cuerpoPildora.radius)
-        y: 1; height: 1
-        color: isla.m3.spec
+        visible: isla.esIslas && !isla.dashAbierto && !isla.transparente && !isla.altoContraste && !!isla.t.fondoUrl && !isla.t.acrilico
+        anchors { fill: parent; margins: parent.border.width }
+        radius: Math.max(0, cuerpoPildora.radius - parent.border.width)
+        gradient: Gradient {
+          GradientStop { position: 0; color: isla.c.fondo2 || isla.c.fondo }
+          GradientStop { position: 1; color: isla.c.fondo }
+        }
       }
 
       // Barra de duración para alertas activas

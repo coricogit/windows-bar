@@ -63,9 +63,6 @@ Item {
     transformOrigin: Item.Bottom
     transform: Translate { y: root.fuera }
 
-    HoverHandler { id: brilloDock }
-    readonly property real cursorX: brilloDock.hovered ? brilloDock.point.position.x : -400
-
     // Sombra suave del dock (sin halo marcado) o dura de 4 px en Píxel
     Item {
       visible: !!(root.t && !root.t.altoContraste)
@@ -131,33 +128,6 @@ Item {
         tinte: root.c.isla
         fuerza: root.t ? (root.t.acrilicoFuerza || 0) : 0
         radios: [isla.radius, isla.radius, isla.radius, isla.radius]
-      }
-      Rectangle {
-        visible: !!(root.t && !root.t.pixelado && !root.t.altoContraste)
-        z: 2
-        x: isla.radius; width: Math.max(0, isla.width - 2 * isla.radius)
-        y: parent.border.width; height: 1
-        color: isla.m3.spec || Qt.rgba(1, 1, 1, root.t && root.t.clara ? 0.32 : 0.08)
-      }
-      // Reflejo especular Liquid Glass que sigue suavemente el cursor por el dock
-      Item {
-        visible: !!(root.t && !root.t.pixelado && !root.t.altoContraste)
-        anchors { fill: parent; margins: parent.border.width }
-        clip: true
-        z: 1
-        Rectangle {
-          y: 0; height: parent.height; width: 160
-          x: Math.max(-80, Math.min(parent.width - 80, (contenido.cursorX - isla.x) - width / 2))
-          opacity: brilloDock.hovered ? (root.t && root.t.clara ? 0.25 : 0.12) : 0
-          Behavior on x { enabled: !!root.b && root.b.animar; NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-          Behavior on opacity { enabled: !!root.b && root.b.animar; NumberAnimation { duration: 200 } }
-          gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: "transparent" }
-            GradientStop { position: 0.5; color: "#FFFFFF" }
-            GradientStop { position: 1.0; color: "transparent" }
-          }
-        }
       }
       Rectangle {
         visible: !!(root.t && root.t.fondoUrl && root.t.fondoUrl !== "" && root.t.dentro && !root.t.acrilico && !root.transparente)
@@ -228,7 +198,7 @@ Item {
         }
         Rectangle {
           visible: (estanteDock.e.n || 0) > 0
-          anchors { right: parent.right; top: parent.top; rightMargin: -2; topMargin: -2 }
+          anchors { right: parent.right; top: parent.top; rightMargin: -1; topMargin: -1 }
           width: Math.max(14, nEst.implicitWidth + 6); height: 14
           radius: root.t && root.t.pixelado ? 0 : 7
           color: root.c.acento_grafico || root.c.acento

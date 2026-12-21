@@ -2549,3 +2549,54 @@ class V5DankMaterial(unittest.TestCase):
             self.assertEqual(temas.alto_total(sup), temas.ALTO_SUPERIOR_ISLAS + 2 * temas.MARGEN_SUPERIOR_ISLAS, ident)
             if t["pixelado"]:
                 self.assertEqual(sup["radio"], 0, ident)
+
+
+class PantallaQueSeVa(unittest.TestCase):
+    RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def test_un_monitor_desconectado_no_rompe_el_panel(self):
+        """Qt destruye el QScreen antes de que se rehagan los paneles: ni colocar() ni cerrar() pueden tocarlo."""
+        import ast
+        import shiboken6
+        from PySide6.QtCore import QObject
+        with open(os.path.join(self.RAIZ, "barra.pyw"), encoding="utf-8") as f:
+            clase = next(n for n in ast.parse(f.read()).body if isinstance(n, ast.ClassDef) and n.name == "Panel")
+        cerrados = []
+        ambito = {"shiboken6": shiboken6, "desmontar": cerrados.append}
+        exec(compile(ast.Module([clase], []), "barra.pyw", "exec"), ambito)
+
+        class Nada:
+            def __getattr__(self, _):
+                return self
+
+            def __call__(self, *_):
+                return self
+        p = ambito["Panel"].__new__(ambito["Panel"])
+        p.barra, p.vidrio, p._al_mover, p.pantalla = Nada(), Nada(), None, QObject()
+        self.assertTrue(p.pantalla_viva())
+        shiboken6.delete(p.pantalla)
+        self.assertFalse(p.pantalla_viva())
+        p.colocar()
+        p.cerrar()
+        self.assertEqual(cerrados, [[p]])
+
+    def test_sin_brillo_que_siga_al_raton(self):
+        """El usuario pidió quitar el reflejo («liquid glass») que seguía al cursor en la barra y en el dock."""
+        for archivo in ("BarraSuperior.qml", "Dock.qml"):
+            with open(os.path.join(self.RAIZ, "qml", archivo), encoding="utf-8") as f:
+                self.assertNotIn("HoverHandler", f.read(), archivo)
+
+    def test_paisaje_vale_para_cualquier_largo(self):
+        """Las píldoras cortas y la barra de lado a lado: ninguna coordenada sin calcular."""
+        from PySide6.QtQml import QJSEngine
+        with open(os.path.join(self.RAIZ, "qml", "Paisaje.js"), encoding="utf-8") as f:
+            codigo = f.read().replace(".pragma library", "")
+        js = QJSEngine()
+        self.assertFalse(js.evaluate(codigo).isError())
+        for tema in ("original", "minimo", "aurora", "bosque", "pixel", "sakura", "tokyo"):
+            for menu in ("true", "false"):
+                for largo in (70, 365, 760, 3000):
+                    r = js.evaluate(f"JSON.stringify(capas('{tema}', {largo}, {{momento: 'noche', mes: 12, mica: [], menu: {menu}}}))")
+                    self.assertFalse(r.isError(), (tema, r.toString()))
+                    self.assertNotIn("NaN", r.toString(), (tema, menu, largo))
+                    self.assertNotIn("undefined", r.toString(), (tema, menu, largo))

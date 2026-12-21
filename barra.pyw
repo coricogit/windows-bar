@@ -25,6 +25,7 @@ sys.path.insert(0, AQUI)
 
 from PySide6.QtCore import (Property, QAbstractListModel, QByteArray, QEvent, QFileInfo, QLockFile, QModelIndex,  # noqa: E402
                             QObject, QPoint, QPointF, QRect, QRectF, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal, Slot)
+import shiboken6  # noqa: E402
 from PySide6.QtGui import QAction, QColor, QCursor, QFont, QGuiApplication, QImage, QPainter, QPainterPath, QRegion  # noqa: E402
 from PySide6.QtQml import QQmlComponent, QQmlContext, QQmlEngine  # noqa: E402
 from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRendererInterface  # noqa: E402
@@ -954,7 +955,7 @@ class Barra(QObject):
         if lado_ef != "arriba":
             try:                                   # el dock de esa pantalla: el menú no sale por sus lados
                 for p in self.paneles:
-                    if p.rol != "superior" and p.pantalla is not None and p.pantalla.geometry().contains(QPoint(round(x), round(y))):
+                    if p.rol != "superior" and p.pantalla_viva() and p.pantalla.geometry().contains(QPoint(round(x), round(y))):
                         dock = self._rect_dock(p)
                         break
             except Exception:
@@ -1422,7 +1423,7 @@ class Barra(QObject):
         Escondido, el de fuera de la pantalla: el buscador sale entonces del borde."""
         raiz = p.view.rootObject()
         it = raiz.findChild(QObject, "islaDock") if raiz is not None else None
-        if it is None or p.pantalla is None or it.width() <= 0 or it.height() <= 0:
+        if it is None or not p.pantalla_viva() or it.width() <= 0 or it.height() <= 0:
             return None
         g = it.mapToGlobal(0, 0)
         x, y, an, al = round(g.x()), round(g.y()), round(it.width()), round(it.height())
@@ -3581,6 +3582,8 @@ class Barra(QObject):
         esconder_todo = self.ajustes["esconder"]
         dodge = self._es_dual() and self.ajustes["dock_dodge"]
         for p in self.paneles:
+            if not p.pantalla_viva():      # el monitor se acaba de ir: en 800 ms se rehacen los paneles
+                continue
             zona = p.zona_real()
             lado = "arriba" if p.rol == "superior" else "abajo" if p.rol == "dock" else self.ajustes["posicion"]
             if esconder_todo:
@@ -3790,7 +3793,13 @@ class Panel:
         if raiz is not None:
             v.setContent(url, comp, raiz)
 
+    def pantalla_viva(self):
+        """Al desconectar un monitor Qt destruye su QScreen antes de que se rehagan los paneles: tocarlo es un RuntimeError."""
+        return self.pantalla is not None and shiboken6.isValid(self.pantalla)
+
     def colocar(self):
+        if not self.pantalla_viva():
+            return
         self.view.setGeometry(QRect(*self.zona_real()))
         self.poner_vidrio()
 
@@ -3834,8 +3843,11 @@ class Panel:
     def cerrar(self):
         """Al cambiar las pantallas: la vista y su árbol de QML fuera del todo. Solo cerrada, seguía
         viva con sus temporizadores y enlaces, y cada encendido de un monitor dejaba otra más."""
-        if self.pantalla:
-            for senal, f in ((self.barra.temaCambio, self.colocar), (self.pantalla.geometryChanged, self._al_mover)):
+        if self.pantalla is not None:
+            senales = [(self.barra.temaCambio, self.colocar)]
+            if self.pantalla_viva():
+                senales.append((self.pantalla.geometryChanged, self._al_mover))
+            for senal, f in senales:
                 try:
                     senal.disconnect(f)
                 except (RuntimeError, TypeError):      # la pantalla ya no existe: Qt lo soltó solo
@@ -4236,6 +4248,7 @@ def main():
     espera.timeout.connect(pantallas)
     app.screenAdded.connect(lambda *_: espera.start())
     app.screenRemoved.connect(lambda *_: espera.start())
+    app.primaryScreenChanged.connect(lambda *_: espera.start())      # los anclados y la bandeja van en la principal
     for p in barra.paneles:
         p.view.show()
     reemplazo = Reemplazo(barra)

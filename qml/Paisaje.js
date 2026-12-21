@@ -81,31 +81,121 @@ function edificios(semilla, x0, x1, h0, h1, luz) {
 // Dónde van las luciérnagas de Bosque (QML las hace parpadear).
 function luciernagas(L) {
   var R = azar(5), out = []
-  for (var i = 0; i < 11; i++) out.push([n(Math.max(22, Math.min(L - 22, enExtremos(R, L)))), n(12 + R() * 34)])   // lejos de las esquinas
+  // En dos franjas, arriba y abajo: por el centro van los iconos.
+  for (var i = 0; i < 9; i++) out.push([n(26 + R() * Math.max(1, L - 52)), n(R() < 0.6 ? 7 + R() * 6 : 48 + R() * 6)])
   return out
 }
 
-// Las capas de un tema. `o`: {acento, prisma, mica: [c1, c2], momento, mes, clara}.
+// El paisaje de la barra y del dock: una franja baja, a lo largo de toda la pieza, y el centro limpio para los
+// iconos. Vale para cualquier largo (las píldoras de la barra superior miden la mitad que el dock): nada va
+// anclado a un «extremo» que en una pieza corta se montaba con el otro. Sin sol ni luna: ya los da el tiempo.
+function franja(clave, L, o) {
+  var C = [], R, i, d, noche = o.momento === "noche", invierno = o.mes === 12 || o.mes === 1 || o.mes === 2
+  function relleno(d, fill, op) { C.push({ d: d, fill: fill, op: op, dx: 0 }) }
+  function trazo(d, stroke, sw, sop, suave) { C.push({ d: d, stroke: stroke, sw: sw, sop: sop, suave: !!suave, dx: 0 }) }
+  // De 0 (centro) a 1 (puntas): el dibujo crece hacia los lados.
+  function punta(x) { var k = Math.abs(2 * x / L - 1); return k * k }
+  function arbol(x, h) {
+    var w = h * 0.34
+    return "M" + n(x - w) + " 64L" + n(x) + " " + n(64 - h * 0.8) + "L" + n(x + w) + " 64Z"
+         + "M" + n(x - w * 0.72) + " " + n(64 - h * 0.42) + "L" + n(x) + " " + n(64 - h) + "L" + n(x + w * 0.72) + " " + n(64 - h * 0.42) + "Z"
+  }
+  // Una onda de lado a lado: sube y baja `amp` alrededor de `y`, con unas `veces` crestas.
+  function onda(y, amp, fase, veces) {
+    var s = ""
+    for (var x = -20; x <= L + 20; x += 12) s += (s ? "L" : "M") + n(x) + " " + n(y + amp * Math.sin(fase + x / L * veces * 2 * Math.PI))
+    return s
+  }
+  if (clave === "aurora") {
+    R = azar(7); d = ""
+    for (i = 0; i < Math.round(L / 34); i++) d += circ(n(R() * L), n(4 + R() * 9), 0.7)
+    relleno(d, "#FFFFFF", o.clara ? 0.3 : 0.5)
+    var veces = Math.max(1, L / 420)
+    trazo(onda(57, 5, 0.4, veces), "#5EEAD4", 9, 0.36, true)
+    trazo(onda(60, 6, 2.6, veces * 0.8), o.prisma || "#818CF8", 9, 0.34, true)
+    trazo(onda(62, 5, 4.4, veces * 1.3), "#F0A8FF", 6, 0.24, true)
+  } else if (clave === "bosque") {
+    var planos = [[3, 13, 11, 12, "#33492D", 0.75], [11, 19, 12, 16, "#273A24", 0.9], [19, 31, 9, 20, "#141E14", 0.95]]
+    for (var p = 0; p < planos.length; p++) {
+      var q = planos[p]
+      R = azar(q[0]); d = ""
+      for (var x = -6; x < L + 10; x += q[1] * (0.75 + R() * 0.5)) d += arbol(x, q[2] * (0.75 + 0.5 * R()) + q[3] * punta(x))
+      relleno(d, q[4], q[5])
+    }
+    if (invierno) {
+      R = azar(17); d = ""
+      for (i = 0; i < Math.round(L / 26); i++) d += circ(n(R() * L), n(3 + R() * 9), 0.8)
+      relleno(d, "#FFFFFF", 0.4)
+    }
+  } else if (clave === "pixel") {
+    var cielo = { amanecer: ["#FF9E80", 0.14], dia: ["#74C0FC", 0.18], atardecer: ["#FF6B6B", 0.14] }[o.momento]
+    if (cielo) relleno("M0 0H" + n(L) + "V64H0Z", cielo[0], cielo[1])
+    if (noche) {
+      R = azar(9); d = ""
+      for (i = 0; i < Math.round(L / 30); i++) d += "M" + Math.round(R() * L / 3) * 3 + " " + (3 + Math.round(R() * 2) * 3) + "h3v3h-3Z"
+      relleno(d, "#FFF6DC", 0.6)
+    }
+    // Colinas en escalones de 4: tan altas en las puntas como bajas en el centro.
+    // De día, verdes claros: las marcas del dock son oscuras y sobre el verde de noche no se veían.
+    var lomas = [[46, 12, 5, o.clara ? "#86C98A" : "#3F7D4E"], [55, 5, 3, o.clara ? "#6DB877" : "#2F5E3B"]]
+    for (i = 0; i < 2; i++) {
+      d = "M0 64"
+      for (var c = 0; c < L; c += 8) {
+        var y = lomas[i][0] + 8 * (1 - i) - lomas[i][1] * punta(c) - lomas[i][2] * Math.sin(c / (19 + 8 * i) + i)
+        d += "V" + Math.round(y / 4) * 4 + "H" + n(Math.min(L, c + 8))
+      }
+      relleno(d + "V64Z", lomas[i][3], 0.95)
+    }
+  } else if (clave === "sakura") {
+    // Una rama por la esquina de arriba a la izquierda y otra por la de abajo a la derecha.
+    var r = L - 150
+    trazo("M-10 3C30 12 60 9 92 7S132 4 146 5M58 9C70 11 84 12 98 11", "#6B3B4E", 1.8, 0.42)
+    trazo("M" + n(r + 160) + " 61C" + n(r + 120) + " 52 " + n(r + 90) + " 55 " + n(r + 58) + " 57S" + n(r + 18) + " 60 " + n(r + 4) + " 59M"
+          + n(r + 92) + " 55C" + n(r + 80) + " 51 " + n(r + 66) + " 50 " + n(r + 52) + " 50", "#6B3B4E", 1.8, 0.42)
+    var flores = [[34, 9, 4], [58, 9, 3.2], [84, 7, 4.2], [98, 11, 3], [122, 5, 3.2], [146, 5, 2.4],
+                  [r + 122, 54, 4], [r + 92, 55, 3.2], [r + 66, 57, 4.2], [r + 52, 50, 3], [r + 28, 59, 3.2], [r + 4, 59, 2.4]]
+    var petalo = "", boton = ""
+    for (i = 0; i < flores.length; i++) {
+      var f = flores[i]
+      for (var k = 0; k < 5; k++) petalo += circ(n(f[0] + Math.cos(k * 1.2566 - 1.57) * f[2] * 0.62), n(f[1] + Math.sin(k * 1.2566 - 1.57) * f[2] * 0.62), n(f[2] * 0.52))
+      boton += circ(n(f[0]), n(f[1]), n(f[2] * 0.3))
+    }
+    relleno(petalo, "#F4A6BD", 0.9); relleno(boton, "#C2385F", 0.8)
+  } else if (clave === "tokyo") {
+    var capasT = [[31, 9, 9, "#22273D", 0], [41, 6, 17, "#2C324B", noche ? 0.34 : 0.16]], luces = ""
+    for (i = 0; i < 2; i++) {
+      R = azar(capasT[i][0]); d = ""
+      for (var e = 0; e < L;) {
+        var an = 11 + Math.round(R() * 13), al = Math.round(capasT[i][1] + (4 + 9 * punta(e)) * R() + capasT[i][2] * punta(e) + (i ? 0 : 7))
+        d += "M" + e + " 64V" + (64 - al) + "H" + n(Math.min(L, e + an - 1)) + "V64Z"
+        if (capasT[i][4]) for (var yy = 64 - al + 4; yy < 59; yy += 5) for (var xx = e + 3; xx < e + an - 4; xx += 5)
+          if (R() < capasT[i][4]) luces += "M" + xx + " " + yy + "h1.8v1.8h-1.8Z"
+        e += an
+      }
+      relleno(d, capasT[i][3], 0.92)
+    }
+    relleno(luces, "#E0AF68", 0.75)
+    trazo("M0 63H" + n(L), "#7AA2F7", 1.2, 0.4)
+  }
+  return { capas: C, calma: 0 }       // «original» y «minimo»: lisos
+}
+
+// Las capas de un tema al pie de un menú (en la barra, franja()). `o`: {acento, prisma, mica: [c1, c2], momento, mes, clara}.
 // Cada capa: {d, fill, op} o {d, stroke, sw, sop, suave} o {brillo: [x, y, rx, ry], color, op}; `dx` la desplaza.
 function capas(clave, L, o) {
+  if (!o.menu) return franja(clave, L, o)
   var C = [], dx = L - DISENO, calma = 0.4, R, i, d
   var noche = o.momento === "noche", invierno = o.mes === 12 || o.mes === 1 || o.mes === 2
   function relleno(d, fill, op, desplaza) { C.push({ d: d, fill: fill, op: op, dx: desplaza || 0 }) }
   function trazo(d, stroke, sw, sop, suave, desplaza) { C.push({ d: d, stroke: stroke, sw: sw, sop: sop, suave: !!suave, dx: desplaza || 0 }) }
   function S(x) { return n(x * L / DISENO) }          // estirado a lo largo
-  // La luna (o el sol): en el dock, arriba a la derecha, asomando tras los árboles o los edificios. En un
-  // menú (o.menu) solo se ve la franja de abajo del paisaje y lo de arriba queda bajo el contenido: va más
+  // La luna (o el sol). En un menú solo se ve la franja de abajo del paisaje y lo de arriba queda bajo el contenido: va más
   // abajo, en el claro de la parte central, y encima de «la calma» para que no se apague.
   function astro(x, y, halo, r, color, op) {
     if (o.sinAstro) return
-    if (o.menu) {
-      var mx = L > 2 * EXTREMO + 40 ? L - EXTREMO - 16 : n(L * 0.62), my = 30
-      C.push({ d: circ(mx, my, halo * 0.8), fill: color, op: op, dx: 0, encima: true })
-      C.push({ d: circ(mx, my, r), fill: color, op: 0.85, dx: 0, encima: true })
-    } else {
-      relleno(circ(x, y, halo), color, op, dx)
-      relleno(circ(x, y, r), color, 0.85, dx)
-    }
+    var mx = L > 2 * EXTREMO + 40 ? L - EXTREMO - 16 : n(L * 0.62), my = 30
+    C.push({ d: circ(mx, my, halo * 0.8), fill: color, op: op, dx: 0, encima: true })
+    C.push({ d: circ(mx, my, r), fill: color, op: 0.85, dx: 0, encima: true })
   }
 
   if (clave === "original") {

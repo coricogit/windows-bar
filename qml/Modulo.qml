@@ -309,7 +309,7 @@ Loader {
       property bool alFinal: false
       // La gota: sus dos bordes van a distinta velocidad, así se estira al moverse.
       property Item activaItem: null
-      // Píldora activa deslizante (Liquid Glass v3.2): viaja elásticamente entre ventanas activas en el dock dual.
+      // Píldora activa deslizante: viaja elásticamente entre ventanas activas en el dock dual.
       Rectangle {
         id: pildoraActiva
         parent: lista.contentItem
@@ -338,8 +338,9 @@ Loader {
         y: a ? a.y + 6 : 6
         height: a ? Math.max(20, a.height - 16) : Math.max(20, mod.alto - 16)
         radius: mod.tema.pixelado ? 0 : 14
+        // (en Píxel, un velo: el acento sobre las colinas daba un marrón sucio)
         readonly property color accK: Qt.lighter(mod.c.acento_grafico || mod.c.acento, 1.0)
-        color: mod.tema.id === "original" || mod.tema.id === "minimo" ? mod.velo(0.13) : Qt.rgba(accK.r, accK.g, accK.b, 0.22)
+        color: mod.tema.id === "original" || mod.tema.id === "minimo" || mod.tema.pixelado ? mod.velo(0.13) : Qt.rgba(accK.r, accK.g, accK.b, 0.22)
         border.width: 0
         Behavior on color { enabled: barra.animar; ColorAnimation { duration: 220 } }
       }
@@ -398,9 +399,7 @@ Loader {
           visible: !mod.tema.pixelado && !mod.tema.altoContraste
           opacity: 1
           Rectangle { anchors.centerIn: parent; width: parent.width + 6; height: parent.height + 4; radius: height / 2
-                      color: marca.color; opacity: 0.28 }
-          Rectangle { anchors.centerIn: parent; width: parent.width + 14; height: parent.height + 8; radius: height / 2
-                      color: marca.color; opacity: 0.10 }
+                      color: marca.color; opacity: 0.14 }
           SequentialAnimation on opacity {
             running: barra.piden && barra.mover && marca.visible
             loops: Animation.Infinite
@@ -795,7 +794,7 @@ Loader {
         Item {
           x: rejilla.px(rejilla.antes + index); y: rejilla.py(rejilla.antes + index)
           Accessible.role: Accessible.Button
-          Accessible.name: model.tip
+          Accessible.name: model.tip || ""
           Accessible.focusable: true
           Accessible.onPressAction: barra.pulsar_bandeja(model.key, false)
           width: rejilla.celda
@@ -812,7 +811,7 @@ Loader {
             anchors.centerIn: parent
             width: 16; height: 16
             sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
-            source: model.icono === "" ? "" : model.icono + mod.tema.estiloBandeja
+            source: !model.icono ? "" : model.icono + mod.tema.estiloBandeja
             opacity: model.oculto ? 0.75 : 1
             smooth: !mod.tema.pixelado
             mipmap: !mod.tema.pixelado

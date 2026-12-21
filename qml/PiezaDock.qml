@@ -13,7 +13,9 @@ Item {
   property bool conAstro: true
   readonly property var c: t.colores
   readonly property var m3: (t && t.m3) ? t.m3 : ({})
-  readonly property bool conSombra: !t.altoContraste
+  readonly property bool conSombra: !t.altoContraste && !transparente
+  // Opacidad 0 %: el mismo velo que el dock y la píldora del centro (sin él, las piezas no se veían).
+  readonly property bool transparente: t.opacidad === 0 && !t.altoContraste
 
   // Sombra ambiental suave por aros (sin halo oscuro marcado) o dura 4 px en Píxel
   Item {
@@ -40,7 +42,8 @@ Item {
     id: fondo
     anchors.fill: parent
     radius: pieza.radio
-    color: pieza.t.acrilico ? "transparent" : pieza.c.isla
+    color: pieza.t.acrilico ? "transparent"
+           : pieza.transparente ? (pieza.t.clara ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0.05, 0.06, 0.09, 0.32)) : pieza.c.isla
     border.width: pieza.t.pixelado ? Math.max(2, pieza.t.borde) : (pieza.t.altoContraste ? Math.max(1, pieza.t.borde) : 1)
     border.color: (pieza.t.pixelado || pieza.t.altoContraste) ? pieza.c.borde : (pieza.m3.outline || pieza.c.borde)
     Behavior on color { ColorAnimation { duration: 350 } }
@@ -52,7 +55,7 @@ Item {
       radios: [pieza.radio, pieza.radio, pieza.radio, pieza.radio]
     }
     Rectangle {
-      visible: pieza.t.fondoUrl !== "" && pieza.t.dentro
+      visible: pieza.t.fondoUrl !== "" && pieza.t.dentro && !pieza.transparente
       anchors { fill: parent; margins: parent.border.width }
       radius: Math.max(0, parent.radius - parent.border.width)
       gradient: Gradient {
@@ -72,13 +75,6 @@ Item {
         item.total = 0
         if (item.sinAstro !== undefined) item.sinAstro = Qt.binding(function() { return !pieza.conAstro || !!pieza.t.maqueta })
       }
-    }
-    // Filo especular superior sutil (sin doble contorno interior)
-    Rectangle {
-      visible: !pieza.t.pixelado && !pieza.t.altoContraste
-      x: pieza.radio; width: Math.max(0, pieza.width - 2 * pieza.radio)
-      y: parent.border.width; height: 1
-      color: pieza.m3.spec || Qt.rgba(1, 1, 1, pieza.t.clara ? 0.30 : 0.07)
     }
   }
 }

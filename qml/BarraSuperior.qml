@@ -5,7 +5,7 @@ import BarraTemas
 // Soporta los 3 estilos de DankMaterialShell:
 //  - `islasSuperior` («Píldoras DMS»): 3 cápsulas flotantes independientes con acrílico real y paletas M3.
 //  - `frameSuperior` («Frame Conectado DMS»): una barra cápsula flotante unificada con margen de 6 px.
-//  - Continua («Barra Continua»): barra superior completa de borde a borde con reflejo especular.
+//  - Continua («Barra Continua»): barra superior completa de borde a borde.
 Item {
   id: root
   readonly property var b: (typeof barra !== "undefined" && barra) ? barra : null
@@ -75,9 +75,6 @@ Item {
     visible: root.fuera < root.height + 4
     transform: Translate { y: -root.fuera }
 
-    HoverHandler { id: brilloCursor }
-    readonly property real cursorX: brilloCursor.hovered ? brilloCursor.point.position.x : -400
-
     // Sombra dura 4 px en Píxel Studio para modo Frame Conectado
     Rectangle {
       visible: root.frame && root.pixelado && !(root.t && root.t.altoContraste)
@@ -119,28 +116,6 @@ Item {
           if (item.sinAstro !== undefined) item.sinAstro = true
         }
       }
-      // Reflejo especular sutil que sigue al cursor
-      Rectangle {
-        visible: !root.islas && !root.pixelado && !(root.t && root.t.altoContraste)
-        y: 0; height: parent.height; width: 240
-        x: Math.max(-120, Math.min(parent.width - 120, contenido.cursorX - width / 2))
-        opacity: brilloCursor.hovered ? (root.t && root.t.clara ? 0.24 : 0.10) : 0
-        Behavior on x { enabled: !!root.b && root.b.animar; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
-        Behavior on opacity { enabled: !!root.b && root.b.animar; NumberAnimation { duration: 220 } }
-        gradient: Gradient {
-          orientation: Gradient.Horizontal
-          GradientStop { position: 0.0; color: "transparent" }
-          GradientStop { position: 0.5; color: "#FFFFFF" }
-          GradientStop { position: 1.0; color: "transparent" }
-        }
-      }
-      // Filo especular superior 1 px
-      Rectangle {
-        visible: !root.islas && !root.pixelado && !(root.t && root.t.altoContraste)
-        x: cuerpo.radius; width: Math.max(0, parent.width - 2 * cuerpo.radius)
-        y: parent.border.width; height: 1
-        color: root.m3.spec
-      }
       // Línea inferior sutil en modo Barra Continua
       Rectangle {
         visible: !root.islas && !root.frame
@@ -161,7 +136,7 @@ Item {
       visible: root.islas && derecha.mio > 0
       x: derecha.x - root.aireIsla; y: cuerpo.y
       width: derecha.mio + 2 * root.aireIsla; height: cuerpo.height
-      t: root.t; radio: root.radioIsla; alzada: false; conAstro: true
+      t: root.t; radio: root.radioIsla; alzada: false; conAstro: false
     }
 
     // Clic derecho en huecos vacíos: Ajustes DMS
