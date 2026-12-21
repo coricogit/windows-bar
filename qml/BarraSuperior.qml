@@ -18,6 +18,7 @@ Item {
   readonly property real tenueAdorno: (t && t.adorno !== undefined) ? t.adorno : 1
   readonly property bool islas: !!(t && t.islasSuperior)
   readonly property bool frame: !!(t && t.frameSuperior)
+  readonly property bool continua: !islas && !frame
   readonly property bool pixelado: !!(t && t.pixelado)
   readonly property bool transparente: !!(t && t.opacidad === 0)
   readonly property real altoUtil: (t ? t.alto : 42) - 2 * (islas ? 0 : (t ? t.borde : 1))
@@ -75,50 +76,50 @@ Item {
     visible: root.fuera < root.height + 4
     transform: Translate { y: -root.fuera }
 
-    // Sombra dura 4 px en Píxel Studio para modo Frame Conectado
-    Rectangle {
-      visible: root.frame && root.pixelado && !(root.t && root.t.altoContraste)
-      x: cuerpo.x + 4; y: cuerpo.y + 4; width: cuerpo.width; height: cuerpo.height
-      color: root.c.borde
+    // Frame Conectado: el mismo fondo que las píldoras y el dock (sombra, degradado y paisaje recortado a las
+    // puntas), en una sola pieza. Con un fondo propio, al cambiar de estilo el paisaje se salía por las esquinas.
+    PiezaDock {
+      visible: root.frame
+      x: cuerpo.x; y: cuerpo.y; width: cuerpo.width; height: cuerpo.height
+      t: root.t; radio: root.radioIsla; alzada: false; conAstro: false
     }
 
-    // Fondo continuo o Frame Conectado DMS
+    // Barra Continua: su fondo. En los otros dos estilos solo da la medida (lo pintan las PiezaDock).
     Rectangle {
       id: cuerpo
-      x: root.frame ? root.margen + 4 : root.margen
+      x: root.margen
       y: root.margen
       width: root.width - 2 * x
       height: root.t ? (root.t.alto || 42) : 42
       radius: root.islas || root.frame ? root.radioIsla : 0
-      clip: !root.islas
-      border.width: root.frame ? (root.pixelado ? 2 : 1) : 0
-      border.color: root.transparente ? Qt.rgba(1, 1, 1, root.t && root.t.clara ? 0.32 : 0.18) : root.m3.outline
+      clip: root.continua
+      border.width: 0
       gradient: Gradient {
-        GradientStop { position: 0; color: root.islas || (root.t && root.t.acrilico) ? "transparent"
+        GradientStop { position: 0; color: !root.continua || (root.t && root.t.acrilico) ? "transparent"
                                            : root.transparente ? (root.t && root.t.clara ? Qt.rgba(1, 1, 1, 0.36) : Qt.rgba(0.05, 0.06, 0.09, 0.38)) : root.c.fondo2 }
-        GradientStop { position: 1; color: root.islas || (root.t && root.t.acrilico) ? "transparent"
+        GradientStop { position: 1; color: !root.continua || (root.t && root.t.acrilico) ? "transparent"
                                            : root.transparente ? (root.t && root.t.clara ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0.05, 0.06, 0.09, 0.16)) : root.c.fondo }
       }
       Acrilico {
-        visible: !!(root.t && root.t.acrilico) && !root.islas
+        visible: !!(root.t && root.t.acrilico) && root.continua
         anchors { fill: parent; margins: parent.border.width }
         tinte: root.c.fondo
         fuerza: root.t ? (root.t.acrilicoFuerza || 0) : 0
-        radios: root.frame ? [cuerpo.radius, cuerpo.radius, cuerpo.radius, cuerpo.radius] : [0, 0, 0, 0]
+        radios: [0, 0, 0, 0]
       }
       Loader {
         anchors { fill: parent; margins: parent.border.width }
-        active: !root.islas && !root.transparente && !!(root.t && root.t.fondoUrl && root.t.fondoUrl !== "")
+        active: root.continua && !root.transparente && !!(root.t && root.t.fondoUrl && root.t.fondoUrl !== "")
         source: active ? root.t.fondoUrl : ""
-        opacity: root.tenueAdorno * 0.45
+        opacity: root.tenueAdorno * 0.7
         onLoaded: {
-          item.radio = root.frame ? Math.max(0, cuerpo.radius - cuerpo.border.width) : 0
+          item.radio = 0
           if (item.sinAstro !== undefined) item.sinAstro = true
         }
       }
       // Línea inferior sutil en modo Barra Continua
       Rectangle {
-        visible: !root.islas && !root.frame
+        visible: root.continua
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: root.pixelado ? 2 : 1
         color: root.transparente ? Qt.rgba(1, 1, 1, root.t && root.t.clara ? 0.16 : 0.08) : (root.m3.outlineSubtle || root.m3.outline)
@@ -164,7 +165,7 @@ Item {
       id: islaCentro
       tema: root.t
       altoMaximo: root.islas ? cuerpo.height : Math.max(30, cuerpo.height - 6)
-      anchors.horizontalCenter: parent.horizontalCenter
+      x: Math.round((parent.width - width) / 2)
       y: cuerpo.y + (cuerpo.height - height) / 2
       z: 5
     }

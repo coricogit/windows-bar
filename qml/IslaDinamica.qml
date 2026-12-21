@@ -69,8 +69,7 @@ Item {
     if (dashAbierto) return m3.primaryCont
     if (transparente) return clara ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0.05, 0.06, 0.09, 0.32)
     if (esIslas) return c.isla
-    var k = Qt.lighter(m3.surface || c.isla || c.fondo, 1.0)
-    return Qt.rgba(k.r, k.g, k.b, 0.94)
+    return m3.surfaceMed || m3.surface || c.isla      // sobre la barra de una pieza: un tono más, para que se despegue
   }
   readonly property color bordePildora: {
     if (altoContraste) return c.texto
@@ -108,7 +107,7 @@ Item {
     id: pildora
     anchors.verticalCenter: parent.verticalCenter
     x: 0
-    width: isla.anchoPrincipal
+    width: 2 * Math.round(isla.anchoPrincipal / 2)      // par y entero: a medio píxel, el filo de un lado se perdía
     height: isla.altoPildora
     scale: zonaPildora.pressed ? 0.96 : (sobreIsla.hovered && !isla.pixelado ? 1.025 : 1.0)
     Behavior on width { enabled: isla.animar; SpringAnimation { spring: 4.8; damping: 0.50; epsilon: 0.4 } }
