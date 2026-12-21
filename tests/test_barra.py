@@ -2208,10 +2208,6 @@ class OrdenesEnElBuscador(unittest.TestCase):
         self.assertEqual(modos.describir(None), "")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class FondosDeLosTemas(unittest.TestCase):
     """Cada temas/<tema>/Fondo.qml carga sin errores y dibuja algo en los extremos del dock
     (un error de QML deja el dock sin fondo y la barra no lo dice)."""
@@ -2600,3 +2596,7 @@ class PantallaQueSeVa(unittest.TestCase):
                     self.assertFalse(r.isError(), (tema, r.toString()))
                     self.assertNotIn("NaN", r.toString(), (tema, menu, largo))
                     self.assertNotIn("undefined", r.toString(), (tema, menu, largo))
+
+
+if __name__ == "__main__":
+    unittest.main()
