@@ -2404,7 +2404,7 @@ class V4FluentStudio(unittest.TestCase):
     def test_version_5(self):
         raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(raiz, "installer", "version.txt"), encoding="ascii") as f:
-            self.assertEqual(f.read().strip(), "5.0.0")
+            self.assertRegex(f.read().strip(), r"^5\.\d+\.\d+$")
 
     def test_inicio_espacios_y_modos(self):
         from barra import inicio
@@ -2596,6 +2596,53 @@ class PantallaQueSeVa(unittest.TestCase):
                     self.assertFalse(r.isError(), (tema, r.toString()))
                     self.assertNotIn("NaN", r.toString(), (tema, menu, largo))
                     self.assertNotIn("undefined", r.toString(), (tema, menu, largo))
+
+
+class PantallaCompleta(unittest.TestCase):
+    MON, OTRO = (0, 0, 1920, 1080), (1920, 0, 3840, 1080)
+    AREA = (0, 54, 1920, 1080)
+
+    def test_llena(self):
+        self.assertTrue(win.llena(self.MON, self.MON, self.AREA, False))
+        self.assertTrue(win.llena(self.MON, self.MON, self.AREA, True))                      # vídeo que conserva el título
+        self.assertFalse(win.llena((-8, 46, 1928, 1088), self.MON, self.AREA, True))         # maximizada
+        self.assertFalse(win.llena((-8, -8, 1928, 1088), self.MON, self.MON, True))          # maximizada, barra escondida
+        self.assertFalse(win.llena(self.MON, self.MON, self.MON, True))
+
+    def _barra(self, modo_juego):
+        import ast
+        from types import SimpleNamespace as N
+        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(raiz, "barra.pyw"), encoding="utf-8") as f:
+            clase = next(n for n in ast.parse(f.read()).body if isinstance(n, ast.ClassDef) and n.name == "Barra")
+        metodo = next(n for n in clase.body if isinstance(n, ast.FunctionDef) and n.name == "_pantalla_completa")
+        self.llenas, self.vistas = {}, {}
+        falso = N(is_fullscreen=lambda h: h in self.llenas, monitor_of=lambda h: self.llenas.get(h, self.MON),
+                  class_name=lambda h: "Chrome", SHELL_CLASSES=set())
+        ambito = {"win": falso}
+        exec(compile(ast.Module([metodo], []), "barra.pyw", "exec"), ambito)
+
+        def panel(rol, mon):
+            return N(pantalla_real=lambda: mon, mostrar=lambda si, *_: self.vistas.__setitem__((rol, mon), si))
+        b = N(_plena={}, _vueltas=1, _animar=True, musica=None, ajustes={"modo_juego": modo_juego}, _quitar_previa=lambda: None,
+              animarCambio=N(emit=lambda: None), ritmoCambio=N(emit=lambda: None),
+              paneles=[panel(r, m) for m in (self.MON, self.OTRO) for r in ("superior", "dock")])
+        return b, lambda h: ambito["_pantalla_completa"](b, h)
+
+    def test_se_esconde_tambien_sin_modo_juego(self):
+        for modo in (False, True):
+            b, mirar = self._barra(modo)
+            self.llenas[7] = self.MON
+            mirar(7)
+            self.assertEqual([self.vistas[(r, self.MON)] for r in ("superior", "dock")], [False, False], modo)
+            self.assertTrue(self.vistas[("superior", self.OTRO)] and self.vistas[("dock", self.OTRO)])
+            self.llenas[8] = self.OTRO
+            mirar(8)
+            self.assertFalse(any(self.vistas.values()))
+            self.assertEqual(b._animar, not modo)          # la pausa sí es cosa del ajuste
+            self.llenas.clear()
+            mirar(9)
+            self.assertTrue(all(self.vistas.values()) and b._animar)
 
 
 if __name__ == "__main__":

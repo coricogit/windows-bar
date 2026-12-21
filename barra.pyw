@@ -544,10 +544,12 @@ class Barra(QObject):
         self._t_tema = QTimer(self, interval=10000, timeout=self._revisar_tema)
         # Los cambios llegan por los ganchos (win.watch); esto es solo por si se escapa alguno.
         self._t_ven = QTimer(self, interval=REVISION_MS, timeout=self.actualizar_ventanas)
+        self._t_plena = QTimer(self, interval=400, timeout=self._mirar_plena)
         self._t_pronto = QTimer(self, interval=60, singleShot=True, timeout=self.actualizar_ventanas)
         for t in (self._t_sis, self._t_tema, self._t_ven):
             t.start()
         if not self.vista:
+            self._t_plena.start()
             self._t_arranque = QTimer(self, interval=5 * 60 * 1000, timeout=self._vigilar_arranque)
             self._t_arranque.start()
             QTimer.singleShot(30_000, self._vigilar_arranque)
@@ -1844,8 +1846,8 @@ class Barra(QObject):
             p.poner_ventanas(info, self.fijos)
         if self.previa and self.previa.hwnds:
             self.previa.quitar_muertas(hwnds)
-        if self.ajustes["modo_juego"] and not self.vista:
-            self._modo_juego(activa)
+        if not self.vista:
+            self._pantalla_completa(activa)
 
     def _ver_maximizada(self, activa):
         """Transparencia «Automática»: ¿la ventana de delante está maximizada? En el escritorio, no; la
@@ -1865,9 +1867,17 @@ class Barra(QObject):
                 self.temaCambio.emit()
                 self._zonas_vidrio()
 
-    def _modo_juego(self, activa):
-        """Oculta la barra solo en las pantallas con algo a pantalla completa. Solo pausa animaciones/música
-        cuando todos los monitores están ocupados a pantalla completa."""
+    def _mirar_plena(self):
+        """Un vídeo del navegador pasa a pantalla completa en su misma ventana, sin ningún aviso de Windows: la
+        barra tardaba hasta 3 s (REVISION_MS) en quitarse. Mirar solo la ventana de delante cuesta muy poco."""
+        activa = win.user32.GetForegroundWindow()
+        if activa and win.is_fullscreen(activa) != (self._plena.get(win.monitor_of(activa)) == activa):
+            self.actualizar_ventanas()
+
+    def _pantalla_completa(self, activa):
+        """Oculta la barra (siempre, como la de Windows) en las pantallas con un vídeo o un juego a pantalla
+        completa. El ajuste «Modo juego» solo decide si, con todas las pantallas así, se pausan además las
+        animaciones, la música y los atajos: antes, con él apagado, la barra se quedaba encima de los vídeos."""
         if win.is_fullscreen(activa):
             self._plena[win.monitor_of(activa)] = activa
         elif activa and win.class_name(activa) not in win.SHELL_CLASSES:
@@ -1880,7 +1890,7 @@ class Barra(QObject):
         if self._plena:
             self._quitar_previa()
         todas_plenas = bool(self.paneles) and all(p.pantalla_real() in self._plena for p in self.paneles)
-        animar = not todas_plenas
+        animar = not (todas_plenas and self.ajustes["modo_juego"])
         if animar != self._animar:
             self._animar = animar
             if self.musica:
@@ -3646,9 +3656,6 @@ class Barra(QObject):
         self.ajustes["modo_juego"] = si
         self._guardar()
         if not si:
-            self._plena.clear()
-            for p in self.paneles:
-                p.mostrar(True)
             if not self._animar:              # se apagó con algo a pantalla completa: todo vuelve a moverse
                 self._animar = True
                 if self.musica:
