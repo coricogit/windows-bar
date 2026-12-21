@@ -90,6 +90,9 @@ class Gpu:
             if datos:
                 nuevo[luid.lo, i] = struct.unpack_from("<q", datos)[0]
         pasado = (ahora - self._cuando) * 1e7         # en unidades de 100 ns
+        if pasado <= 0:
+            self._old, self._cuando = nuevo, ahora
+            return 0
         uso = max((100 * (v - self._old[k]) / pasado for k, v in nuevo.items() if k in self._old), default=0)
         self._old, self._cuando = nuevo, ahora
         return max(0, min(100, round(uso)))

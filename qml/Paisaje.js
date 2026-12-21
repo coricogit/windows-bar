@@ -109,86 +109,86 @@ function capas(clave, L, o) {
   }
 
   if (clave === "original") {
-    // Mica: los colores de tu fondo de pantalla en dos olas nítidas al pie (2.2: antes, manchas difuminadas),
-    // y un filo de luz arriba.
-    var m1 = (o.mica && o.mica[0]) || o.acento || "#3D7BC4", m2 = (o.mica && o.mica[1]) || "#8A5CC0"
-    var f = o.clara ? 0.55 : 1
-    relleno("M0 " + ALTO + "V44C" + S(120) + " 34 " + S(230) + " 52 " + S(380) + " 46S" + S(620) + " 36 " + n(L) + " 48V" + ALTO + "Z", m1, 0.26 * f)
-    relleno("M0 " + ALTO + "V54C" + S(160) + " 48 " + S(300) + " 60 " + S(470) + " 52S" + S(680) + " 44 " + n(L) + " 50V" + ALTO + "Z", m2, 0.3 * f)
+    // Fluent 2 Mica: suaves olas de color en los extremos con centro calmo y filo especular superior.
+    var m1 = (o.mica && o.mica[0]) || o.acento || "#60CDFF", m2 = (o.mica && o.mica[1]) || "#8A5CC0"
+    var f = o.clara ? 0.50 : 0.85
+    relleno("M0 " + ALTO + "V46C" + S(120) + " 36 " + S(230) + " 52 " + S(380) + " 48S" + S(620) + " 38 " + n(L) + " 48V" + ALTO + "Z", m1, 0.22 * f)
+    relleno("M0 " + ALTO + "V54C" + S(160) + " 48 " + S(300) + " 58 " + S(470) + " 54S" + S(680) + " 46 " + n(L) + " 52V" + ALTO + "Z", m2, 0.24 * f)
     trazo("M24 1.2H" + n(L - 24), o.clara ? "#000000" : "#FFFFFF", 1, o.clara ? 0.08 : 0.16)
-    calma = 0.3
+    calma = 0.55
   } else if (clave === "aurora") {
     R = azar(7); d = ""
-    for (i = 0; i < Math.round(34 * L / DISENO); i++) d += circ(n(R() * L), n(3 + R() * 37), 0.8)
-    relleno(d, "#FFFFFF", o.clara ? 0.35 : 0.7)
-    trazo("M" + S(-20) + " 52C" + S(110) + " 8 " + S(250) + " 62 " + S(390) + " 30S" + S(640) + " -4 " + S(780) + " 36",
-          "#5EEAD4", 12, 0.55, true)
-    trazo("M" + S(-20) + " 30C" + S(140) + " 60 " + S(300) + " 6 " + S(450) + " 40S" + S(660) + " 58 " + S(780) + " 14",
-          o.prisma || "#93A3FF", 10, 0.5, true)
-    trazo("M" + S(-20) + " 14C" + S(160) + " 30 " + S(320) + " 0 " + S(520) + " 22S" + S(700) + " 40 " + S(780) + " 50",
-          "#F0A8FF", 7, 0.38, true)
-    calma = 0.45
+    for (i = 0; i < Math.round(30 * L / DISENO); i++) d += circ(n(enExtremos(R, L)), n(4 + R() * 34), 0.85)
+    relleno(d, "#FFFFFF", o.clara ? 0.35 : 0.65)
+    trazo("M" + S(-20) + " 52C" + S(110) + " 12 " + S(250) + " 58 " + S(390) + " 34S" + S(640) + " 4 " + S(780) + " 38",
+          "#5EEAD4", 10, 0.48, true)
+    trazo("M" + S(-20) + " 30C" + S(140) + " 56 " + S(300) + " 12 " + S(450) + " 40S" + S(660) + " 54 " + S(780) + " 18",
+          o.prisma || "#818CF8", 9, 0.44, true)
+    trazo("M" + S(-20) + " 14C" + S(160) + " 28 " + S(320) + " 6 " + S(520) + " 24S" + S(700) + " 38 " + S(780) + " 48",
+          "#F0A8FF", 6, 0.32, true)
+    calma = 0.72
   } else if (clave === "bosque") {
-    astro(694, 16, 18, 7, noche ? "#F1EAD4" : "#F6E7B0", 0.1)
-    relleno(pinos(3, 13, 22, 34, false, L), "#4E6340", 0.95)
-    relleno(pinos(11, 21, 28, 42, true, L), "#3A4A2E", 1)
-    relleno(pinos(19, 34, 40, 56, true, L), "#1C2516", 1)
-    if (invierno) {                    // nieve en invierno
+    astro(694, 16, 17, 6.5, noche ? "#F2F0E4" : "#F6E7B0", 0.12)
+    relleno(pinos(3, 14, 20, 32, true, L), "#3D5736", 0.88)
+    relleno(pinos(11, 22, 26, 40, true, L), "#2B3F27", 0.94)
+    relleno(pinos(19, 34, 36, 52, true, L), "#162116", 0.98)
+    if (invierno) {                    // nieve sutil en los extremos en invierno
       R = azar(17); d = ""
-      for (i = 0; i < Math.round(40 * L / DISENO); i++) d += circ(n(R() * L), n(4 + R() * 56), 0.9)
-      relleno(d, "#FFFFFF", 0.75)
+      for (i = 0; i < Math.round(32 * L / DISENO); i++) d += circ(n(enExtremos(R, L)), n(4 + R() * 54), 0.9)
+      relleno(d, "#FFFFFF", 0.65)
     }
-    calma = 0.5
+    calma = 0.76
   } else if (clave === "minimo") {
     d = ""
-    for (var y = 6; y < 64; y += 8) for (var x = 6; x < L; x += 8) d += "M" + x + " " + y + "h1v1h-1Z"
-    relleno(d, o.clara ? "#000000" : "#FFFFFF", o.clara ? 0.1 : 0.12)
-    trazo("M24 1.2H" + n(L - 24), o.clara ? "#000000" : "#FFFFFF", 1, o.clara ? 0.08 : 0.14)
+    for (var y = 8; y < 60; y += 10) for (var x = 8; x < L; x += 10) d += "M" + x + " " + y + "h1v1h-1Z"
+    relleno(d, o.clara ? "#000000" : "#FFFFFF", o.clara ? 0.08 : 0.10)
+    trazo("M24 1.2H" + n(L - 24), o.clara ? "#000000" : "#FFFFFF", 1, o.clara ? 0.09 : 0.16)
     calma = 0
   } else if (clave === "pixel") {
-    var cielo = { amanecer: ["#FF9E80", 0.16], dia: ["#74C0FC", 0.2], atardecer: ["#FF6B6B", 0.16] }[o.momento]
+    var cielo = { amanecer: ["#FF9E80", 0.14], dia: ["#74C0FC", 0.18], atardecer: ["#FF6B6B", 0.14] }[o.momento]
     if (cielo) relleno("M0 0H" + n(L) + "V64H0Z", cielo[0], cielo[1])
     if (noche) {
       R = azar(9); d = ""
-      for (i = 0; i < 30; i++) d += "M" + Math.round(enExtremos(R, L) / 3) * 3 + " " + Math.round((3 + R() * 26) / 3) * 3 + "h3v3h-3Z"
-      relleno(d, "#FFF4D6", 0.85)
+      for (i = 0; i < 28; i++) d += "M" + Math.round(enExtremos(R, L) / 3) * 3 + " " + Math.round((3 + R() * 26) / 3) * 3 + "h3v3h-3Z"
+      relleno(d, "#FFF6DC", 0.85)
     } else {
       var nube = "m0 6h6v-3h6v-3h9v3h6v3h3v6h-30z"
-      relleno("M48 8" + nube + "M150 16" + nube, "#FFF4D6", 0.85)
-      relleno("M560 10" + nube, "#FFF4D6", 0.85, dx)
+      relleno("M48 8" + nube + "M150 16" + nube, "#FFF6DC", 0.85)
+      relleno("M560 10" + nube, "#FFF6DC", 0.85, dx)
     }
     if (!o.sinAstro) {
       relleno("M694 6h12v3h3v12h-3v3h-12v-3h-3v-12h3Z", noche ? "#FFE9A8" : "#FFD23F", 1, dx)
-      if (noche) relleno("M700 9h6v3h-6Z", "#2B2350", 0.35, dx)
+      if (noche) relleno("M700 9h6v3h-6Z", "#211A3D", 0.35, dx)
     }
-    relleno(colina(-4, 270, 44, 20, 2, 4), "#3F7D4E", 1)
-    relleno(colina(490, 764, 44, 22, 4, 4), "#3F7D4E", 1, dx)
-    relleno(colina(-4, 200, 56, 14, 6, 4), "#2F5E3B", 1)
-    relleno(colina(560, 764, 56, 16, 8, 4), "#2F5E3B", 1, dx)
-    relleno("M0 60H" + n(L) + "v4H0Z", "#1E3D27", 1)
-    calma = 0.35
+    relleno(colina(-4, 250, 46, 18, 2, 4), "#3F7D4E", 0.95)
+    relleno(colina(510, 764, 46, 20, 4, 4), "#3F7D4E", 0.95, dx)
+    relleno(colina(-4, 190, 56, 13, 6, 4), "#2F5E3B", 0.98)
+    relleno(colina(570, 764, 56, 15, 8, 4), "#2F5E3B", 0.98, dx)
+    relleno("M0 60H" + n(L) + "v4H0Z", "#1E3D27", 0.95)
+    calma = 0.68
   } else if (clave === "sakura") {
-    trazo("M-10 4C40 14 70 10 120 22S190 30 236 26M70 11C80 2 95 -1 110 3M150 25C160 34 172 38 190 38", "#6B3B4E", 2.6, 0.6)
-    trazo("M770 60C720 50 690 54 640 44S570 36 524 40M690 54C684 62 672 64 660 63M610 40C600 30 590 26 574 26", "#6B3B4E", 2.6, 0.6, false, dx)
+    trazo("M-10 4C40 14 70 10 120 22S190 30 236 26M70 11C80 2 95 -1 110 3M150 25C160 34 172 38 190 38", "#6B3B4E", 2.4, 0.52)
+    trazo("M770 60C720 50 690 54 640 44S570 36 524 40M690 54C684 62 672 64 660 63M610 40C600 30 590 26 574 26", "#6B3B4E", 2.4, 0.52, false, dx)
     var izq = [[34, 9], [62, 13], [96, 3], [122, 21], [160, 32], [188, 37], [222, 26]]
     var der = [[726, 52], [700, 54], [662, 62], [646, 45], [600, 36], [576, 26], [540, 40]]
     var flores = function (lista) { var s = ""; for (var k = 0; k < lista.length; k++) s += circ(lista[k][0], lista[k][1], 4 + k % 3); return s }
-    var botones = function (lista) { var s = ""; for (var k = 0; k < lista.length; k++) s += circ(lista[k][0], lista[k][1], 1.6); return s }
-    relleno(flores(izq), "#F4A6BD", 0.95); relleno(flores(der), "#F4A6BD", 0.95, dx)
-    relleno(botones(izq), "#C2385F", 0.9); relleno(botones(der), "#C2385F", 0.9, dx)
+    var botones = function (lista) { var s = ""; for (var k = 0; k < lista.length; k++) s += circ(lista[k][0], lista[k][1], 1.5); return s }
+    relleno(flores(izq), "#F4A6BD", 0.88); relleno(flores(der), "#F4A6BD", 0.88, dx)
+    relleno(botones(izq), "#C2385F", 0.82); relleno(botones(der), "#C2385F", 0.82, dx)
     R = azar(13); d = ""
-    for (i = 0; i < 16; i++) d += elip(n(enExtremos(R, L)), n(8 + R() * 48), 2.4, 1.4)
-    relleno(d, "#E99AB2", 0.65)
-    calma = 0.45
+    for (i = 0; i < 14; i++) d += elip(n(enExtremos(R, L)), n(8 + R() * 48), 2.2, 1.3)
+    relleno(d, "#E99AB2", 0.58)
+    calma = 0.72
   } else if (clave === "tokyo") {
-    astro(700, 14, 15, 6, "#C0CAF5", 0.08)
-    relleno(edificios(31, 0, L, 14, 30, 0)[0], "#252A3E", 1)
-    var luz = noche ? 0.3 : 0.14
-    var a = edificios(41, 0, EXTREMO, 22, 48, luz), b = edificios(51, L - EXTREMO, L, 22, 48, luz)
-    relleno(a[0] + b[0], "#2F3549", 1)
-    relleno(a[1] + b[1], "#E0AF68", 0.8)
-    trazo("M0 62.6H" + n(L), "#7AA2F7", 1.2, 0.6)
-    calma = 0.45
+    astro(700, 14, 15, 6, "#C0CAF5", 0.10)
+    relleno(edificios(31, 0, EXTREMO + 30, 14, 28, 0)[0], "#22273D", 0.90)
+    relleno(edificios(35, L - EXTREMO - 30, L, 14, 28, 0)[0], "#22273D", 0.90)
+    var luz = noche ? 0.30 : 0.16
+    var a = edificios(41, 0, EXTREMO, 20, 44, luz), b = edificios(51, L - EXTREMO, L, 20, 44, luz)
+    relleno(a[0] + b[0], "#2C324B", 0.95)
+    relleno(a[1] + b[1], "#E0AF68", 0.82)
+    trazo("M0 62.6H" + n(L), "#7AA2F7", 1.2, 0.58)
+    calma = 0.76
   }
   return { capas: C, calma: calma }
 }

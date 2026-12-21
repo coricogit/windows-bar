@@ -88,7 +88,7 @@ Item {
   // ---------- Vidrio de Windows (2.3, barra/cristal.py) ----------
   // Dónde va el vidrio de verdad: [x, y, ancho, alto, radio] de cada pieza, en la ventana. Escondida, nada.
   readonly property var cristal: {
-    if (!t.cristal || escondida) return []
+    if (!t.cristal || escondida || fuera > 2) return []
     if (unica && !separadas) return [[isla.x, isla.y, isla.width, isla.height, isla.radius]]
     if (!separadas) return [[cuerpo.x, cuerpo.y, cuerpo.width, cuerpo.height, cuerpo.radius]]
     var r = [], zs = [izquierda, centro, derecha]
@@ -108,7 +108,7 @@ Item {
   // Lo que sale de la ventana no se ve y, transparente, deja pasar los clics.
   readonly property bool escondida: typeof oculta !== "undefined" && oculta
   property real fuera: escondida ? (v ? width : height) : 0
-  Behavior on fuera { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
+  Behavior on fuera { enabled: barra.animar; NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
   Rectangle {
     id: raya
     opacity: root.escondida ? 0.75 : 0

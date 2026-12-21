@@ -23,73 +23,148 @@ Loader {
 
   Component {
     id: inicio
-    Boton {
-      id: botonInicio
-      alto: mod.alto
-      colores: mod.c
-      ancho: mod.tema.maqueta ? (mod.tema.pasoMq || 44) : mod.tema.compacto ? 30 : 38
-      abierto: !!barra.inicioAbierto
-      ayuda: "Inicio · Clic derecho: menú Win+X · Clic central: buscar en Windows"
-      onPulsado: function(b) {
-        if (b === Qt.LeftButton) { var p = botonInicio.mapToGlobal(width / 2, height / 2); barra.abrir_inicio(p.x, p.y) }
-        else barra.accion(b === Qt.RightButton ? "menu_inicio" : "buscador")
+    Item {
+      width: botonInicio.width + (sepInicio.visible ? 10 : 0)
+      height: mod.v ? botonInicio.height : mod.alto
+      Boton {
+        id: botonInicio
+        tema: mod.tema
+        alto: mod.alto
+        colores: mod.c
+        ancho: mod.tema.maqueta ? (mod.tema.pasoMq || 44) : mod.tema.esDockDual ? 44 : mod.tema.compacto ? 30 : 38
+        abierto: !!barra.inicioAbierto
+        ayuda: "Inicio · Clic derecho: menú Win+X · Clic central: buscar en Windows"
+        onPulsado: function(b) {
+          if (b === Qt.LeftButton) { var p = botonInicio.mapToGlobal(width / 2, height / 2); barra.abrir_inicio(p.x, p.y) }
+          else barra.accion(b === Qt.RightButton ? "menu_inicio" : "buscador")
+        }
+        Logo { anchors.centerIn: parent; anchors.verticalCenterOffset: mod.tema.esDockDual ? -2 : 0; tema: mod.tema; encima: botonInicio.encima; abierto: !!barra.inicioAbierto }
       }
-      Logo { anchors.centerIn: parent; tema: mod.tema; encima: botonInicio.encima; abierto: !!barra.inicioAbierto }
+      Rectangle {
+        id: sepInicio
+        visible: !!mod.tema.esDockDual && !mod.v
+        x: botonInicio.width + 6
+        anchors.verticalCenter: parent.verticalCenter
+        width: 1; height: 22
+        color: mod.c.texto; opacity: 0.14
+      }
     }
   }
 
-  Component {          // Vista de tareas: Win+Tab; con varios escritorios, en cuál estás
+  Component {          // Vista de tareas: en barra superior DMS, puntos elásticos que se estiran en cápsulas M3
     id: vistaC
-    Boton {
-      id: botonVista
-      alto: mod.alto
-      colores: mod.c
-      readonly property string numero: mod.tema.vista || "insignia"
-      readonly property bool varios: barra.escritorio.total > 1
-      // El de Windows 11 se dibuja (IconoVista); con el número al lado, el glifo de reserva.
-      readonly property bool win11: mod.tema.icono_vista === "windows" && !(numero === "texto" && varios)
-      ancho: numero === "texto" && varios ? natural : mod.tema.compacto ? 30 : 38
-      fuente: numero === "texto" && varios ? mod.tema.fuente : "Segoe Fluent Icons"
-      tam: numero === "texto" && varios ? mod.tema.tamano : 16
-      glifo: numero === "texto" && varios ? (mod.tema.glifoVista || "\uE7C4") : ""
-      texto: numero === "texto" && varios ? barra.escritorio.n : win11 ? "" : (mod.tema.glifoVista || "\uE7C4")
-      ayuda: "Vista de tareas" + (barra.escritorio.total > 1 ? " · Escritorio " + barra.escritorio.n + " de " + barra.escritorio.total : "")
-             + " · Rueda: cambiar de escritorio · Clic central: escritorio nuevo"
-      onPulsado: function(b) { barra.accion(b === Qt.MiddleButton ? "escritorio_nuevo" : "vista") }
-      onRueda: function(p) { barra.accion(p > 0 ? "escritorio_ant" : "escritorio_sig") }
-      IconoVista {
-        visible: botonVista.win11
-        anchors.centerIn: parent
-        anchors.verticalCenterOffset: botonVista.numero === "puntos" && botonVista.varios && !mod.v ? -2 : 0
-        lado: Math.round(Math.min(20, mod.alto * 0.42))
-        tinta: mod.c.texto
+    Item {
+      id: vistaWrap
+      readonly property bool dmsPills: !!mod.tema.esSuperior && !mod.v
+      readonly property int totalReal: Math.max(1, Math.min(6, barra.escritorio.total || 1))
+      readonly property int actualWs: Math.max(1, Math.min(totalReal, barra.escritorio.n || 1))
+      width: dmsPills ? wsRow.implicitWidth + 16 : botonVista.width
+      height: dmsPills ? mod.alto : botonVista.height
+
+      // ===== Dank Material 3 Elastic Workspace Pills =====
+      Rectangle {
+        visible: vistaWrap.dmsPills
+        anchors { fill: parent; topMargin: 5; bottomMargin: 5 }
+        radius: mod.tema.pixelado ? 0 : height / 2
+        color: zWs.containsMouse ? mod.c.encima : "transparent"
+        Behavior on color { enabled: barra.animar; ColorAnimation { duration: 150 } }
       }
-      Row {              // Puntos: uno por escritorio, el tuyo encendido
-        visible: botonVista.numero === "puntos" && botonVista.varios
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: mod.tema.compacto ? 2 : 5 }
-        spacing: 2
+      Row {
+        id: wsRow
+        visible: vistaWrap.dmsPills
+        anchors.centerIn: parent
+        spacing: 5
         Repeater {
-          model: Math.min(6, barra.escritorio.total)
+          model: vistaWrap.totalReal
           Rectangle {
-            width: index + 1 === barra.escritorio.n ? 6 : 3; height: 3
-            radius: mod.tema.pixelado ? 0 : 1.5
-            color: index + 1 === barra.escritorio.n ? mod.c.acento : mod.c.tenue
+            readonly property bool act: (index + 1) === vistaWrap.actualWs
+            anchors.verticalCenter: parent.verticalCenter
+            width: act ? 24 : 8
+            height: 8
+            radius: mod.tema.pixelado ? 0 : 4
+            color: act ? (mod.c.acento_grafico || mod.c.acento) : mod.velo(0.32)
+            Behavior on width { enabled: barra.animar; SpringAnimation { spring: 5.0; damping: 0.46; epsilon: 0.3 } }
+            Behavior on color { enabled: barra.animar; ColorAnimation { duration: 200 } }
           }
         }
+        // Punto fantasma sutil si solo hay 1 escritorio (clic central crea uno nuevo)
+        Rectangle {
+          visible: vistaWrap.totalReal === 1
+          anchors.verticalCenter: parent.verticalCenter
+          width: 7; height: 7; radius: mod.tema.pixelado ? 0 : 3.5
+          color: mod.velo(zWs.containsMouse ? 0.36 : 0.18)
+          Behavior on color { enabled: barra.animar; ColorAnimation { duration: 160 } }
+        }
       }
-      Rectangle {        // el número del escritorio, si hay más de uno
-        visible: botonVista.numero === "insignia" && barra.escritorio.total > 1
-        anchors { right: parent.right; bottom: parent.bottom; rightMargin: 3; bottomMargin: mod.tema.compacto ? 3 : 6 }
-        width: Math.max(13, num.implicitWidth + 5); height: 13
-        radius: mod.tema.pixelado ? 0 : 6.5
-        color: mod.c.acento
-        Texto {
-          id: num
+      Aviso {
+        visible: vistaWrap.dmsPills
+        texto: "Escritorio " + barra.escritorio.n + " de " + barra.escritorio.total + " · Clic: Vista de tareas · Rueda: cambiar · Clic central: nuevo"
+        fuente: zWs; ladoForzado: "arriba"
+      }
+      MouseArea {
+        id: zWs
+        visible: vistaWrap.dmsPills
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+        onClicked: function(e) { barra.accion(e.button === Qt.MiddleButton ? "escritorio_nuevo" : "vista") }
+        onWheel: function(w) { barra.accion(w.angleDelta.y > 0 ? "escritorio_ant" : "escritorio_sig") }
+      }
+
+      // ===== Vista clásica (modo Dock clásico) =====
+      Boton {
+        id: botonVista
+        visible: !vistaWrap.dmsPills
+        tema: mod.tema
+        alto: mod.alto
+        colores: mod.c
+        readonly property string numero: mod.tema.vista || "insignia"
+        readonly property bool varios: barra.escritorio.total > 1
+        readonly property bool win11: mod.tema.icono_vista === "windows" && !(numero === "texto" && varios)
+        ancho: numero === "texto" && varios ? natural : mod.tema.compacto ? 30 : 38
+        fuente: numero === "texto" && varios ? mod.tema.fuente : "Segoe Fluent Icons"
+        tam: numero === "texto" && varios ? mod.tema.tamano : 16
+        glifo: numero === "texto" && varios ? (mod.tema.glifoVista || "\uE7C4") : ""
+        texto: numero === "texto" && varios ? barra.escritorio.n : win11 ? "" : (mod.tema.glifoVista || "\uE7C4")
+        ayuda: "Vista de tareas" + (barra.escritorio.total > 1 ? " · Escritorio " + barra.escritorio.n + " de " + barra.escritorio.total : "")
+               + " · Rueda: cambiar de escritorio · Clic central: escritorio nuevo"
+        onPulsado: function(b) { barra.accion(b === Qt.MiddleButton ? "escritorio_nuevo" : "vista") }
+        onRueda: function(p) { barra.accion(p > 0 ? "escritorio_ant" : "escritorio_sig") }
+        IconoVista {
+          visible: botonVista.win11
           anchors.centerIn: parent
-          text: barra.escritorio.n
-          font.pixelSize: 9; font.variableAxes: ({ "opsz": 8 })
-          font.bold: true
-          color: mod.c.acento.hslLightness > 0.55 ? "#000000" : "#FFFFFF"
+          anchors.verticalCenterOffset: botonVista.numero === "puntos" && botonVista.varios && !mod.v ? -2 : 0
+          lado: Math.round(Math.min(20, mod.alto * 0.42))
+          tinta: mod.c.texto
+        }
+        Row {
+          visible: botonVista.numero === "puntos" && botonVista.varios
+          anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: mod.tema.compacto ? 2 : 5 }
+          spacing: 2
+          Repeater {
+            model: Math.min(6, barra.escritorio.total)
+            Rectangle {
+              width: index + 1 === barra.escritorio.n ? 6 : 3; height: 3
+              radius: mod.tema.pixelado ? 0 : 1.5
+              color: index + 1 === barra.escritorio.n ? mod.c.acento : mod.c.tenue
+            }
+          }
+        }
+        Rectangle {
+          visible: botonVista.numero === "insignia" && barra.escritorio.total > 1
+          anchors { right: parent.right; bottom: parent.bottom; rightMargin: 3; bottomMargin: mod.tema.compacto ? 3 : 6 }
+          width: Math.max(13, num.implicitWidth + 5); height: 13
+          radius: mod.tema.pixelado ? 0 : 6.5
+          color: mod.c.acento
+          Texto {
+            id: num
+            anchors.centerIn: parent
+            text: barra.escritorio.n
+            font.pixelSize: 9; font.variableAxes: ({ "opsz": 8 })
+            font.bold: true
+            color: mod.c.acento.hslLightness > 0.55 ? "#000000" : "#FFFFFF"
+          }
         }
       }
     }
@@ -205,7 +280,8 @@ Loader {
       readonly property real largo: sobran > 0 ? caben * paso - spacing : largoTodo
       width: mod.v ? mod.alto : largo
       height: mod.v ? largo : mod.alto
-      clip: true
+      // Solo recortar si desbordan (+N): así la lupa y el rebote en el dock respiran sin cortarse arriba
+      clip: lista.sobran > 0
       interactive: mod.v ? contentHeight > height : contentWidth > width
       spacing: 2 + mod.tema.aire / 2
       model: tareas
@@ -233,6 +309,40 @@ Loader {
       property bool alFinal: false
       // La gota: sus dos bordes van a distinta velocidad, así se estira al moverse.
       property Item activaItem: null
+      // Píldora activa deslizante (Liquid Glass v3.2): viaja elásticamente entre ventanas activas en el dock dual.
+      Rectangle {
+        id: pildoraActiva
+        parent: lista.contentItem
+        z: -1
+        property Item a: null
+        readonly property Item activa: lista.activaItem
+        onActivaChanged: { if (activa) { soltarPil.stop(); ir(activa) } else soltarPil.restart() }
+        Component.onCompleted: a = activa
+        Timer { id: soltarPil; interval: 80; onTriggered: pildoraActiva.ir(pildoraActiva.activa) }
+        property bool aLaDerecha: true
+        function ir(nuevo) {
+          if (nuevo && a && nuevo !== a) aLaDerecha = nuevo.x > a.x
+          a = nuevo
+        }
+        visible: !!mod.tema.esDockDual && !!mod.tema.marcaDesliza && !mod.v && !!a && !!a.abierta
+        property bool vio: false
+        onVisibleChanged: if (visible) Qt.callLater(function() { pildoraActiva.vio = pildoraActiva.visible }); else vio = false
+        property real izq: a ? a.x + 2 : 0
+        property real der: a ? a.x + a.width - 2 : 0
+        Behavior on izq { enabled: pildoraActiva.vio && barra.animar
+          SpringAnimation { spring: pildoraActiva.aLaDerecha ? 2.4 : 5.0; damping: pildoraActiva.aLaDerecha ? 0.40 : 0.46; epsilon: 0.3 } }
+        Behavior on der { enabled: pildoraActiva.vio && barra.animar
+          SpringAnimation { spring: pildoraActiva.aLaDerecha ? 5.0 : 2.4; damping: pildoraActiva.aLaDerecha ? 0.46 : 0.40; epsilon: 0.3 } }
+        x: Math.min(izq, der)
+        width: Math.max(24, Math.abs(der - izq))
+        y: a ? a.y + 6 : 6
+        height: a ? Math.max(20, a.height - 16) : Math.max(20, mod.alto - 16)
+        radius: mod.tema.pixelado ? 0 : 14
+        readonly property color accK: Qt.lighter(mod.c.acento_grafico || mod.c.acento, 1.0)
+        color: mod.tema.id === "original" || mod.tema.id === "minimo" ? mod.velo(0.13) : Qt.rgba(accK.r, accK.g, accK.b, 0.22)
+        border.width: 0
+        Behavior on color { enabled: barra.animar; ColorAnimation { duration: 220 } }
+      }
       // La marca que se desliza (Funciones): una sola raya de acento que viaja hasta la ventana
       // activa, con los dos bordes a distinta velocidad como la gota. Se pone encima de la raya
       // corta de su botón (Tarea.qml: indicador); al aparecer, sin venir de lejos.
@@ -269,8 +379,8 @@ Loader {
           SpringAnimation { spring: marca.aLaDerecha ? 4.5 : 1.6; damping: marca.aLaDerecha ? 0.42 : 0.32; epsilon: 0.3 } }
         x: Math.min(izq, der)
         width: Math.max(6, Math.abs(der - izq))
-        height: mod.tema.compacto ? 3 : 4
-        y: a ? a.y + a.height - (mod.tema.compacto ? 0 : 2) - height : 0
+        height: mod.tema.esDockDual ? 3 : mod.tema.compacto ? 3 : 4
+        y: a ? a.y + a.height - (mod.tema.esDockDual ? 3 : mod.tema.compacto ? 0 : 2) - height : 0
         radius: mod.tema.pixelado ? 0 : height / 2
         // Con Prisma, del color del programa activo (el mismo que su halo): un solo color por programa,
         // en vez del halo de su icono con la raya del acento de Windows encima. En los temas claros,
@@ -347,8 +457,8 @@ Loader {
         visible: mod.tema.indicador === "gota" && !mod.v && !!activaItem
         property real izq: activaItem ? activaItem.x + 2 : 0
         property real der: activaItem ? activaItem.x + activaItem.width - 2 : 0
-        Behavior on izq { SpringAnimation { spring: 3.6; damping: 0.36; epsilon: 0.3 } }
-        Behavior on der { SpringAnimation { spring: 2.2; damping: 0.30; epsilon: 0.3 } }
+        Behavior on izq { enabled: barra.animar; SpringAnimation { spring: 3.6; damping: 0.36; epsilon: 0.3 } }
+        Behavior on der { enabled: barra.animar; SpringAnimation { spring: 2.2; damping: 0.30; epsilon: 0.3 } }
         x: Math.min(izq, der)
         width: Math.max(12, Math.abs(der - izq))
         y: 4
@@ -470,9 +580,9 @@ Loader {
 
       Row {
         id: barritas
-        x: mod.v ? (sis.width - width) / 2 : 4
+        x: mod.v ? (sis.width - width) / 2 : 6
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 3
+        spacing: mod.tema.esSuperior ? 4 : 3
         visible: sis.mini && opacity > 0
         opacity: sis.abierto ? 0 : 1
         Behavior on opacity { enabled: barra.mover; NumberAnimation { duration: 180 } }
@@ -483,14 +593,14 @@ Loader {
             readonly property color tono: valor >= 85 ? mod.c.alerta
                 : ([mod.c.medidor1, mod.c.medidor2, mod.c.medidor3][index] || mod.c.acento)
             visible: valor >= 0         // sin GPU medible, no sale
-            width: 4
-            height: Math.round(mod.alto * 0.5)
-            radius: mod.tema.pixelado ? 0 : 2
-            color: Qt.rgba(tono.r, tono.g, tono.b, 0.22)
+            width: mod.tema.esSuperior ? 5 : 4
+            height: Math.round(mod.alto * (mod.tema.esSuperior ? 0.48 : 0.5))
+            radius: mod.tema.pixelado ? 0 : 2.5
+            color: Qt.rgba(tono.r, tono.g, tono.b, 0.24)
             Rectangle {
               anchors.bottom: parent.bottom
               width: parent.width
-              height: Math.max(2, parent.height * Math.min(100, parent.valor) / 100)
+              height: Math.max(3, parent.height * Math.min(100, parent.valor) / 100)
               radius: parent.radius
               color: parent.tono
               Behavior on height { enabled: barra.mover; NumberAnimation { duration: 300 } }
@@ -503,10 +613,14 @@ Loader {
         parent: mod
         anchors.fill: parent
         Aviso {
-          texto: "CPU " + barra.datos.cpu + " %  ·  RAM " + barra.datos.ram + " %" + (barra.datos.gpu >= 0 ? "  ·  GPU " + barra.datos.gpu + " %" : "")
+          texto: "CPU " + barra.datos.cpu + " %  ·  RAM " + barra.datos.ram + " %" + (barra.datos.gpu >= 0 ? "  ·  GPU " + barra.datos.gpu + " %" : "") + "  ·  Clic: Modos y carga"
           fuente: zm
         }
-        MouseArea { id: zm; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+        MouseArea {
+          id: zm; anchors.fill: parent; hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: { var p = sis.mapToGlobal(sis.width / 2, sis.height); barra.abrir_centro(p.x, p.y, "modos") }
+        }
       }
     }
   }
@@ -539,7 +653,7 @@ Loader {
       Item {           // el estante (Funciones): con algo dentro, o mientras se arrastran archivos sobre la barra
         id: estanteBoton
         readonly property var e: barra.estanteInfo
-        visible: !!e.visible && esPrimaria
+        visible: !!e.visible && esPrimaria && !mod.tema.esSuperior
         x: rejilla.px(0); y: rejilla.py(0)
         width: rejilla.celda
         height: mod.v ? width : mod.alto
@@ -723,6 +837,7 @@ Loader {
   Component {
     id: volumen
     Boton {
+      tema: mod.tema
       alto: mod.alto
       colores: mod.c
       abierto: (barra.abiertos || []).indexOf("control") >= 0
@@ -730,7 +845,7 @@ Loader {
       texto: mod.tema.glifos ? (mudo ? "\uE74F" : ["\uE993", "\uE994", "\uE995"][Math.min(2, Math.floor(barra.datos.volumen / 34))])
              : (barra.datos.silencio ? "✕" : "♪") + (mod.v ? "\n" : " ") + barra.datos.volumen + "%"
       fuente: mod.tema.glifos ? "Segoe Fluent Icons" : mod.tema.fuente
-      tam: mod.tema.glifos ? 16 : mod.tema.tamano
+      tam: mod.tema.glifos ? (mod.tema.esSuperior ? 14 : 16) : mod.tema.tamano
       glifo: (barra.datos.red || "") + (barra.datos.bateria ? (mod.v ? "
 " : "") + barra.datos.bateria : "")
       ayuda: (barra.datos.redTexto ? barra.datos.redTexto + "
@@ -977,9 +1092,6 @@ Loader {
           }
         }
       }
-      property int fase: 0
-      Timer { interval: 250; repeat: true; running: actividad.hay && actividad.a.id === "musica" && barra.mover
-              onTriggered: actividad.fase++ }
       Aviso { texto: actividad.globo ? "" : actividad.todas.map(function(x) { return x.titulo }).join(" · ") + " · Clic: abrir"; fuente: zact }
       MouseArea {
         id: zact
@@ -1001,7 +1113,7 @@ Loader {
     id: reloj
     Grid {
     // Columnas justas: con alguna de más, Grid deja un hueco al final.
-    columns: mod.v ? 1 : 1 + (foco.visible ? 1 : 0) + (crono.visible ? 1 : 0) + (vivo.visible ? 1 : 0) + (progresoReloj.visible ? 1 : 0) + (etiquetasReloj.visible ? 1 : 0)
+    columns: mod.v ? 1 : Math.max(1, (hora.visible ? 1 : 0) + (foco.visible ? 1 : 0) + (crono.visible ? 1 : 0) + (vivo.visible ? 1 : 0) + (progresoReloj.visible ? 1 : 0) + (botonAlertas.visible ? 1 : 0) + (botonAjustesSup.visible ? 1 : 0) + (etiquetasReloj.visible ? 1 : 0))
     verticalItemAlignment: Grid.AlignVCenter
     horizontalItemAlignment: Grid.AlignHCenter
     Item {             // modo concentración: una luna; clic para salir
@@ -1127,8 +1239,8 @@ Loader {
     Item {
       id: vivo
       readonly property var a: barra.avisoReloj
-      readonly property bool conAviso: !!mod.tema.relojVivo && !mod.v && !!a.titulo
-      readonly property bool conMusica: !!mod.tema.relojVivo && !mod.v && !conAviso && !barra.concentrado && !mod.tema.islaDinamica
+      readonly property bool conAviso: !!mod.tema.relojVivo && !mod.tema.esSuperior && !mod.v && !!a.titulo
+      readonly property bool conMusica: !!mod.tema.relojVivo && !mod.tema.esSuperior && !mod.v && !conAviso && !barra.concentrado && !mod.tema.islaDinamica
                                         && (!!barra.cancion.sonando || sobreVivo.hovered) && !!barra.cancion.titulo
       readonly property real natural: conAviso ? filaAviso.implicitWidth + 26 : conMusica ? filaMusica.implicitWidth + 18 : 0
       width: natural
@@ -1335,6 +1447,7 @@ Loader {
       }
     }
     Boton {
+      tema: mod.tema
       alto: mod.alto
       colores: mod.c
       id: hora
@@ -1552,7 +1665,7 @@ Loader {
         }
         Texto {
           visible: hora.conFecha
-          text: (hora.estilo === "una_linea" ? "·  " : "")
+          text: (hora.estilo === "una_linea" ? "· " : "")
                 + hora.ahora.toLocaleDateString(Qt.locale(), hora.formatoSinDia)
           // La fecha, un paso por debajo de la hora: en el color tenue del tema (en pastilla, sobre el acento).
           color: hora.estilo === "pastilla" || hora.estilo === "windows" ? hora.tinta : mod.c.tenue
@@ -1565,26 +1678,27 @@ Loader {
           font.bold: false
           // La fecha, al menos 12 px (bajaba a 10). El tamaño, aparte: el eje de la letra lo lee sin
           // pasar por `font` (si no, en vertical, bucle de enlaces en Texto._opsz).
-          readonly property real tamF: mod.tema.maqueta ? 11 : Math.max(hora.doble ? 11 : 12, Math.round((hora.estilo === "windows" ? 12
+          readonly property real tamF: mod.tema.maqueta ? 11 : mod.tema.esSuperior ? 12 : Math.max(hora.doble ? 11 : 12, Math.round((hora.estilo === "windows" ? 12
                                       : Math.max(13, mod.tema.tamano)) * hora.f))
           font.pixelSize: tamF
           _opsz: tamF >= 20 ? 36 : tamF > 12 ? 10.5 : 8
         }
       }
       }
-      ayuda: ahora.toLocaleDateString(Qt.locale(), Locale.LongFormat) + "
-Clic: calendario · Clic central: notificaciones"
+      // En la barra superior DMS, el reloj ya vive en la píldora central; aquí van Campana, Modos y Ajustes.
+      visible: !mod.tema.esSuperior
+      ayuda: ahora.toLocaleDateString(Qt.locale(), Locale.LongFormat) + "\nClic: calendario · Clic central: notificaciones"
       onPulsado: function(b) {
         if (b === Qt.RightButton) barra.menu()
         else if (b === Qt.MiddleButton) barra.accion("avisos")
         else { var p = hora.mapToGlobal(hora.width / 2, hora.height / 2); barra.calendario(p.x, p.y) }
       }
-      Timer { interval: 1000; running: true; repeat: true; onTriggered: hora.ahora = hora.reloj() }
-      // Reloj vivo: los avisos que te perdiste, en un número sobre la esquina de la hora; clic: verlos.
+      Timer { interval: 1000; running: hora.visible && !barra.horaFija; repeat: true; onTriggered: hora.ahora = hora.reloj() }
+      // Reloj vivo (modo clásico): los avisos que te perdiste en un número sobre la hora.
       Rectangle {
         id: sinVer
         readonly property int n: barra.historial.sinVer
-        visible: !!mod.tema.relojVivo && n > 0 && !mod.v
+        visible: !!mod.tema.relojVivo && !mod.tema.esSuperior && n > 0 && !mod.v
         // En la esquina de arriba a la derecha, junto a la hora (Modulo: hora.hueco le deja sitio).
         // Dentro de la hora, a la altura de su parte de arriba (antes asomaba por la esquina de la cápsula).
         // A la altura de las cifras de la hora, centrado con ellas (antes iba al borde de arriba de la
@@ -1610,6 +1724,107 @@ Clic: calendario · Clic central: notificaciones"
           onClicked: { var p = sinVer.mapToGlobal(sinVer.width / 2, sinVer.height / 2); barra.avisos_en(p.x, p.y) }
         }
       }
+    }
+    // Campana de Centro de Alertas (siempre accesible en la barra superior v3.1, con péndulo animado v3.2)
+    Item {
+      id: botonAlertas
+      visible: !!mod.tema.esSuperior && !mod.v
+      readonly property int n: barra.historial.sinVer
+      property int prevN: 0
+      onNChanged: {
+        if (n > prevN && barra.animar) { animCampana.restart(); animBadgePop.restart() }
+        prevN = n
+      }
+      Component.onCompleted: prevN = n
+      readonly property bool abierto: (barra.abiertos || []).indexOf("lista_avisos") >= 0
+      width: visible ? (n > 0 ? 44 : 32) : 0
+      height: visible ? mod.alto : 0
+      Rectangle {
+        anchors { fill: parent; topMargin: 5; bottomMargin: 5 }
+        radius: mod.tema.pixelado ? 0 : height / 2
+        readonly property color acc: Qt.lighter(mod.c.acento_grafico || mod.c.acento, 1.0)
+        color: botonAlertas.abierto ? Qt.rgba(acc.r, acc.g, acc.b, 0.25)
+               : zAl.containsMouse ? mod.c.encima : "transparent"
+        Behavior on color { enabled: barra.animar; ColorAnimation { duration: 180 } }
+      }
+      Row {
+        anchors.centerIn: parent
+        spacing: 4
+        Texto {
+          id: iconoCampana
+          anchors.verticalCenter: parent.verticalCenter
+          text: "\uEA8F"
+          font.family: "Segoe Fluent Icons"
+          font.pixelSize: 13; _opsz: 10.5; font.bold: false
+          color: botonAlertas.n > 0 ? (mod.c.acento_grafico || mod.c.acento) : mod.c.texto
+          transformOrigin: Item.Top
+          SequentialAnimation on rotation {
+            id: animCampana
+            running: false
+            NumberAnimation { to: 20; duration: 95; easing.type: Easing.OutQuad }
+            NumberAnimation { to: -16; duration: 105; easing.type: Easing.InOutQuad }
+            NumberAnimation { to: 11; duration: 95; easing.type: Easing.InOutQuad }
+            NumberAnimation { to: -6; duration: 85; easing.type: Easing.InOutQuad }
+            NumberAnimation { to: 0; duration: 80; easing.type: Easing.OutQuad }
+          }
+        }
+        Rectangle {
+          id: badgeCampana
+          visible: botonAlertas.n > 0
+          anchors.verticalCenter: parent.verticalCenter
+          width: Math.max(15, tAl.implicitWidth + 6); height: 15
+          radius: mod.tema.pixelado ? 0 : 7.5
+          color: mod.c.acento_grafico || mod.c.acento
+          SequentialAnimation on scale {
+            id: animBadgePop
+            running: false
+            NumberAnimation { to: 1.35; duration: 120; easing.type: Easing.OutBack }
+            NumberAnimation { to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+          }
+          Text {
+            id: tAl
+            anchors.centerIn: parent
+            text: botonAlertas.n > 9 ? "9+" : botonAlertas.n
+            color: Qt.lighter(parent.color, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
+            font.family: "Segoe UI Variable Text"; font.pixelSize: 9; font.variableAxes: ({ "opsz": 8 }); font.bold: true
+          }
+        }
+      }
+      Aviso { texto: botonAlertas.n > 0 ? "Centro de alertas (" + botonAlertas.n + " sin ver)" : "Centro de alertas"; fuente: zAl; ladoForzado: "arriba" }
+      Accessible.role: Accessible.Button
+      Accessible.name: botonAlertas.n > 0 ? "Centro de alertas, " + botonAlertas.n + " sin ver" : "Centro de alertas"
+      Accessible.onPressAction: { var p = botonAlertas.mapToGlobal(width / 2, height); barra.avisos_en(p.x, p.y) }
+      MouseArea {
+        id: zAl
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: { var p = botonAlertas.mapToGlobal(width / 2, height); barra.avisos_en(p.x, p.y) }
+      }
+    }
+    // Botón rápido de Ajustes DMS en la píldora derecha de la barra superior (v5.0)
+    Item {
+      id: botonAjustesSup
+      visible: !!mod.tema.esSuperior && !mod.v
+      width: visible ? 32 : 0
+      height: visible ? mod.alto : 0
+      Rectangle {
+        anchors { fill: parent; topMargin: 5; bottomMargin: 5 }
+        radius: mod.tema.pixelado ? 0 : height / 2
+        color: zAjSup.containsMouse ? mod.c.encima : "transparent"
+        Behavior on color { enabled: barra.animar; ColorAnimation { duration: 150 } }
+      }
+      Texto {
+        anchors.centerIn: parent
+        text: "\uE713"
+        font.family: "Segoe Fluent Icons"; font.pixelSize: 13; _opsz: 10.5; font.bold: false
+        color: mod.c.texto
+        rotation: zAjSup.containsMouse ? 45 : 0
+        Behavior on rotation { enabled: barra.animar; SpringAnimation { spring: 4.5; damping: 0.5; epsilon: 0.5 } }
+      }
+      Aviso { texto: "Ajustes de Windows Bar"; fuente: zAjSup; ladoForzado: "arriba" }
+      Accessible.role: Accessible.Button; Accessible.name: "Ajustes de Windows Bar"
+      MouseArea { id: zAjSup; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: barra.menu() }
     }
     // Junto al reloj, después de él (como en Núcleo Bar): el modo activo, el Turbo con lo que le queda y la
     // carga alta de CPU o GPU. Clic: el centro de mando, en Modos.
@@ -1717,8 +1932,8 @@ Clic: calendario · Clic central: notificaciones"
         id: dibujo
         visible: mod.tema.clima !== "emoji"
         tema: mod.tema
-        tipo: barra.tiempo.tipo
-        noche: barra.tiempo.noche
+        tipo: barra.tiempo.tipo || "despejado"
+        noche: !!barra.tiempo.noche
         x: mod.v ? (parent.width - width) / 2 : 7
         y: mod.v ? 1 : (parent.height - height) / 2
       }
@@ -1739,8 +1954,13 @@ Clic: calendario · Clic central: notificaciones"
         id: zw
         anchors.fill: parent
         hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: function(e) { if (e.button === Qt.RightButton) barra.menu(); else barra.accion("widgets") }
+        onClicked: function(e) {
+          if (e.button === Qt.RightButton) barra.menu()
+          else if (mod.tema.esSuperior) { var p = wid.mapToGlobal(wid.width / 2, wid.height); barra.calendario(p.x, p.y) }
+          else barra.accion("widgets")
+        }
       }
     }
   }

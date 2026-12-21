@@ -82,6 +82,15 @@ def cargar(raices=(RAIZ, PROPIOS)):
 
 
 FORMATOS = {"dock": "Dock"}
+DISPOSICIONES = {"dual_islas": "Píldoras DMS (3 islas + Dock)",
+                 "dual_frame": "Frame Conectado DMS + Dock",
+                 "dual": "Barra Continua + Dock",
+                 "clasico": "Dock clásico (una barra)"}
+ALTO_SUPERIOR = 40
+ALTO_SUPERIOR_ISLAS = 42
+MARGEN_SUPERIOR_ISLAS = 6
+ALTO_DOCK_DUAL = 60
+MARGEN_DOCK_DUAL = 8
 UNA_ISLA = ("dock",)
 # Los formatos quitados (2.0, barra única y dock): todos pasan a ser el dock.
 ANTIGUOS = {f: "dock" for f in ("tema", "compacta", "isla", "completa", "flotante", "islas", "islas_compactas", "esquinas",
@@ -390,11 +399,11 @@ GLIFOS = {"windows": "\uE721", "windows_mono": "\uE721", "lupa": "\uE721", "caja
 GLIFOS_VISTA = {**GLIFOS, "windows": "\uE7C4"}
 
 # Las lupas de la barra de Windows 11, tal como vienen en el sistema (no se copian).
-LUPAS = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "SystemApps",
-                     "MicrosoftWindows.Client.Core_cw5n1h2txyewy", "StartMenu", "Assets", "SearchIcons")
+RUTA_LUPAS_WIN = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "SystemApps",
+                              "MicrosoftWindows.Client.Core_cw5n1h2txyewy", "StartMenu", "Assets", "SearchIcons")
 
 
-def imagenes_lupa(modo, carpeta=LUPAS):
+def imagenes_lupa(modo, carpeta=RUTA_LUPAS_WIN):
     """{"oscuro", "claro"}: URL de la lupa de Windows 11 para fondo oscuro y para claro,
     o {} si este Windows no las trae (entonces se usa el glifo).
     `modo`: "windows" (en color, la de la barra) o "windows_mono"."""
@@ -494,6 +503,93 @@ def con_maqueta(t, islas=False):
             "separacionZonas": 21, "lupa": 0, "compactaDock": False, "islasDock": False, "capsulas": False,
             "anilloReloj": False, "hora": "windows", "fecha": "dd/MM/yyyy", "separar": True,
             "radio": rb, "radioBoton": round(rb * 0.7), **MEDIDAS_MAQUETA}
+
+
+def con_barra_superior(t, islas=False, frame=False, sistema=True, vista=True, widgets=True, isla_reposo=True):
+    """5.0 Dank Material Edition: barra superior modular en 3 estilos:
+    - `islas=True`: Píldoras flotantes DMS (3 cápsulas con acrílico real)
+    - `frame=True`: Frame Conectado DMS (barra cápsula flotante unificada)
+    - por defecto: Barra Continua superior.
+    Aloja Launcher + Escritorios elásticos + CPU/RAM/GPU + Clima a la izquierda,
+    Píldora Dinámica (Cava + Música + Reloj/Fecha) al centro, y Modos/Turbo + Bandeja +
+    Campana de alertas + Control + Ajustes a la derecha."""
+    izquierda = [["inicio"]]
+    if vista:
+        izquierda.append(["vista"])
+    if sistema:
+        izquierda.append(["sistema"])
+    if widgets:
+        izquierda.append(["widgets"])
+    derecha = [["bandeja", "volumen"], ["reloj"]]
+    flotante = bool(islas or frame)
+    rb = 0 if t["pixelado"] or t.get("corchetes") else (21 if flotante else 0)
+    return {
+        **t,
+        "lado": "arriba",
+        "vertical": False,
+        "forma": "islas" if flotante else "completa",
+        "unica": flotante,
+        "dentro": flotante,
+        "dock": False,
+        "compacto": True,
+        "maqueta": False,
+        "esSuperior": True,
+        "islasSuperior": bool(islas),
+        "frameSuperior": bool(frame),
+        "islasDock": False,
+        "islaReposo": bool(isla_reposo),
+        "alto": ALTO_SUPERIOR_ISLAS if flotante else ALTO_SUPERIOR,
+        "margen": MARGEN_SUPERIOR_ISLAS if flotante else 0,
+        "radio": rb,
+        "radioBoton": 0 if t["pixelado"] else 14,
+        "borde": (2 if t["pixelado"] else 1),
+        "relleno": 14 if not flotante else 10,
+        "aire": 3,
+        "separacion": 10 if not flotante else 12,
+        "icono": 18,
+        "lupa": 0.0,
+        "centrado": True,
+        "capsulas": False,
+        "separar": False,
+        "relojDoble": False,
+        "hora": "una_linea",
+        "anilloReloj": False,
+        "modulos": {"izquierda": izquierda, "centro": [], "derecha": derecha},
+    }
+
+
+def con_dock_dual(t, lupa="normal"):
+    """5.0 Dank Material Edition: dock flotante en píldora (24 px) con onda magnética,
+    píldora activa deslizante tonal, rebote elástico y Estante."""
+    rb = 0 if t["pixelado"] or t.get("corchetes") else 24
+    return {
+        **t,
+        "lado": "abajo",
+        "vertical": False,
+        "forma": "islas",
+        "unica": True,
+        "dentro": True,
+        "dock": True,
+        "compacto": False,
+        "maqueta": False,
+        "esDockDual": True,
+        "esSuperior": False,
+        "islasDock": False,
+        "alto": ALTO_DOCK_DUAL,
+        "margen": MARGEN_DOCK_DUAL,
+        "icono": 30,
+        "lupa": LUPA_VALOR.get(lupa, LUPA_VALOR["normal"]),
+        "relleno": 8,
+        "aire": 4,
+        "separacion": 6,
+        "borde": 2 if t["pixelado"] else 1,
+        "radio": rb,
+        "radioBoton": 0 if t["pixelado"] else 14,
+        "centrado": True,
+        "capsulas": False,
+        "separar": False,
+        "modulos": {"izquierda": [], "centro": [["inicio", "tareas"]], "derecha": []},
+    }
 
 
 # El icono de Windows de siempre (Barra → «Logo de Windows»): los cuatro paneles azules, igual en todos los temas.
@@ -626,7 +722,93 @@ def con_accesible(t, detras=None):
     claros = t["coloresClaros"]
     if claros.get("acento"):            # las piezas claras (Grupo.qml) ponen su acento encima: el gráfico, igual
         claros = {**claros, "acento_grafico": claros["acento"]}
-    return {**t, "colores": c, "coloresClaros": claros}
+    out = {**t, "colores": c, "coloresClaros": claros}
+    out["m3"] = tonos_m3(out)
+    return out
+
+
+def _mezcla(a, b, k):
+    """Mezcla dos colores RGB (0..1): `k=0` da `a`, `k=1` da `b`."""
+    return tuple(x * (1 - k) + y * k for x, y in zip(a[:3], b[:3]))
+
+
+def _sobre_rgb(c):
+    """Texto de mayor contraste (#0A1220 o #FFFFFF) sobre `c`."""
+    return "#0A1220" if contraste(c[:3], (0.04, 0.07, 0.13)) >= contraste(c[:3], (1.0, 1.0, 1.0)) else "#FFFFFF"
+
+
+def tonos_m3(t):
+    """Paleta tonal Material 3 Expressive (DankMaterialShell) derivada del tema actual.
+    Funciona en modo oscuro, modo claro, opacidad 0% y alto contraste."""
+    c = t["colores"]
+    clara = bool(t.get("clara")) or luz(rgb(c["texto"])) < 0.25
+    base_raw = rgb(c["fondo"])
+    # Superficie sólida tonal para contenedores (incluso cuando la barra está al 0% transparente)
+    neutro = (0.96, 0.97, 0.99) if clara else (0.08, 0.09, 0.13)
+    surf = _mezcla(neutro, base_raw[:3], max(0.35, base_raw[3])) if base_raw[3] < 0.85 else base_raw[:3]
+    hacia_arriba = (0.0, 0.0, 0.0) if clara else (1.0, 1.0, 1.0)
+    prim = rgb(c.get("acento_grafico") or c["acento"])[:3]
+    sec = rgb(c.get("acento2") or c["acento"])[:3]
+    ter_raw = c.get("medidor2") or ("#0F766E" if clara else "#5EEAD4")
+    ter = rgb(ter_raw)[:3]
+    err = rgb(c.get("alerta") or ("#C42B1C" if clara else "#FF7B93"))[:3]
+
+    if t.get("altoContraste"):
+        s_hex = _hex(*surf)
+        return {
+            "surface": s_hex, "surfaceLow": s_hex, "surfaceMed": s_hex, "surfaceHigh": s_hex, "surfaceHighest": s_hex,
+            "primary": c["acento"], "onPrimary": _sobre_rgb(prim),
+            "primaryCont": c["acento"], "onPrimaryCont": _sobre_rgb(prim),
+            "secondary": c["acento2"], "secondaryCont": s_hex, "onSecondaryCont": c["texto"],
+            "tertiary": c["acento"], "tertiaryCont": s_hex, "onTertiaryCont": c["texto"],
+            "error": c["alerta"], "onError": _sobre_rgb(err), "errorCont": s_hex, "onErrorCont": c["alerta"],
+            "onSurface": c["texto"], "onSurfaceVar": c["texto"],
+            "outline": c["texto"], "outlineSubtle": c["texto"], "spec": "transparent",
+        }
+
+    # Si `primary` es casi blanco/negro acromático (ej. Mínimo Glass), reducir su mezcla para evitar grises lavados.
+    prim_sat = colorsys.rgb_to_hsv(*prim)[1]
+    tinte_k = 1.0 if prim_sat > 0.18 else 0.25
+
+    s_low = _mezcla(surf, hacia_arriba, 0.042 if not clara else 0.032)
+    s_med = _mezcla(surf, hacia_arriba, 0.078 if not clara else 0.058)
+    s_high = _mezcla(surf, hacia_arriba, 0.125 if not clara else 0.095)
+    s_highest = _mezcla(surf, hacia_arriba, 0.185 if not clara else 0.14)
+    # Tinte tonal M3 sutil hacia `primary` en las elevaciones
+    s_low = _mezcla(s_low, prim, 0.035 * tinte_k)
+    s_med = _mezcla(s_med, prim, 0.055 * tinte_k)
+    s_high = _mezcla(s_high, prim, 0.075 * tinte_k)
+    s_highest = _mezcla(s_highest, prim, 0.09 * tinte_k)
+
+    p_cont = _mezcla(s_med, prim, (0.28 if not clara else 0.24) if prim_sat > 0.18 else (0.14 if not clara else 0.12))
+    sec_cont = _mezcla(s_med, sec, 0.24 if not clara else 0.20)
+    ter_cont = _mezcla(s_med, ter, 0.24 if not clara else 0.20)
+    err_cont = _mezcla(s_low, err, 0.26 if not clara else 0.18)
+
+    if t.get("pixelado"):
+        outline = c.get("borde") or _hex(*hacia_arriba, 0.45)
+        outline_subtle = _hex(*_mezcla(surf, prim, 0.45), 0.55)
+        spec = "transparent"
+    else:
+        # Líneas suaves estilo Dank Material: borde exterior ~11 %, tarjetas/divisores interiores ~5.5 %
+        tono_borde = _mezcla(hacia_arriba, prim, 0.30 if prim_sat > 0.18 else 0.0)
+        outline = _hex(*tono_borde, 0.10 if clara else 0.12)
+        outline_subtle = _hex(*tono_borde, 0.055 if clara else 0.06)
+        spec = "#4DFFFFFF" if clara else "#12FFFFFF"
+    return {
+        "surface": _hex(*surf), "surfaceLow": _hex(*s_low), "surfaceMed": _hex(*s_med),
+        "surfaceHigh": _hex(*s_high), "surfaceHighest": _hex(*s_highest),
+        "primary": _hex(*prim), "onPrimary": _sobre_rgb(prim),
+        "primaryCont": _hex(*p_cont), "onPrimaryCont": ajustar(_hex(*prim), [p_cont], TEXTO),
+        "secondary": _hex(*sec), "secondaryCont": _hex(*sec_cont),
+        "onSecondaryCont": ajustar(_hex(*sec), [sec_cont], TEXTO),
+        "tertiary": _hex(*ter), "tertiaryCont": _hex(*ter_cont),
+        "onTertiaryCont": ajustar(_hex(*ter), [ter_cont], TEXTO),
+        "error": _hex(*err), "onError": _sobre_rgb(err), "errorCont": _hex(*err_cont),
+        "onErrorCont": ajustar(_hex(*err), [err_cont], TEXTO),
+        "onSurface": c["texto"], "onSurfaceVar": c["tenue"],
+        "outline": outline, "outlineSubtle": outline_subtle, "spec": spec,
+    }
 
 
 def con_alto_contraste(t, hc):
@@ -643,9 +825,11 @@ def con_alto_contraste(t, hc):
               "medidor1": acento, "medidor2": acento, "medidor3": acento, "cava1": acento, "cava2": acento,
               "isla_texto": texto, "isla_tenue": texto, "isla_ok": acento, "isla_aviso": acento, "isla_acento": acento,
               "isla_alerta": hc["enlace"]})
-    return {**t, "colores": c, "coloresClaros": c, "fondoUrl": "", "fondo": "", "adorno": 0, "translucida": False,
-            "opacidad": 100, "vidrio": False, "adapta": False, "dinamico": False, "contorno": False, "sombraReloj": False,
-            "altoContraste": True, "borde": max(1, t.get("borde", 0))}
+    out = {**t, "colores": c, "coloresClaros": c, "fondoUrl": "", "fondo": "", "adorno": 0, "translucida": False,
+           "opacidad": 100, "vidrio": False, "adapta": False, "dinamico": False, "contorno": False, "sombraReloj": False,
+           "altoContraste": True, "borde": max(1, t.get("borde", 0))}
+    out["m3"] = tonos_m3(out)
+    return out
 
 
 def base_de(t):
@@ -703,7 +887,7 @@ def con_icono(t, tono):
 
 def alto_total(t):
     """Alto de la ventana. Los normales usan todo el hueco de la barra de Windows."""
-    return t["alto"] + 2 * t["margen"] if t["compacto"] or t["vertical"] or t["dock"] else NORMAL
+    return t["alto"] + 2 * t["margen"] if t["compacto"] or t["vertical"] or t["dock"] or t.get("esSuperior") else NORMAL
 
 
 # ----- Camaleón -------------------------------------------------------------

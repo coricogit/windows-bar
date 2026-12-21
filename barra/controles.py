@@ -102,7 +102,7 @@ class Controles(QObject):
         if c is None or not c.visible():
             self._t_apps.stop()
             return
-        if self._estado["pestana"] == "sonido":
+        if self._estado["pestana"] in ("rapido", "sonido"):
             self._leer_apps()
 
     def _leer_redes(self):

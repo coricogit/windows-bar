@@ -113,9 +113,9 @@ class EncajeAbajo(QObject):
         win.user32.GetMonitorInfoW(win.user32.MonitorFromPoint(pos, 2), ctypes.byref(info))
         m, a = info.rcMonitor, info.rcWork
         pantalla, area = (m.left, m.top, m.right, m.bottom), (a.left, a.top, a.right, a.bottom)
-        self._ver(mitad_de_abajo(area) if en_zona((pos.x, pos.y), pantalla, area) else None)
+        self._ver(mitad_de_abajo(area) if en_zona((pos.x, pos.y), pantalla, area) else None, pantalla)
 
-    def _ver(self, destino):
+    def _ver(self, destino, pantalla_fis=None):
         self._destino = destino
         if destino is None:
             if self._previa and self._previa.isVisible():
@@ -124,15 +124,31 @@ class EncajeAbajo(QObject):
         if self._previa is None:
             self._previa = Previa()
         self._previa.color = QColor(self._color())
-        # De píxeles reales a los de Qt (iguales con la escala al 100 %).
+        # Mapeo respecto al origen físico del monitor (soporta monitores con DPI mixto).
         centro = ((destino[0] + destino[2]) // 2, (destino[1] + destino[3]) // 2)
-        pantalla = next((s for s in QGuiApplication.screens()
-                         if s.geometry().contains(round(centro[0] / s.devicePixelRatio()),
-                                                  round(centro[1] / s.devicePixelRatio()))),
-                        QGuiApplication.primaryScreen())
+        pantalla = None
+        if pantalla_fis is not None:
+            pw, ph = pantalla_fis[2] - pantalla_fis[0], pantalla_fis[3] - pantalla_fis[1]
+            for s in QGuiApplication.screens():
+                k = s.devicePixelRatio()
+                g = s.geometry()
+                if abs(round(g.width() * k) - pw) <= 2 and abs(round(g.height() * k) - ph) <= 2:
+                    if abs(g.x() - pantalla_fis[0]) <= 2 and abs(g.y() - pantalla_fis[1]) <= 2:
+                        pantalla = s
+                        break
+        if pantalla is None:
+            pantalla = next((s for s in QGuiApplication.screens()
+                             if s.geometry().contains(round(centro[0] / s.devicePixelRatio()),
+                                                      round(centro[1] / s.devicePixelRatio()))),
+                            QGuiApplication.primaryScreen())
         k = pantalla.devicePixelRatio()
-        self._previa.setGeometry(QRect(round(destino[0] / k), round(destino[1] / k),
-                                       round((destino[2] - destino[0]) / k), round((destino[3] - destino[1]) / k)))
+        g = pantalla.geometry()
+        if pantalla_fis is not None:
+            lx = g.x() + round((destino[0] - pantalla_fis[0]) / k)
+            ly = g.y() + round((destino[1] - pantalla_fis[1]) / k)
+        else:
+            lx, ly = round(destino[0] / k), round(destino[1] / k)
+        self._previa.setGeometry(QRect(lx, ly, round((destino[2] - destino[0]) / k), round((destino[3] - destino[1]) / k)))
         if not self._previa.isVisible():
             self._previa.show()
         self._previa.update()

@@ -1,61 +1,76 @@
 import QtQuick
 
-// Los iconos ocultos de la bandeja, en una ventanita que sale hacia arriba al pulsar la flecha «˄»,
-// como en Windows 11, pero con la forma, los colores y la opacidad del tema.
-// 2.3, como la maqueta (y Windows 11): solo los iconos, de cuatro en cuatro. Al pasar el ratón, una
-// chincheta para dejar cada uno a la vista en la barra.
-// Clic: el del icono · Clic derecho: su menú · Clic central o la chincheta: dejarlo a la vista en la barra.
-// Teclado: flechas entre iconos, Intro (clic), tecla Menú (clic derecho), Supr (a la vista), Esc cierra.
+// Iconos ocultos de la bandeja v4.0 Fluent Studio (barra/bandeja.py):
+// Cuadrícula limpia de 4 columnas con chincheta al pasar el ratón, navegación segura por teclado
+// y coherencia total con los 7 temas (incluye sombra dura 4 px y borde 2 px en Píxel Studio).
 FocusScope {
   id: raiz
-  readonly property var t: barra.tema
-  readonly property var c: t.colores
-  readonly property var iconos: barra.bandejaOculta
-  readonly property real radio: t.pixelado ? 0 : 8          // 2.3, Fluent: como el de iconos ocultos de Windows 11
-  readonly property real r2: t.pixelado ? 0 : Math.max(6, radio - 6)
-  // A juego con la barra (2.1): lo que es de una línea, en cápsula como las del dock; lo alto, redondeado.
-  function pil(h) { return t.pixelado ? 0 : 6 }
+  readonly property var b: (typeof barra !== "undefined" && barra) ? barra : null
+  readonly property var t: b ? b.tema : ({})
+  readonly property var c: (t && t.colores) ? t.colores : ({ fondo: "#202020", texto: "#FFFFFF", tenue: "#A0A0A0",
+                                                             borde: "#40FFFFFF", acento: "#4CC2FF" })
+  readonly property var iconos: b ? (b.bandejaOculta || []) : []
+  readonly property bool pixelado: !!(t && t.pixelado)
+  readonly property bool altoContraste: !!(t && t.altoContraste)
+  readonly property real sombraPx: pixelado && !altoContraste ? 4 : 0
+  readonly property real radio: pixelado ? 0 : 12
+  readonly property real r2: pixelado ? 0 : 8
+  function pil(h) { return r2 }
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
-  readonly property color fondo: { var k = Qt.lighter(c.fondo, 1.0); return Qt.rgba(k.r, k.g, k.b, Math.max(t.translucida ? 0.9 : 0.97, k.a)) }
-  readonly property color acento: c.acento_grafico || c.acento
+  readonly property color fondo: {
+    var k = Qt.lighter(c.fondo || "#202020", 1.0)
+    return Qt.rgba(k.r, k.g, k.b, Math.max(t && t.translucida ? 0.90 : 0.97, k.a))
+  }
+  readonly property color acento: c.acento_grafico || c.acento || "#4CC2FF"
   readonly property int columnas: Math.max(1, Math.min(4, iconos.length))
-  readonly property int celda: 40          // para iconos de 16-20 (antes 46, con los de 24)
+  readonly property int celda: 42
   property int elegido: -1
-  property bool abierta: false              // la pone barra/emergente.py
+  property bool abierta: false
   onAbiertaChanged: if (abierta) elegido = -1
-  readonly property string tipEncima: elegido >= 0 && elegido < iconos.length ? iconos[elegido].tip : ""
-  width: iconos.length === 0 ? pie.implicitWidth + 28 : rejilla.width + 16
-  height: iconos.length === 0 ? 44 : rejilla.height + 16
+  onIconosChanged: if (elegido >= iconos.length) elegido = iconos.length - 1
+  readonly property bool valido: elegido >= 0 && elegido < iconos.length
+  readonly property string tipEncima: valido ? iconos[elegido].tip : ""
+  width: (iconos.length === 0 ? pie.implicitWidth + 32 : rejilla.width + 18) + sombraPx
+  height: (iconos.length === 0 ? 48 : rejilla.height + 18) + sombraPx
   focus: true
   Keys.onEscapePressed: ventana.cerrar()
-  Keys.onRightPressed: elegido = Math.min(iconos.length - 1, elegido + 1)
-  Keys.onLeftPressed: elegido = Math.max(0, elegido - 1)
-  Keys.onDownPressed: elegido = Math.min(iconos.length - 1, elegido < 0 ? 0 : elegido + columnas)
-  Keys.onUpPressed: elegido = Math.max(0, elegido - columnas)
-  Keys.onReturnPressed: if (elegido >= 0) barra.pulsar_bandeja_arriba(iconos[elegido].key, "izquierdo")
-  Keys.onMenuPressed: if (elegido >= 0) barra.pulsar_bandeja_arriba(iconos[elegido].key, "derecho")
-  Keys.onDeletePressed: if (elegido >= 0) barra.pulsar_bandeja_arriba(iconos[elegido].key, "central")
+  Keys.onRightPressed: if (iconos.length > 0) elegido = Math.min(iconos.length - 1, elegido + 1)
+  Keys.onLeftPressed: if (iconos.length > 0) elegido = Math.max(0, elegido <= 0 ? 0 : elegido - 1)
+  Keys.onDownPressed: if (iconos.length > 0) elegido = Math.min(iconos.length - 1, elegido < 0 ? 0 : elegido + columnas)
+  Keys.onUpPressed: if (iconos.length > 0) elegido = Math.max(0, elegido < 0 ? 0 : elegido - columnas)
+  Keys.onReturnPressed: if (valido && b) b.pulsar_bandeja_arriba(iconos[elegido].key, "izquierdo")
+  Keys.onMenuPressed: if (valido && b) b.pulsar_bandeja_arriba(iconos[elegido].key, "derecho")
+  Keys.onDeletePressed: if (valido && b) b.pulsar_bandeja_arriba(iconos[elegido].key, "central")
   Accessible.role: Accessible.Dialog
   Accessible.name: "Iconos ocultos de la bandeja"
 
+  // Sombra dura 4 px en Píxel Studio
   Rectangle {
-    anchors.fill: parent
+    visible: raiz.sombraPx > 0
+    x: raiz.sombraPx; y: raiz.sombraPx
+    width: parent.width - raiz.sombraPx; height: parent.height - raiz.sombraPx
+    color: raiz.c.borde || "#120D24"
+  }
+
+  Rectangle {
+    id: marco
+    x: 0; y: 0
+    width: parent.width - raiz.sombraPx; height: parent.height - raiz.sombraPx
     radius: raiz.radio
-    color: "transparent"          // lo pinta VidrioMenu: el escritorio difuminado y el color encima
-    border.width: 1
-    border.color: raiz.c.borde && Qt.lighter(raiz.c.borde, 1.0).a > 0.05 ? raiz.c.borde : raiz.velo(0.14)
+    color: "transparent"
+    border.width: raiz.pixelado ? 2 : 1
+    border.color: raiz.c.borde && Qt.lighter(raiz.c.borde, 1.0).a > 0.06 ? raiz.c.borde : raiz.velo(0.16)
     VidrioMenu { fondo: raiz.fondo; radio: raiz.radio }
-    // El filo de luz de arriba, como el dock.
     Rectangle {
-      visible: !raiz.t.pixelado
-      x: raiz.radio; width: parent.width - 2 * raiz.radio; y: 1; height: 1
-      color: Qt.rgba(1, 1, 1, raiz.t.clara ? 0.5 : 0.08)
+      visible: !raiz.pixelado && !raiz.altoContraste
+      x: raiz.radio; width: Math.max(0, parent.width - 2 * raiz.radio); y: 1; height: 1
+      color: Qt.rgba(1, 1, 1, raiz.t && raiz.t.clara ? 0.55 : 0.14)
     }
   }
 
   Grid {
     id: rejilla
-    x: 8; y: 8
+    x: 9; y: 9
     columns: raiz.columnas
     spacing: 2
     Repeater {
@@ -65,45 +80,43 @@ FocusScope {
         readonly property bool encima: index === raiz.elegido
         width: raiz.celda; height: raiz.celda
         radius: raiz.pil(height)
-        color: encima ? raiz.velo(0.1) : "transparent"
+        color: encima ? raiz.velo(0.11) : "transparent"
         border.width: encima && raiz.activeFocus ? 1 : 0
         border.color: raiz.acento
         Behavior on color { ColorAnimation { duration: 100 } }
         Accessible.role: Accessible.Button
         Accessible.name: modelData.tip
-        Accessible.onPressAction: barra.pulsar_bandeja_arriba(modelData.key, "izquierdo")
+        Accessible.onPressAction: if (raiz.b) raiz.b.pulsar_bandeja_arriba(modelData.key, "izquierdo")
         Image {
           id: imgOculto
           anchors.centerIn: parent
-          // El icono del programa, el de Windows (grande y nítido, como en el dock), a 20 px y cargado a ese
-          // tamaño exacto. Si no lo hay (apps dentro de Python, iconos de Windows...), el que manda la app, a
-          // su tamaño de verdad, píxel a píxel (16 a 100 %): estirarlo lo pixelaba.
           readonly property bool programa: (modelData.programa || "") !== ""
           readonly property real dpr: Screen.devicePixelRatio || 1
           readonly property real lado: programa ? 20 : implicitWidth > 0 ? Math.min(20, implicitWidth / dpr) : 16
           width: lado; height: lado
           sourceSize: programa ? Qt.size(Math.round(20 * dpr), Math.round(20 * dpr)) : undefined
-          source: programa ? modelData.programa : modelData.icono === "" ? "" : modelData.icono + raiz.t.estiloBandeja
-          smooth: !raiz.t.pixelado; mipmap: !raiz.t.pixelado
+          source: programa ? modelData.programa : modelData.icono === "" ? "" : modelData.icono + (raiz.t.estiloBandeja || "")
+          smooth: !raiz.pixelado; mipmap: !raiz.pixelado
           cache: false
           scale: celda.encima ? 1.08 : 1
-          Behavior on scale { NumberAnimation { duration: 100 } }
+          Behavior on scale { enabled: !!raiz.b && raiz.b.animar; NumberAnimation { duration: 100 } }
         }
         MouseArea {
           anchors.fill: parent
           hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
           acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
           onEntered: raiz.elegido = index
           onClicked: function(m) {
-            barra.pulsar_bandeja_arriba(modelData.key, m.button === Qt.RightButton ? "derecho"
-                                                       : m.button === Qt.MiddleButton ? "central" : "izquierdo")
+            if (!raiz.b) return
+            raiz.b.pulsar_bandeja_arriba(modelData.key, m.button === Qt.RightButton ? "derecho"
+                                                        : m.button === Qt.MiddleButton ? "central" : "izquierdo")
           }
         }
-        // La chincheta: dejarlo a la vista en la barra (lo mismo que el clic central).
         Rectangle {
           visible: celda.encima
           anchors { right: parent.right; top: parent.top; margins: 2 }
-          width: 16; height: 16; radius: raiz.t.pixelado ? 0 : 8
+          width: 16; height: 16; radius: raiz.pixelado ? 0 : 8
           color: zch.containsMouse ? raiz.acento : raiz.velo(0.22)
           Accessible.role: Accessible.Button; Accessible.name: "Dejar " + modelData.tip + " a la vista"
           Text {
@@ -112,7 +125,7 @@ FocusScope {
           }
           MouseArea {
             id: zch; anchors.fill: parent; anchors.margins: -2; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-            onClicked: barra.pulsar_bandeja_arriba(modelData.key, "central")
+            onClicked: if (raiz.b) raiz.b.pulsar_bandeja_arriba(modelData.key, "central")
           }
         }
       }
@@ -121,9 +134,10 @@ FocusScope {
   Text {
     id: pie
     visible: raiz.iconos.length === 0
-    anchors.centerIn: parent
+    x: (marco.width - width) / 2; y: (marco.height - height) / 2
     text: "No hay iconos ocultos."
     color: raiz.c.tenue
-    font.family: raiz.t.fuente; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
+    font.family: (raiz.t && raiz.t.fuente) ? raiz.t.fuente : "Segoe UI Variable"
+    font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 })
   }
 }

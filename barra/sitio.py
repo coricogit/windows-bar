@@ -17,6 +17,11 @@ def margenes(lado, grosor):
     return tuple(grosor if lado == n else 0 for n in ("izquierda", "arriba", "derecha", "abajo"))
 
 
+def margenes_duales(arriba, abajo):
+    """Lo reservado en el diseño dual: arriba y abajo a la vez (izquierda, arriba, derecha, abajo)."""
+    return (0, max(0, int(arriba)), 0, max(0, int(abajo)))
+
+
 def en_borde(lado, zona, punto, grueso=2):
     """¿Está el ratón pegado al borde de la pantalla, a lo largo de la barra?
     `zona` es (x, y, ancho, alto) de la barra."""

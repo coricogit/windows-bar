@@ -25,7 +25,7 @@ sys.path.insert(0, AQUI)
 
 from PySide6.QtCore import (Property, QAbstractListModel, QByteArray, QEvent, QFileInfo, QLockFile, QModelIndex,  # noqa: E402
                             QObject, QPoint, QPointF, QRect, QRectF, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal, Slot)
-from PySide6.QtGui import QAction, QColor, QCursor, QFont, QGuiApplication, QImage, QPainter, QPainterPath  # noqa: E402
+from PySide6.QtGui import QAction, QColor, QCursor, QFont, QGuiApplication, QImage, QPainter, QPainterPath, QRegion  # noqa: E402
 from PySide6.QtQml import QQmlComponent, QQmlContext, QQmlEngine  # noqa: E402
 from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRendererInterface  # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
@@ -452,6 +452,8 @@ class Barra(QObject):
         self._animar = True
         self._titulo, self._tono_activo, self._progreso_reloj = "", "", {}
         self._aviso_reloj, self._aviso_reloj_py, self._aviso_reloj_n = {}, None, 0
+        self._alerta_flotante = None
+        self._prueba_alerta_i = 0
         # La vista (capturas, el estudio del menú) no lee ni guarda los tuyos.
         self.avisos = avisos.Historial("" if vista else os.path.join(DATOS, "avisos.json"), guardar=not vista)
         self._fin_aviso_reloj = self._queda_aviso_reloj = 0.0
@@ -466,6 +468,9 @@ class Barra(QObject):
         self._inicio = self._inicio_datos = self._donde_inicio = None
         self._bandeja_arriba = None
         self._t_colocar = QTimer(self, interval=700, timeout=self._colocar_lanzados)
+        self._t_cristal = QTimer(self, singleShot=True, interval=16, timeout=self._aplicar_cristal)
+        self._gancho = None
+        self.paneles_windows = None
         self._momento = self._que_momento()
         self._historia = {"cpu": [], "ram": [], "gpu": []}
         self._plena = {}
@@ -483,6 +488,8 @@ class Barra(QObject):
         self._ajustes_vista = self._menu = self._estudio_menu = self._fabrica_menu = None
         self._ajustes_comp = self._ajustes_ctx = None
         self._tema_cache = None
+        self._tema_sup_cache = None
+        self._tema_dock_cache = None
         self._menu_cerrado = 0.0         # para no reabrir el menú con el mismo clic que lo cerró
         self._es_estudio = False         # la barra de mentira del menú de ajustes (barra/menu.py)
         # Lo que pide Windows en Accesibilidad (se mira cada 10 s en _revisar_tema).
@@ -564,7 +571,7 @@ class Barra(QObject):
             # para la búsqueda del menú Inicio.
             QTimer.singleShot(20_000, self._leer_apps)          # para que la primera vez ya esté
         self._t_raton = QTimer(self, interval=120, timeout=self._vigilar_raton)
-        if self.ajustes["esconder"]:
+        if self.ajustes["esconder"] or (self._es_dual() and self.ajustes["dock_dodge"]):
             self._t_raton.start()
         self._sistema()
         self.actualizar_ventanas()
@@ -670,21 +677,85 @@ class Barra(QObject):
         if avisar:
             self.temaCambio.emit()
 
+    def _es_dual(self):
+        return self.ajustes.get("disposicion", "dual") in ("dual", "dual_islas", "dual_frame")
+
+    def _clave_tema(self):
+        a = self.ajustes
+        return (id(self.temas), self._elegido, self._momento, self._concentrado, self._tono_fondo, self._centrado,
+                self.vista, self._es_estudio, repr(self._contraste), repr(self._apariencia), repr(self._camaleon),
+                id(self._pix_fondo), len(self._pix_fondo),
+                repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"],
+                      self._opacidad(), a["disenos"], a["sistema"], a["iconos"], a["icono"],
+                      a["barra_busqueda"], a["vista_tareas"], a["widgets"], a["alineacion"], a["acrilico"], a["separar"],
+                      a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"], a["siempre_dia"],
+                      a["prisma"], a["reloj_vivo"], a["capsulas"], a["lupa"], a["dock_islas"], a["compacta"], a["logo_windows"],
+                      a["disposicion"], a["dock_dodge"], a["isla_reposo"]]))
+
     def _get_tema(self):
         """El tema tal como se ve ahora. QML lo lee cientos de veces en cada cambio (una por
         enlace): se calcula una vez por cada combinación de lo que lo decide y se reutiliza."""
-        a = self.ajustes
-        clave = (id(self.temas), self._elegido, self._momento, self._concentrado, self._tono_fondo, self._centrado,
-                 self.vista, self._es_estudio, repr(self._contraste), repr(self._apariencia), repr(self._camaleon),
-                 id(self._pix_fondo), len(self._pix_fondo),
-                 repr([a["variantes"].get(self._elegido), a["integrado"], a["posicion"],
-                       self._opacidad(), a["disenos"], a["sistema"], a["iconos"], a["icono"],
-                       a["barra_busqueda"], a["vista_tareas"], a["alineacion"], a["acrilico"], a["separar"], a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"], a["siempre_dia"],
-                       a["prisma"], a["reloj_vivo"], a["capsulas"], a["lupa"], a["dock_islas"], a["compacta"], a["logo_windows"]]))
+        clave = self._clave_tema()
         if self._tema_cache is not None and self._tema_cache[0] == clave:
             return self._tema_cache[1]
         t = self._calcular_tema()
         self._tema_cache = (clave, t)
+        return t
+
+    def _calcular_base_dual(self, lado):
+        t = self.temas[self._elegido]
+        if t["dinamico"]:
+            t = {**t, "colores": {**t["colores"], **self._camaleon}}
+        t = temas.con_momento(t, self._momento_dibujo())
+        op = self._opacidad()
+        if op < 100 and not t["translucida"]:
+            t = {**t, "translucida": True}
+        detras = temas.brillo_de_lado(self._pix_fondo, lado) if t["translucida"] else 0
+        t = temas.con_windows_y_opacidad(t, self._apariencia, "dock", op, detras)
+        t = temas.con_rediseno(t)
+        t = temas.con_widgets(t, self.ajustes["disenos"], self.ajustes["sistema"])
+        t = temas.con_concentracion(t, self._concentrado)
+        t = iconos.con_iconos(t, self.ajustes["iconos"])
+        t = temas.con_icono(t, self._tono_fondo if self.ajustes["icono"] == "fondo" or t["vidrio"] or t["adapta"] else None)
+        t = temas.con_logo_windows(t, self.ajustes["logo_windows"] and not self._contraste)
+        if self.ajustes["acento_fondo"] and self._tono_fondo and not self._contraste:
+            t = temas.con_acento_fondo(t, self._camaleon)
+        return t
+
+    def _finalizar_dual(self, t, lado):
+        detras = None
+        if t["translucida"] and not self.ajustes["esconder"] and self._pix_fondo:
+            acrilico = bool(self.ajustes["acrilico"] and 0 < self._opacidad() < 100)
+            detras = temas.fondo_detras(self._pix_suave if acrilico else self._pix_fondo, lado)
+        t = temas.con_alto_contraste(t, self._contraste) if self._contraste else temas.con_accesible(t, detras)
+        if not t["clara"] and temas.luz(temas.rgb(t["colores"]["texto"])) < 0.2:
+            t = {**t, "clara": True}
+        return self._con_retoques(t)
+
+    def _get_tema_superior(self):
+        clave = self._clave_tema()
+        if self._tema_sup_cache is not None and self._tema_sup_cache[0] == clave:
+            return self._tema_sup_cache[1]
+        a = self.ajustes
+        t = self._calcular_base_dual("arriba")
+        t = temas.con_barra_superior(t, islas=(a["disposicion"] == "dual_islas"),
+                                     frame=(a["disposicion"] == "dual_frame"),
+                                     sistema=a["sistema"] and not self._concentrado,
+                                     vista=a["vista_tareas"],
+                                     widgets=a["widgets"] and not self._concentrado,
+                                     isla_reposo=a["isla_reposo"])
+        t = self._finalizar_dual(t, "arriba")
+        self._tema_sup_cache = (clave, t)
+        return t
+
+    def _get_tema_dock(self):
+        clave = self._clave_tema()
+        if self._tema_dock_cache is not None and self._tema_dock_cache[0] == clave:
+            return self._tema_dock_cache[1]
+        t = self._calcular_base_dual("abajo")
+        t = temas.con_dock_dual(t, lupa=self.ajustes["lupa"])
+        t = self._finalizar_dual(t, "abajo")
+        self._tema_dock_cache = (clave, t)
         return t
 
     def _calcular_tema(self):
@@ -747,6 +818,20 @@ class Barra(QObject):
         # escritorio difuminado, que nunca dejaba ver las ventanas.
         vidrio_real = acrilico and not self.vista
         acrilico = acrilico and not vidrio_real
+        if t.get("esSuperior"):
+            return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, temas.alfa_de(op) / 0.6) if acrilico else 0.0,
+                    "cristal": vidrio_real, "separar": not t.get("islasSuperior"), "islasDock": False,
+                    "anilloReloj": False, "pilas": bool(a["pilas"]), "marcaDesliza": False,
+                    "prisma": bool(a["prisma"] and not self._contraste), "relojVivo": True,
+                    "capsulas": False, "islaDinamica": True,
+                    "mica": [self._camaleon[k] for k in ("acento", "acento2") if self._camaleon.get(k)]}
+        if t.get("esDockDual"):
+            return {**t, "acrilico": acrilico, "acrilicoFuerza": min(1.0, temas.alfa_de(op) / 0.6) if acrilico else 0.0,
+                    "cristal": vidrio_real, "separar": False, "islasDock": False,
+                    "anilloReloj": False, "pilas": bool(a["pilas"]), "marcaDesliza": bool(a["marca_desliza"]),
+                    "prisma": bool(a["prisma"] and not self._contraste), "relojVivo": False,
+                    "capsulas": False, "islaDinamica": False,
+                    "mica": [self._camaleon[k] for k in ("acento", "acento2") if self._camaleon.get(k)]}
         if t.get("maqueta"):        # 2.2: la maqueta manda (una píldora con su raya, sin cápsulas ni aro en la hora)
             islas = bool(a["dock_islas"] and t["unica"])
             return {**self._con_retoques({**t, "maqueta": False}), "maqueta": True, "separar": not islas, "islasDock": islas,
@@ -763,14 +848,50 @@ class Barra(QObject):
 
     @Slot()
     def cristal_movido(self):
-        """Una pieza de la barra se movió (o cambió): su vidrio con ella."""
+        """Una pieza de la barra se movió (o cambió): agrupa cambios en un marco (~60 Hz)
+        para no saturar SetWindowPos/Acrylic en DWM durante animaciones de lupa o dock."""
+        if not self._t_cristal.isActive():
+            self._t_cristal.start()
+
+    def _aplicar_cristal(self):
         for p in self.paneles:
             p.poner_vidrio()
 
-    def _tinte_vidrio(self):
-        """El color que Windows pone sobre el difuminado: el de la barra, muy suave (la pieza, translúcida,
-        pone el resto encima)."""
-        col = temas.rgb(self._get_tema()["colores"].get("isla") or "#202020")
+    def cerrar(self):
+        """Suelta ganchos de Windows, hilos y ventanas emergentes al cerrar la barra."""
+        if self._gancho:
+            win.unwatch(self._gancho)
+            self._gancho = None
+        for obj in (self.encaje, self.paneles_windows, self.atencion):
+            if obj is not None:
+                try:
+                    obj.cerrar()
+                except Exception:
+                    pass
+        if self.musica is not None:
+            try:
+                self.musica.parar()
+            except Exception:
+                pass
+        for e in (self._inicio, self._control, self._calendario, self._lista_avisos,
+                  self._panel_isla, self._bandeja_arriba, self._alerta_flotante, self._globo):
+            if e is not None:
+                try:
+                    e.ocultar()
+                    e.soltar()
+                except Exception:
+                    pass
+        for w_ in (self.previa, self._estante_vista, self._buscador, self._ajustes_vista, self._isla):
+            if w_ is not None:
+                try:
+                    w_.close()
+                except Exception:
+                    pass
+
+    def _tinte_vidrio(self, rol="unico"):
+        """El color que Windows pone sobre el difuminado: el de la barra correspondiente, muy suave."""
+        t = self._get_tema_superior() if rol == "superior" else self._get_tema_dock() if rol == "dock" else self._get_tema()
+        col = temas.rgb(t["colores"].get("isla" if rol != "superior" or t.get("islasSuperior") else "fondo") or "#202020")
         return "#30%02X%02X%02X" % tuple(round(v * 255) for v in col[:3])
 
     def _set_retoque(self, k, si):
@@ -801,6 +922,8 @@ class Barra(QObject):
         self._zonas_vidrio()             # de opaca a vidrio (o al revés): el difuminado de detrás, sí o no
 
     tema = Property("QVariantMap", _get_tema, notify=temaCambio)
+    temaSuperior = Property("QVariantMap", _get_tema_superior, notify=temaCambio)
+    temaDock = Property("QVariantMap", _get_tema_dock, notify=temaCambio)
 
     @Slot(str)
     def elegir(self, ident):
@@ -808,36 +931,56 @@ class Barra(QObject):
         self._guardar()
         self._aplicar_tema(self._tema_que_toca())
 
-    def sitio(self, x, y):
-        """Función que coloca una ventanita junto a la barra, frente a ese punto."""
+    def _lado_de(self, x, y, lado=None):
+        """En modo dual: 'arriba' si el punto está en la mitad superior de su pantalla, 'abajo' si no."""
+        if lado is not None:
+            return lado
+        if self._es_dual():
+            g = (QGuiApplication.screenAt(QPoint(round(x), round(y))) or self.app.primaryScreen()).geometry()
+            return "arriba" if y < g.y() + g.height() / 2 else "abajo"
+        return self._get_tema()["lado"]
+
+    def sitio(self, x, y, lado=None):
+        """Función que coloca una ventanita junto a la barra correspondiente (arriba o abajo), frente a ese punto."""
         g = (QGuiApplication.screenAt(QPoint(round(x), round(y))) or self.app.primaryScreen()).geometry().getRect()
         t = self._get_tema()
+        lado_ef = self._lado_de(x, y, lado)
         hueco = temas.forma_menus(t, self.ajustes["menus"])[1]
+        if self._es_dual():
+            grosor = self.alto_superior() if lado_ef == "arriba" else self.alto_dock()
+        else:
+            grosor = self.alto()
         dock = None
-        try:                                   # el dock de esa pantalla: el menú no sale por sus lados
-            for p in self.paneles:
-                if p.pantalla is not None and p.pantalla.geometry().contains(QPoint(round(x), round(y))):
-                    dock = self._rect_dock(p)
-                    break
-        except Exception:
-            dock = None
-        return lambda an, al: sitio.colocar(t["lado"], (x, y), an, al, g, self.alto(), hueco, dock=dock)
+        if lado_ef != "arriba":
+            try:                                   # el dock de esa pantalla: el menú no sale por sus lados
+                for p in self.paneles:
+                    if p.rol != "superior" and p.pantalla is not None and p.pantalla.geometry().contains(QPoint(round(x), round(y))):
+                        dock = self._rect_dock(p)
+                        break
+            except Exception:
+                dock = None
+        return lambda an, al: sitio.colocar(lado_ef, (x, y), an, al, g, grosor, hueco, dock=dock)
 
     def _donde_panel(self, hwnd, rect):
         """Para barra/paneles.py: (lado, pantalla, barra) en píxeles físicos de la pantalla
         de ese panel de Windows, o None si allí la barra no está a un lado."""
+        if self._es_dual():
+            return None
         lado = self.ajustes["posicion"]
         if lado not in ("izquierda", "derecha"):
             return None
         cx, cy = (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2
+        mon_obj = win.monitor_en_punto(cx, cy)
         for p in self.paneles:
-            s = p.pantalla
-            f = s.devicePixelRatio()
-            g = s.geometry()
-            pant = (round(g.x() * f), round(g.y() * f), round((g.x() + g.width()) * f), round((g.y() + g.height()) * f))
-            if pant[0] <= cx < pant[2] and pant[1] <= cy < pant[3]:
+            pant = p.pantalla_real()
+            if pant == mon_obj:
+                s = p.pantalla
+                f = s.devicePixelRatio()
+                g = s.geometry()
                 x, y, an, al = p.zona_real()
-                return lado, pant, (round(x * f), round(y * f), round((x + an) * f), round((y + al) * f))
+                bx = pant[0] + round((x - g.x()) * f)
+                by = pant[1] + round((y - g.y()) * f)
+                return lado, pant, (bx, by, bx + round(an * f), by + round(al * f))
         return None
 
     def esquinas_menus(self):
@@ -869,6 +1012,12 @@ class Barra(QObject):
 
     def alto(self):
         return temas.alto_total(self._get_tema())
+
+    def alto_superior(self):
+        return temas.alto_total(self._get_tema_superior())
+
+    def alto_dock(self):
+        return temas.alto_total(self._get_tema_dock())
 
     def _sistema(self):
         if not self._animar:          # modo juego
@@ -1303,17 +1452,18 @@ class Barra(QObject):
             return 0
 
     def _avisar(self, aviso):
-        bloqueado = (not self.ajustes["isla"] or self._plena or not self._animar or not self.paneles
+        todas_plenas = bool(self.paneles) and all(p.pantalla_real() in self._plena for p in self.paneles)
+        bloqueado = (not self.ajustes["isla"] or todas_plenas or not self.paneles
                      or (self._concentrado and not aviso.get("importante")))
-        al_reloj = (self.ajustes["reloj_vivo"] and self.ajustes["posicion"] not in sitio.VERTICALES) or self._es_isla()
-        # Lo que no se ve (modo juego, concentración...) o va al reloj queda «sin ver» hasta que lo mires.
+        al_reloj = self._es_dual() or (self.ajustes["reloj_vivo"] and self.ajustes["posicion"] not in sitio.VERTICALES) or self._es_isla()
+        # Lo que no se ve (modo juego en todos los monitores, concentración...) o va a la isla queda «sin ver» hasta que lo mires.
         ident = self._apuntar_aviso(aviso, visto=not bloqueado and not al_reloj)
         if bloqueado or self.vista:
             return
         aviso = {**aviso, "escala": self._escala, "id_historial": ident,
                  "dura": {"normal": isla.DURA, "larga": isla.DURA * 3, "fija": 0}.get(self.ajustes["isla_duracion"], isla.DURA)}
         if al_reloj:
-            self._aviso_al_reloj(aviso)          # Reloj vivo: en la pastilla de la hora, no en una isla aparte
+            self._aviso_al_reloj(aviso)          # Isla Dinámica QML (o Reloj vivo en modo clásico)
             return
         try:
             p = next((x for x in self.paneles if x.primaria), self.paneles[0])
@@ -1341,10 +1491,12 @@ class Barra(QObject):
             self.almacen.poner("aviso_reloj", img)
         self._aviso_reloj_n += 1
         self._aviso_reloj_py = aviso
+        tipo = aviso.get("tipo", "info")
         self._aviso_reloj = {"n": self._aviso_reloj_n, "titulo": aviso.get("titulo", ""), "detalle": aviso.get("detalle", ""),
-                             "icono": aviso.get("icono", ""), "dura": aviso["dura"],
+                             "icono": aviso.get("icono", ""), "tipo": tipo, "app": aviso.get("app", ""),
+                             "dura": aviso["dura"],
                              "imagen": self.almacen.url("aviso_reloj") if img is not None and not img.isNull() else "",
-                             "color": isla.color_de(aviso.get("tipo", "info"), self._get_tema()["colores"]).name(),
+                             "color": isla.color_de(tipo, self._get_tema()["colores"]).name(),
                              "acciones": [t for t, _ in aviso.get("acciones") or []][:2],
                              "pulsable": bool(aviso.get("hacer"))}
         self._fin_aviso_reloj = time.monotonic() + aviso["dura"] / 1000
@@ -1353,12 +1505,24 @@ class Barra(QObject):
         else:
             self._t_aviso_reloj.stop()
         self.avisoRelojCambio.emit()
+        if self._es_dual() and not self.vista and self.paneles:
+            try:
+                p = next((x for x in self.paneles if x.primaria and x.rol == "superior"), self.paneles[0])
+                x, y, an, al = p.zona_real()
+                if self._alerta_flotante is None:
+                    self._alerta_flotante = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "AlertaFlotante.qml"),
+                                                                {"barra": self}, "Alerta", foco=False)
+                self._alerta_flotante.mostrar(self.sitio(x + an / 2, y + al, "arriba"), lado="arriba")
+            except Exception:
+                registrar("alerta flotante")
 
     avisoReloj = Property("QVariantMap", lambda self: self._aviso_reloj, notify=avisoRelojCambio)
 
     @Slot()
     def cerrar_aviso_reloj(self):
         self._t_aviso_reloj.stop()
+        if self._alerta_flotante is not None:
+            self._alerta_flotante.ocultar()
         if self._aviso_reloj:
             self._aviso_reloj, self._aviso_reloj_py = {}, None
             self.almacen.imagenes.pop("aviso_reloj", None)
@@ -1420,8 +1584,8 @@ class Barra(QObject):
 
     # ----- isla dinámica: actividades en vivo y su panel (qml/PanelIsla.qml) -----
     def _es_isla(self):
-        """El dock lleva la isla (lo que está en marcha, junto a la hora) en horizontal; en una columna no cabe."""
-        return self.ajustes["posicion"] not in sitio.VERTICALES
+        """En diseño dual siempre hay Isla Dinámica arriba; en modo clásico, solo en horizontal."""
+        return self._es_dual() or self.ajustes["posicion"] not in sitio.VERTICALES
 
     def _recalcular_actividades(self):
         hay = []
@@ -1454,7 +1618,8 @@ class Barra(QObject):
         except Exception:
             registro.fallo("panel de la isla: salida")
         try:
-            self._emergente("_panel_isla", "PanelIsla.qml", "Isla dinámica").alternar(self.sitio(x, y))
+            lado = self._lado_de(x, y)
+            self._emergente("_panel_isla", "PanelIsla.qml", "Isla dinámica").alternar(self.sitio(x, y, lado), lado=lado)
         except Exception:
             registrar("panel de la isla")
 
@@ -1473,7 +1638,8 @@ class Barra(QObject):
                 self._globo = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "Globo.qml"),
                                                   {"barra": self}, "Música", foco=False)
             if not self._globo.visible():
-                self._globo.mostrar(self.sitio(x, y))
+                lado = self._lado_de(x, y)
+                self._globo.mostrar(self.sitio(x, y, lado), lado=lado)
         except Exception:
             registrar("globo de la música")
 
@@ -1699,7 +1865,8 @@ class Barra(QObject):
                 self._zonas_vidrio()
 
     def _modo_juego(self, activa):
-        """Oculta la barra en las pantallas con algo a pantalla completa."""
+        """Oculta la barra solo en las pantallas con algo a pantalla completa. Solo pausa animaciones/música
+        cuando todos los monitores están ocupados a pantalla completa."""
         if win.is_fullscreen(activa):
             self._plena[win.monitor_of(activa)] = activa
         elif activa and win.class_name(activa) not in win.SHELL_CLASSES:
@@ -1711,7 +1878,8 @@ class Barra(QObject):
             p.mostrar(p.pantalla_real() not in self._plena, self._vueltas % 2 == 0)
         if self._plena:
             self._quitar_previa()
-        animar = not self._plena
+        todas_plenas = bool(self.paneles) and all(p.pantalla_real() in self._plena for p in self.paneles)
+        animar = not todas_plenas
         if animar != self._animar:
             self._animar = animar
             if self.musica:
@@ -1986,7 +2154,8 @@ class Barra(QObject):
         ancho = pantalla.geometry().width() - 24 - (self.alto() if self._get_tema()["vertical"] else 0)
         partes = (f.get("icono") or "").split("/")           # image://iconos/<nombre>/<revisión>
         icono = self.almacen.get(partes[3]) if len(partes) >= 5 else None
-        self.previa.mostrar(clave, ventanas, self.sitio(x, y), ancho, {**self._get_tema(), "animar": self._animar}, f.get("exe") or "",
+        self.previa.mostrar(clave, ventanas, self.sitio(x, y, "abajo" if self._es_dual() else None), ancho,
+                            {**self._get_tema(), "animar": self._animar}, f.get("exe") or "",
                             icono, self.esquinas_menus())
 
     def _musica_de(self, exe):
@@ -2011,7 +2180,8 @@ class Barra(QObject):
             self.seleccionCambio.emit()
 
     def _principal(self):
-        return next((p for p in self.paneles if p.primaria), None)
+        return (next((p for p in self.paneles if p.primaria and p.rol != "superior"), None)
+                or next((p for p in self.paneles if p.primaria), None))
 
     def _hacer_atajo(self, m):
         p = self._principal()
@@ -2287,10 +2457,11 @@ class Barra(QObject):
 
     @Slot(float, float)
     def abrir_bandeja_arriba(self, x, y):
-        """La flecha «˄»: los iconos ocultos en una ventanita hacia arriba, como Windows 11."""
+        """La flecha «˄»: los iconos ocultos en una ventanita hacia arriba (o abajo desde la barra superior)."""
         self._quitar_previa()
         try:
-            self._emergente("_bandeja_arriba", "Bandeja.qml", "Iconos ocultos").alternar(self.sitio(x, y))
+            lado = self._lado_de(x, y)
+            self._emergente("_bandeja_arriba", "Bandeja.qml", "Iconos ocultos").alternar(self.sitio(x, y, lado), lado=lado)
         except Exception:
             registrar("bandeja: iconos ocultos")
             self.abrir_bandeja(not self._abierta)          # si falla, como antes: dentro de la barra
@@ -2390,7 +2561,8 @@ class Barra(QObject):
         self._quitar_previa()
         self._donde_hora = (x, y)
         try:
-            self._emergente("_calendario", "Calendario.qml", "Calendario").alternar(self.sitio(x, y))
+            lado = self._lado_de(x, y)
+            self._emergente("_calendario", "Calendario.qml", "Calendario").alternar(self.sitio(x, y, lado), lado=lado)
         except Exception:
             registrar("calendario")
 
@@ -2402,7 +2574,8 @@ class Barra(QObject):
         try:
             if self._calendario is not None:
                 self._calendario.ocultar()
-            if self._emergente("_lista_avisos", "Avisos.qml", "Avisos").alternar(self.sitio(x, y)):
+            lado = self._lado_de(x, y)
+            if self._emergente("_lista_avisos", "Avisos.qml", "Avisos").alternar(self.sitio(x, y, lado), lado=lado):
                 self.avisos.ver_todos()
         except Exception:
             registrar("avisos")
@@ -2462,7 +2635,8 @@ class Barra(QObject):
             if not self._apps_lista or time.monotonic() - self._apps_hora > 30:
                 self._leer_apps()
             self._inicio_datos.leer()
-            self._inicio.mostrar(self.sitio(x, y))
+            lado = self._lado_de(x, y, "abajo" if self._es_dual() else None)
+            self._inicio.mostrar(self.sitio(x, y, lado), lado=lado)
         except Exception:
             registrar("menú Inicio")
             self.accion("inicio")
@@ -2691,14 +2865,21 @@ class Barra(QObject):
 
         def cambio(k):
             return antes.get(k) != self.ajustes.get(k)
+        antes_dual = antes.get("disposicion", "dual") in ("dual", "dual_islas", "dual_frame")
+        if cambio("disposicion") and antes_dual != self._es_dual() and not self.vista:
+            self._reconstruir_paneles()
         if cambio("esconder"):
             self._set_esconder(self.ajustes["esconder"])
+        if cambio("dock_dodge"):
+            self._set_dock_dodge(self.ajustes["dock_dodge"])
         if cambio("modo_juego"):
             self._set_juego(self.ajustes["modo_juego"])
         if cambio("buscador"):
             self._poner_atajo_buscar()
-        if cambio("isla") and not self.ajustes["isla"] and self._isla:
-            self._isla.hide()
+        if cambio("isla") and not self.ajustes["isla"]:
+            if self._isla:
+                self._isla.hide()
+            self.cerrar_aviso_reloj()
         if cambio("agrupar") or cambio("pantallas"):
             self._quitar_previa()
             self.actualizar_ventanas()
@@ -2707,7 +2888,9 @@ class Barra(QObject):
         if cambio("posicion"):
             self._set_posicion(self.ajustes["posicion"])
         if cambio("widgets") or cambio("ciudad"):
+            self.widgetsCambio.emit()
             self._pedir_tiempo()
+        self._actualizar_vigilancia_raton()
         self._zonas_vidrio()
         self._aplicar_tema(self._tema_que_toca())
         for s in (self.musicaCambio, self.ritmoCambio, self.animarCambio):
@@ -2725,9 +2908,9 @@ class Barra(QObject):
 
     def _contar(self, titulo, detalle, error=False):
         """Cómo fue algo que se hizo fuera del menú: en la isla o, sin ella, en una ventanita."""
-        if self.ajustes["isla"] and not self._concentrado and self._animar:
+        if self.ajustes["isla"] and not self._concentrado:
             self._avisar({"icono": "" if error else "", "tipo": "error" if error else "ok",
-                          "importante": error, "titulo": titulo, "detalle": detalle})
+                          "app": "Windows Bar", "importante": error, "titulo": titulo, "detalle": detalle})
             return
         d = QMessageBox(QMessageBox.Icon.Warning if error else QMessageBox.Icon.Information, titulo, detalle)
         d.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
@@ -2828,15 +3011,18 @@ class Barra(QObject):
         borde = c["borde"] if temas.rgb(c["borde"])[3] > 0 else c["tenue"]
         # La barra sobre el hueco de las baldosas: el fondo de las miniaturas de un módulo.
         barra_ = tuple(x * f[3] + y * (1 - f[3]) for x, y in zip(f[:3], hueco))
-        return {"fondo": temas._hex(*fondo), "barra": temas._hex(*barra_), "tarjeta": temas._hex(*tarjeta), "tarjetaEncima": temas._hex(*encima),
-                "hueco": temas._hex(*hueco), "acentoSuave": temas._hex(*suave),
+        m3 = t.get("m3") or temas.tonos_m3(t)
+        return {"fondo": m3["surface"], "barra": temas._hex(*barra_), "tarjeta": m3["surfaceLow"], "tarjetaEncima": m3["surfaceHigh"],
+                "hueco": m3["surfaceMed"], "acentoSuave": m3["secondaryCont"], "sobreAcentoSuave": m3["onSecondaryCont"],
+                "primarioSuave": m3["primaryCont"], "sobrePrimarioSuave": m3["onPrimaryCont"],
                 "texto": temas.ajustar(c["texto"], bases + [suave], temas.TEXTO),
                 "tenue": temas.ajustar(c["tenue"], bases, temas.TEXTO),
                 "acento": acento, "sobreAcento": sobre,
                 # Lo que borra (Restablecer): el rojo de Windows, que se lea en claro y en oscuro.
                 "alerta": temas.ajustar("#FF99A4" if oscuro else "#C42B1C", bases, temas.GRAFICO),
                 "foco": temas.ajustar(c["texto"], bases, temas.GRAFICO),
-                "linea": temas.ajustar(temas._hex(*temas.rgb(borde)[:3]), [fondo], 1.6),
+                "linea": m3["outlineSubtle"],
+                "borde": m3["outline"],
                 "fuente": t["fuente"]}
 
     def _datos_menu(self):
@@ -2887,88 +3073,185 @@ class Barra(QObject):
         def retoque(k):
             return lambda v: self._set_retoque(k, v)
 
-        barra_ = [{"titulo": "Tema", "tipo": "imagenes", "columnas": 3, "glifo": "\uE790", "ayuda": "Colores y dibujo de la barra y los menús",
-                   "opciones": [op(x["nombre"], k == el, lambda k=k: self.elegir(k), [["tema", k]], proporcion=PROPORCION_TEMA,
-                                   provisional=QUrl.fromLocalFile(os.path.join(x["carpeta"], "miniatura.png")).toString())
-                                for k, x in self.temas.items()]},
-                  fila("\uE8A0", "Islas", "El tiempo, tus programas y el estado en tres piezas separadas", a["dock_islas"],
-                       retoque("dock_islas")),
-                  fila("\uEF1F", "Vidrio de Windows", "Deja ver lo que hay detrás, difuminado, como el menú Inicio", a["acrilico"],
-                       retoque("acrilico")),
-                  fila("\uE7F4", "Opaca con una ventana maximizada", "Se lee mejor sobre una ventana a pantalla completa",
-                       a["transparencia_auto"], retoque("transparencia_auto")),
-                  eleccion("\uE706", "Opacidad", "Cuánto se ve lo de detrás",
-                           chips(temas.OPACIDADES, a["opacidad"], self._set_opacidad, "opacidad")),
-                  eleccion("\uE8A0", "Posición", "En qué borde de la pantalla",
-                           [op(n, k == a["posicion"], lambda k=k: self._set_posicion(k)) for k, n in sitio.LADOS.items()]),
-                  fila("\uE8A4", "Esconderse sola", "Baja al borde y vuelve al acercar el ratón", a["esconder"], self._set_esconder),
-                  fila("\uE782", "Logo de Windows de siempre", "En el botón Inicio", a["logo_windows"], retoque("logo_windows")),
-                  botones("\uE707", "Ciudad del tiempo", "La del tiempo de la barra y el calendario",
-                          [{"texto": a["ciudad"].get("nombre") or "Elegir…", "cierra": True,
-                            "hacer": lambda: QTimer.singleShot(0, self._pedir_ciudad)}]),
-                  *([eleccion("\uE7F4", "Con varias pantallas", "Dónde sale la barra",
-                              chips(temas.PANTALLAS, a["pantallas"], self._set_pantallas))] if len(self.paneles) > 1 else [])]
-        programas_ = [fila("\uF0E2", "Agrupar ventanas", "Las del mismo programa, en un solo botón", a["agrupar"], self._set_agrupar),
-                      fila("\uE790", "Prisma", "La raya de la ventana activa, del color de su icono", a["prisma"], self._set_prisma),
-                      fila("\uE896", "Progreso", "Descargas y copias, en el botón de su programa", a["progreso"], self._set_progreso),
-                      fila("\uEA8F", "Marcas", "Mensajes sin leer y avisos sobre el icono", a["marcas"], self._set_marcas),
-                      fila("\uE70E", "Bandeja como Windows", "Los iconos nuevos, escondidos tras la flecha", a["bandeja_windows"],
+        es_dual = self._es_dual()
+        n_pantallas = len({p.pantalla for p in self.paneles if p.pantalla})
+        apariencia_ = [{"titulo": "Tema", "tipo": "imagenes", "columnas": 3, "glifo": "\uE790", "ayuda": "Los 7 temas Dank Material Edition para barras, Isla, DankDash y paneles",
+                        "opciones": [op(x["nombre"], k == el, lambda k=k: self.elegir(k), [["tema", k]], proporcion=PROPORCION_TEMA,
+                                        provisional=QUrl.fromLocalFile(os.path.join(x["carpeta"], "miniatura.png")).toString())
+                                     for k, x in self.temas.items()]},
+                       eleccion("\uE8A0", "Disposición", "Píldoras DMS, Frame Conectado DMS, Barra Continua o Dock clásico",
+                                chips(temas.DISPOSICIONES, a["disposicion"], self._set_disposicion)),
+                       fila("\uEF1F", "Vidrio de Windows", "Acrílico real de Windows 11 detrás de las barras", a["acrilico"],
+                            retoque("acrilico")),
+                       eleccion("\uE706", "Opacidad", "Cuánto se deja ver el escritorio detrás de los temas",
+                                chips(temas.OPACIDADES, a["opacidad"], self._set_opacidad, "opacidad")),
+                       fila("\uE7F4", "Opaca con ventana maximizada", "Aumenta la legibilidad cuando una ventana ocupa toda la pantalla",
+                            a["transparencia_auto"], retoque("transparencia_auto")),
+                       eleccion("\uE945", "Animaciones", "Física M3 Expressive Spring, suaves o desactivadas",
+                                chips(temas.ANIMACIONES, a["animaciones"], self._set_animaciones)),
+                       fila("\uE782", "Logo de Windows de siempre", "Usa el icono clásico de Windows 11 en el botón Inicio", a["logo_windows"], retoque("logo_windows"))]
+        barra_dock = [*([fila("\uE8A4", "Dock inteligente (Smart Dodge)", "Siempre visible sobre el escritorio; se oculta solo cuando una ventana lo toca",
+                              a["dock_dodge"], self._set_dock_dodge),
+                         eleccion("\uE721", "Lupa del dock", "Cuánto crecen los iconos del dock inferior al pasar el ratón",
+                                  chips(temas.LUPAS, a["lupa"], self._set_lupa)),
+                         fila("\uE753", "Clima en la barra superior", "Muestra temperatura y tiempo actual a la izquierda",
+                              a["widgets"], self._set_widgets),
+                         fila("\uE9D9", "Medidores (CPU, RAM, GPU)", "Uso del sistema en vivo en la barra superior",
+                              a["sistema"], self._set_sistema),
+                         fila("\uE7C4", "Vista de tareas (Escritorios)", "Botón de escritorios virtuales en la barra superior",
+                              a["vista_tareas"], self._set_vista_tareas)] if es_dual else [
+                         fila("\uE8A0", "Islas", "El tiempo, tus programas y el estado en tres piezas separadas", a["dock_islas"],
+                              retoque("dock_islas")),
+                         eleccion("\uE8A0", "Posición", "En qué borde de la pantalla",
+                                  [op(n, k == a["posicion"], lambda k=k: self._set_posicion(k)) for k, n in sitio.LADOS.items()])]),
+                      botones("\uE707", "Ciudad del tiempo", "La del clima de la barra superior y el calendario",
+                              [{"texto": a["ciudad"].get("nombre") or "Elegir…", "cierra": True,
+                                "hacer": lambda: QTimer.singleShot(0, self._pedir_ciudad)}]),
+                      fila("\uE8A4", "Esconderse sola", "Oculta las barras en el borde y reaparecen al acercar el ratón", a["esconder"], self._set_esconder),
+                      *([eleccion("\uE7F4", "Con varias pantallas", "Qué ventanas muestra cada monitor",
+                                  chips(temas.PANTALLAS, a["pantallas"], self._set_pantallas))] if n_pantallas > 1 else []),
+                      fila("\uF0E2", "Agrupar ventanas", "Las del mismo programa, en un solo botón", a["agrupar"], self._set_agrupar),
+                      fila("\uE790", "Prisma", "La marca de la app activa toma el color de su icono", a["prisma"], self._set_prisma),
+                      fila("\uE896", "Progreso", "Descargas y copias en vivo sobre el botón del programa", a["progreso"], self._set_progreso),
+                      fila("\uEA8F", "Marcas", "Insignias de mensajes sin leer sobre el icono", a["marcas"], self._set_marcas),
+                      fila("\uE70E", "Bandeja como Windows", "Iconos nuevos ocultos tras la flecha", a["bandeja_windows"],
                            self._set_bandeja_windows),
-                      *([botones("\uE72C", "Orden de los botones", "Como los tenías antes de moverlos",
+                      fila("\uE7B8", "Estante de archivos", "Arrastra archivos al dock para tenerlos a mano", a["estante"], self._set_estante),
+                      *([botones("\uE72C", "Orden de los botones", "Devuelve el orden original del dock",
                                  [{"texto": "Restablecer", "hacer": self._olvidar_orden}])] if a["orden"] else [])]
-        isla_ = [fila("\uEA8F", "Avisos en la isla", "Canción nueva, red, batería, programas que te llaman…", a["isla"], self._set_isla),
-                 eleccion("\uE916", "Cuánto duran los avisos", "Antes de irse solos",
-                          chips({"normal": "Unos segundos", "larga": "Más tiempo", "fija": "Hasta que los cierre"},
-                                a["isla_duracion"], self._set_isla_duracion))]
-        general = [fila("\uE7E8", "Arrancar con Windows", "La barra se abre al encender el equipo", con_windows,
-                        lambda v: self._set_arranque(v)),
-                   *[{"titulo": o["texto"], "tipo": "interruptores", "glifo": "\uE895",
-                      "opciones": [{**o, "glifo": "\uE895", "detalle": "Se instalan solas, sin preguntar"}]}
-                     for o in (self.novedades.interruptor() if self.novedades else [])],
-                   fila("\uE765", "Atajos de teclado", "Win+B oculta o muestra la barra; Win+1… abre tus programas", a["atajos"],
-                        self._set_atajos),
-                   eleccion("\uE8FC", "Botón Inicio", "Qué menú abre",
-                            chips({"barra": "El de la barra", "windows": "El de Windows"}, a["inicio"], self._set_inicio)),
-                   eleccion("\uE945", "Animaciones", "Cómo se mueven la barra y los menús",
-                            chips(temas.ANIMACIONES, a["animaciones"], self._set_animaciones)),
-                   fila("\uE7B8", "Estante", "Arrastra archivos a la barra para tenerlos a mano", a["estante"], self._set_estante),
-                   botones("\uE8A9", "Espacios", "Guardan tus programas abiertos y dónde está cada ventana",
-                           [{"texto": "Guardar lo abierto…", "cierra": True, "hacer": lambda: QTimer.singleShot(0, self._pedir_espacio)}])]
+        isla_ = [fila("\uEA8F", "Avisos en la Isla y alertas flotantes", "Canción nueva, red, batería y apps que piden atención", a["isla"], self._set_isla),
+                 fila("\uE7C3", "Isla visible en reposo", "Muestra la mini píldora temática arriba incluso sin actividad",
+                      a["isla_reposo"], self._set_isla_reposo),
+                 eleccion("\uE916", "Cuánto duran las alertas", "Tiempo antes de ocultarse solas (se pausan al pasar el ratón)",
+                          chips({"normal": "Unos segundos", "larga": "Más tiempo", "fija": "Hasta que las cierre"},
+                                a["isla_duracion"], self._set_isla_duracion)),
+                 botones("\uEA8F", "Probar alerta flotante", "Muestra una alerta de ejemplo con tu tema actual",
+                         [{"texto": "Probar alerta", "hacer": self._probar_aviso_isla}])]
+        version, estado = self._version_y_estado()
+        sistema_ = [fila("\uE7E8", "Arrancar con Windows", "Abre Windows Bar automáticamente al iniciar sesión", con_windows,
+                         lambda v: self._set_arranque(v)),
+                    *[{"titulo": o["texto"], "tipo": "interruptores", "glifo": "\uE895",
+                       "opciones": [{**o, "glifo": "\uE895", "detalle": "Se instalan solas, sin preguntar"}]}
+                      for o in (self.novedades.interruptor() if self.novedades else [])],
+                    fila("\uE765", "Atajos de teclado", "Win+1… abre programas; tecla Windows abre el menú Inicio", a["atajos"],
+                         self._set_atajos),
+                    eleccion("\uE8FC", "Botón Inicio", "Qué menú se abre al pulsar Inicio",
+                             chips({"barra": "Windows Bar Studio", "windows": "El de Windows"}, a["inicio"], self._set_inicio)),
+                    botones("\uE8A9", "Espacios de trabajo", "Guardan tus programas abiertos y la posición de cada ventana",
+                            [{"texto": "Guardar lo abierto…", "cierra": True, "hacer": lambda: QTimer.singleShot(0, self._pedir_espacio)}])]
         for i, e in enumerate(a["espacios"]):
             n = len(e["programas"])
-            general.append(botones("\uE8A9", e["nombre"], f"{n} programa{'s' if n != 1 else ''}",
-                                   [{"texto": "Abrir", "cierra": True, "hacer": lambda n_=e["nombre"]: self.abrir_espacio(n_)},
-                                    {"texto": "Borrar", "peligro": True, "hacer": lambda i=i: self._borrar_espacio(i),
-                                     "confirmar": (f"Se borra el espacio «{e['nombre']}». Tus programas no se tocan.", "Borrar")}]))
-        general += [botones("\uE8B5", "Tus ajustes", "Llévalos a otro equipo o vuelve a los de fábrica",
-                            [{"texto": "Exportar…", "cierra": True, "hacer": lambda: QTimer.singleShot(0, self._exportar_ajustes)},
-                             {"texto": "Importar…", "cierra": True, "hacer": lambda: QTimer.singleShot(0, self._importar_ajustes)},
-                             {"texto": "Restablecer", "hacer": self._restablecer_ajustes, "peligro": True,
-                              "confirmar": ("Vuelven los ajustes de fábrica. Se quedan tus programas anclados, su orden y tu ciudad.",
-                                            "Restablecer")}]),
-                    botones("\uE7E8", "Salir", "Cierra Windows Bar y vuelve la barra de Windows",
-                            [{"texto": "Salir", "cierra": True, "hacer": self.app.quit}])]
-        version, estado = self._version_y_estado()
-        acerca = [botones("\uE946", "Windows Bar " + version, estado,
-                          [{**b, "cierra": True} for b in (self.novedades.boton() if self.novedades else [])]
-                          or ([{"texto": "Buscar", "hacer": self._buscar_novedades}] if self.novedades and a["actualizar"] else [])),
-                  botones("\uE713", "Windows", "Lo de Windows que está a mano",
-                          [{"texto": "Administrador de tareas", "cierra": True, "hacer": lambda: win.press(0x11, 0x10, 0x1B)},
-                           {"texto": "Configuración", "cierra": True, "hacer": lambda: win.press(0x5B, 0x49)}])]
+            sistema_.append(botones("\uE8A9", e["nombre"], f"{n} programa{'s' if n != 1 else ''}",
+                                    [{"texto": "Abrir", "cierra": True, "hacer": lambda n_=e["nombre"]: self.abrir_espacio(n_)},
+                                     {"texto": "Borrar", "peligro": True, "hacer": lambda i=i: self._borrar_espacio(i),
+                                      "confirmar": (f"Se borra el espacio «{e['nombre']}». Tus programas no se tocan.", "Borrar")}]))
+        sistema_ += [botones("\uE8B5", "Tus ajustes", "Respalda tu configuración o vuelve a los valores de fábrica",
+                             [{"texto": "Exportar…", "cierra": True, "hacer": lambda: QTimer.singleShot(0, self._exportar_ajustes)},
+                              {"texto": "Importar…", "cierra": True, "hacer": lambda: QTimer.singleShot(0, self._importar_ajustes)},
+                              {"texto": "Restablecer", "hacer": self._restablecer_ajustes, "peligro": True,
+                               "confirmar": ("Vuelven los ajustes de fábrica. Se quedan tus programas anclados, su orden y tu ciudad.",
+                                             "Restablecer")}]),
+                     botones("\uE713", "Herramientas de Windows", "Accesos directos del sistema",
+                             [{"texto": "Administrador de tareas", "cierra": True, "hacer": lambda: win.press(0x11, 0x10, 0x1B)},
+                              {"texto": "Configuración", "cierra": True, "hacer": lambda: win.press(0x5B, 0x49)}]),
+                     botones("\uE946", "Windows Bar " + version, estado,
+                             [{**b, "cierra": True} for b in (self.novedades.boton() if self.novedades else [])]
+                             or ([{"texto": "Buscar", "hacer": self._buscar_novedades}] if self.novedades and a["actualizar"] else [])),
+                     botones("\uE7E8", "Salir", "Cierra Windows Bar y restaura la barra de Windows (también Ctrl+Alt+Mayús+B)",
+                             [{"texto": "Salir", "cierra": True, "hacer": self.app.quit}])]
         g = (QGuiApplication.screenAt(QCursor.pos()) or self.app.primaryScreen()).availableGeometry()
+        margen_v = (self.alto_superior() + self.alto_dock() + 28) if es_dual else 24
         return {
             "colores": self._colores_menu(t), "escala": self._escala,
-            "radio": {1: 0, 2: 8, 3: 4}.get(self.esquinas_menus(), 8), "maxAlto": g.height() - 24,
-            "categorias": [{"titulo": "Barra", "glifo": "\uE90C", "secciones": barra_},
-                           {"titulo": "Programas", "glifo": "\uE71D", "secciones": programas_},
-                           {"titulo": "Isla y avisos", "glifo": "\uEA8F", "secciones": isla_},
-                           {"titulo": "General", "glifo": "\uE713", "secciones": general},
-                           {"titulo": "Acerca de", "glifo": "\uE946", "secciones": acerca}],
+            "radio": {1: 0, 2: 8, 3: 4}.get(self.esquinas_menus(), 8), "maxAlto": max(360, g.height() - margen_v),
+            "categorias": [{"titulo": "Apariencia", "glifo": "\uE790", "secciones": apariencia_},
+                           {"titulo": "Barra y Dock", "glifo": "\uE90C", "secciones": barra_dock},
+                           {"titulo": "Isla y Alertas", "glifo": "\uEA8F", "secciones": isla_},
+                           {"titulo": "Sistema", "glifo": "\uE713", "secciones": sistema_}],
             "rapidos": []}
 
     def _set_isla_duracion(self, d):
         self.ajustes["isla_duracion"] = d
         self._guardar()
+
+    def _set_disposicion(self, modo):
+        if modo == self.ajustes["disposicion"]:
+            return
+        antes_dual = self._es_dual()
+        self.ajustes["disposicion"] = modo
+        self._guardar()
+        self._quitar_previa()
+        if antes_dual != self._es_dual() and not self.vista:
+            self._reconstruir_paneles()
+        self.temaCambio.emit()
+        self._actualizar_vigilancia_raton()
+
+    def _set_dock_dodge(self, si):
+        self.ajustes["dock_dodge"] = bool(si)
+        self._guardar()
+        if not si:
+            for p in self.paneles:
+                if p.rol == "dock" and not self.ajustes["esconder"]:
+                    p.esconder(False)
+        self._actualizar_vigilancia_raton()
+        self.temaCambio.emit()
+
+    def _set_lupa(self, nivel):
+        self.ajustes["lupa"] = nivel
+        self._guardar()
+        self.temaCambio.emit()
+
+    def _set_isla_reposo(self, si):
+        self.ajustes["isla_reposo"] = bool(si)
+        self._guardar()
+        self.temaCambio.emit()
+
+    def _set_widgets(self, si):
+        self.ajustes["widgets"] = bool(si)
+        self._guardar()
+        self.widgetsCambio.emit()
+        self.temaCambio.emit()
+
+    def _set_sistema(self, si):
+        self.ajustes["sistema"] = bool(si)
+        self._guardar()
+        self.temaCambio.emit()
+
+    def _probar_aviso_isla(self):
+        ejemplos = [
+            {"icono": "\uE73E", "tipo": "ok", "app": "Windows Bar", "importante": True,
+             "titulo": "Descarga completada", "detalle": "WindowsBar_v4.zip guardado en Descargas · 142 MB",
+             "acciones": [("Abrir", lambda: None), ("Entendido", lambda: None)]},
+            {"icono": "\uE7BA", "tipo": "aviso", "app": "Energía", "importante": True,
+             "titulo": "Batería al 18 %", "detalle": "Conecta el cargador o activa el ahorro de energía.",
+             "acciones": [("Ahorro", lambda: os.startfile("ms-settings:batterysaver")), ("Ignorar", lambda: None)]},
+            {"icono": "\uF781", "tipo": "error", "app": "Discord", "importante": True,
+             "titulo": "Micrófono silenciado", "detalle": "Discord está grabando pero el micro está en silencio.",
+             "acciones": [("Activar", self.activar_micro), ("Privacidad", lambda: os.startfile("ms-settings:privacy-microphone"))]},
+        ]
+        e = ejemplos[self._prueba_alerta_i % len(ejemplos)]
+        self._prueba_alerta_i += 1
+        self._avisar(e)
+
+    def _reconstruir_paneles(self):
+        """Rehace los paneles de todas las pantallas al cambiar entre diseño dual y clásico (o al cambiar monitores)."""
+        viejos = list(self.paneles)
+        self.paneles[:] = crear_paneles(self, self.app)
+        for p in viejos:
+            p.cerrar()
+        self._zonas_vidrio()
+        for p in self.paneles:
+            p.view.show()
+        self.actualizar_ventanas()
+
+    def _actualizar_vigilancia_raton(self):
+        if self.vista:
+            return
+        if self.ajustes["esconder"] or (self._es_dual() and self.ajustes["dock_dodge"]):
+            if not self._t_raton.isActive():
+                self._t_raton.start()
+        else:
+            self._t_raton.stop()
 
     def _set_agrupar(self, si):
         self.ajustes["agrupar"] = si
@@ -3236,7 +3519,8 @@ class Barra(QObject):
             self._controles.pestana(getattr(self, "_pestana_pedida", "") or "rapido")
             self._pestana_pedida = ""
             self._controles.leer()
-            self._control.mostrar(self.sitio(x, y))
+            lado = self._lado_de(x, y)
+            self._control.mostrar(self.sitio(x, y, lado), lado=lado)
         except Exception:
             registrar("panel de control")
             self.accion("rapidos")
@@ -3263,7 +3547,7 @@ class Barra(QObject):
                         lambda nombre=e["nombre"]: self.abrir_espacio(nombre))
         m.addSeparator()
         m.addAction("Guardar lo abierto como espacio…", lambda: QTimer.singleShot(0, self._pedir_espacio))
-        m.addAction("Gestionar espacios…", lambda: QTimer.singleShot(0, lambda: self._abrir_en("General")))
+        m.addAction("Gestionar espacios…", lambda: QTimer.singleShot(0, lambda: self._abrir_en("Sistema")))
         m.addSeparator()
         m.addAction("Menú de Windows (Win+X)", lambda: win.press(0x5B, 0x58))
         self._abrir_menu(m, donde)
@@ -3274,39 +3558,66 @@ class Barra(QObject):
         if self._menu is not None:
             self._menu.ir_a(categoria)
 
-    # ----- esconderse sola -----
+    # ----- esconderse sola y Smart Dodge -----
     def _set_esconder(self, si):
         self.ajustes["esconder"] = si
         self._guardar()
         for p in self.paneles:
             p.esconder(si)
             p.fuera_desde = time.monotonic()
-        if si and not self.vista:
-            self._t_raton.start()
-        else:
-            self._t_raton.stop()
+        self._actualizar_vigilancia_raton()
         self.temaCambio.emit()            # el área de trabajo cambia: la ajusta el reemplazo
 
     def _algo_abierto(self):
         """Mientras haya algo de la barra abierto, no se esconde."""
         return bool(QApplication.activePopupWidget() or self._arrastre
-                    or any(x is not None and x.isVisible() for x in (self.previa, self._ajustes_vista))
+                    or any(x is not None and x.isVisible() for x in (self.previa, self._ajustes_vista, self._estante_vista, self._buscador))
                     or any(e is not None and e.visible()
                            for e in (self._calendario, self._control, self._lista_avisos, self._inicio, self._bandeja_arriba, self._panel_isla)))
 
     def _vigilar_raton(self):
         pos = QCursor.pos()
-        punto, lado, ahora = (pos.x(), pos.y()), self.ajustes["posicion"], time.monotonic()
+        punto, ahora = (pos.x(), pos.y()), time.monotonic()
+        esconder_todo = self.ajustes["esconder"]
+        dodge = self._es_dual() and self.ajustes["dock_dodge"]
         for p in self.paneles:
             zona = p.zona_real()
-            if p.escondida:
-                if sitio.en_borde(lado, zona, punto):
+            lado = "arriba" if p.rol == "superior" else "abajo" if p.rol == "dock" else self.ajustes["posicion"]
+            if esconder_todo:
+                if p.escondida:
+                    if sitio.en_borde(lado, zona, punto):
+                        p.esconder(False)
+                        p.fuera_desde = ahora
+                elif sitio.dentro(zona, punto, 10) or self._algo_abierto():
+                    p.fuera_desde = ahora
+                elif ahora - p.fuera_desde > 0.7:
+                    p.esconder(True)
+            elif dodge and p.rol == "dock":
+                # Smart Dodge: oculta el dock solo si alguna ventana normal toca la píldora real del dock
+                toca = False
+                if p.pantalla is not None:
+                    pant = p.pantalla_real()
+                    f = p.pantalla.devicePixelRatio()
+                    g = p.pantalla.geometry()
+                    rd = self._rect_dock(p)
+                    # X y ancho de la píldora centrada (evita ocultar si una ventana está en una esquina vacía)
+                    dx, dan = (rd[0] - 6, rd[2] + 12) if rd else (zona[0], zona[2])
+                    zx = pant[0] + round((dx - g.x()) * f)
+                    zy = pant[1] + round((zona[1] - g.y()) * f)
+                    toca = win.hay_ventana_tocando((zx, zy, zx + round(dan * f), zy + round(zona[3] * f)))
+                if not toca:
                     p.esconder(False)
                     p.fuera_desde = ahora
-            elif sitio.dentro(zona, punto, 10) or self._algo_abierto():
-                p.fuera_desde = ahora
-            elif ahora - p.fuera_desde > 0.7:
-                p.esconder(True)
+                elif p.escondida:
+                    if sitio.en_borde("abajo", zona, punto, grueso=4):
+                        p.esconder(False)
+                        p.fuera_desde = ahora
+                elif sitio.dentro((rd[0], zona[1], rd[2], zona[3]) if rd else zona, punto, 14) or self._algo_abierto():
+                    p.fuera_desde = ahora
+                elif ahora - p.fuera_desde > 0.45:
+                    p.esconder(True)
+            else:
+                p.esconder(False)
 
     def _set_arranque(self, si):
         arranque.poner(si)
@@ -3442,10 +3753,10 @@ class Novedades(QObject):
 
 
 class Panel:
-    """La barra de una pantalla."""
+    """Una barra de una pantalla (`rol`: 'unico' clásico, 'superior' o 'dock' en diseño dual)."""
 
-    def __init__(self, barra, pantalla, primaria):
-        self.barra, self.pantalla, self.primaria = barra, pantalla, primaria
+    def __init__(self, barra, pantalla, primaria, rol="unico"):
+        self.barra, self.pantalla, self.primaria, self.rol = barra, pantalla, primaria, rol
         self.tareas = Lista(["key", "titulo", "icono", "activa", "minimizada", "abierta", "hwnd", "exe", "ruta", "cuenta", "atencion",
                              "progreso", "marca", "tono"])
         if barra.motor is None:              # uno para todas las pantallas: ahorra unos 15 MB
@@ -3455,7 +3766,8 @@ class Panel:
         v.setFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
                    | Qt.WindowType.WindowDoesNotAcceptFocus | Qt.WindowType.NoDropShadowWindowHint)
         v.setColor(QColor(Qt.GlobalColor.transparent))
-        v.setTitle("Barra de temas")
+        titulos = {"superior": "Windows Bar Superior", "dock": "Windows Bar Dock", "unico": "Barra de temas"}
+        v.setTitle(titulos.get(rol, "Barra de temas"))
         ctx = self._ctx = QQmlContext(barra.motor.rootContext())
         for nombre, valor in (("barra", barra), ("tareas", self.tareas), ("bandeja", barra.tray), ("modos", barra.modos)):
             ctx.setContextProperty(nombre, valor)
@@ -3470,7 +3782,8 @@ class Panel:
             self._al_mover = lambda *_: self.colocar()
             pantalla.geometryChanged.connect(self._al_mover)
             barra.temaCambio.connect(self.colocar)
-        url = QUrl.fromLocalFile(os.path.join(AQUI, "qml", "Barra.qml"))
+        qml_archivo = {"superior": "BarraSuperior.qml", "dock": "Dock.qml"}.get(rol, "Barra.qml")
+        url = QUrl.fromLocalFile(os.path.join(AQUI, "qml", qml_archivo))
         comp = self._comp = QQmlComponent(barra.motor, url)
         raiz = self._raiz = comp.create(ctx)
         self.errores = [e.toString() for e in comp.errors()]
@@ -3481,8 +3794,30 @@ class Panel:
         self.view.setGeometry(QRect(*self.zona_real()))
         self.poner_vidrio()
 
+    def _actualizar_mascara(self):
+        """En el dock flotante, limita el área clicable de la ventana a la píldora (con margen para
+        sombras y toda la altura para lupa/rebote) para que los lados vacíos dejen pasar clics."""
+        if self.barra.vista or not self.view.isVisible():
+            return
+        hwnd = int(self.view.winId())
+        win.click_through(hwnd, bool(self.escondida))
+        if self.rol != "dock":
+            return
+        if self.escondida:
+            self.view.setMask(QRegion())
+            return
+        raiz = self.view.rootObject()
+        it = raiz.findChild(QObject, "islaDock") if raiz is not None else None
+        if it is not None and it.width() > 20 and self.view.width() > 0:
+            x = max(0, int(it.x()) - 14)
+            an = min(self.view.width() - x, int(it.width()) + 28)
+            self.view.setMask(QRegion(x, 0, an, self.view.height()))
+        else:
+            self.view.setMask(QRegion())
+
     def poner_vidrio(self):
-        """Las hojas de vidrio, donde dice la barra (qml/Barra.qml, «cristal»), justo debajo de ella."""
+        """Las hojas de vidrio, donde dice la barra (propiedad QML «cristal»), justo debajo de ella."""
+        self._actualizar_mascara()
         raiz = self.view.rootObject()
         if self.barra.vista or raiz is None or not self.view.isVisible():
             self.vidrio.quitar()
@@ -3494,7 +3829,7 @@ class Panel:
             return
         g = self.view.geometry()
         cajas = [(cristal.caja(g.x() + x, g.y() + y, an, al, r), r) for x, y, an, al, r in piezas]
-        self.vidrio.poner(int(self.view.winId()), cajas, self.barra._tinte_vidrio())
+        self.vidrio.poner(int(self.view.winId()), cajas, self.barra._tinte_vidrio(self.rol))
 
     def cerrar(self):
         """Al cambiar las pantallas: la vista y su árbol de QML fuera del todo. Solo cerrada, seguía
@@ -3512,6 +3847,7 @@ class Panel:
         if si != self.escondida:
             self.escondida = si
             self._ctx.setContextProperty("oculta", si)
+            self.poner_vidrio()
             if not self.barra.vista:
                 self.barra._ver_inactividad()
             if si:
@@ -3521,8 +3857,13 @@ class Panel:
         return win.monitor_of(int(self.view.winId()))
 
     def zona_real(self):
-        """(x, y, ancho, alto) en píxeles, como los da Qt."""
-        return sitio.franja(self.barra.ajustes["posicion"], self.pantalla.geometry().getRect(), self.barra.alto())
+        """(x, y, ancho, alto) en píxeles lógicos de Qt."""
+        rect = self.pantalla.geometry().getRect()
+        if self.rol == "superior":
+            return sitio.franja("arriba", rect, self.barra.alto_superior())
+        if self.rol == "dock":
+            return sitio.franja("abajo", rect, self.barra.alto_dock())
+        return sitio.franja(self.barra.ajustes["posicion"], rect, self.barra.alto())
 
     def mostrar(self, si, encima=True):
         if self.view.isVisible() != si:
@@ -3533,9 +3874,10 @@ class Panel:
             self.poner_vidrio()
 
     def poner_ventanas(self, info, fijos):
-        if self.barra.arrastrando():          # no tocar la lista que se está moviendo
+        if self.rol == "superior" or self.barra.arrastrando():          # la barra superior no lleva lista de ventanas
             return
-        if self.pantalla and len(self.barra.paneles) > 1:
+        n_pantallas = len({p.pantalla for p in self.barra.paneles if p.pantalla})
+        if self.pantalla and n_pantallas > 1:
             info = temas.ventanas_de_pantalla(info, self.barra.ajustes["pantallas"], self.primaria, self.pantalla_real())
             if not self.primaria:          # los anclados, solo en la principal
                 fijos = []
@@ -3545,6 +3887,21 @@ class Panel:
         for f in filas:              # Prisma: el color de su icono (solo hace falta si está encendido)
             f["tono"] = self.barra.almacen.tono(f["icono"]) if prisma else ""
         self.tareas.poner(filas)
+
+
+def crear_paneles(barra, app):
+    """Crea los paneles de cada pantalla según la disposición actual (dual: superior + dock; clásico: único)."""
+    out = []
+    primaria = app.primaryScreen()
+    dual = barra._es_dual()
+    for s in app.screens():
+        es_prim = (s == primaria)
+        if dual:
+            out.append(Panel(barra, s, es_prim, "superior"))
+            out.append(Panel(barra, s, es_prim, "dock"))
+        else:
+            out.append(Panel(barra, s, es_prim, "unico"))
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -3662,12 +4019,32 @@ class Reemplazo(QObject):
         self.ajustar()
 
     def ajustar(self):
-        """El sitio libre para las ventanas, según dónde esté la barra."""
-        if self.activo:
-            lado, grosor = self.barra.ajustes["posicion"], 0 if self.barra.ajustes["esconder"] else self.barra.alto()
-            # Abajo y en tamaño normal, justo el hueco que ya reserva Windows.
-            win.ajustar_area(None if (lado, grosor) == ("abajo", ALTO) else sitio.margenes(lado, grosor))
-            win.recolocar_encajadas()
+        """El sitio libre para las ventanas en píxeles físicos por monitor (DPI-aware),
+        soportando diseño dual (arriba + abajo o Smart Dodge) y clásico."""
+        if not self.activo:
+            return
+        b = self.barra
+        por_mon = {}
+        for p in b.paneles:
+            if p.pantalla is not None:
+                try:
+                    por_mon[p.pantalla_real()] = p.pantalla.devicePixelRatio()
+                except Exception:
+                    pass
+        dpr_def = b.app.primaryScreen().devicePixelRatio() if b.app.primaryScreen() else 1.0
+
+        def margenes_de(mon):
+            dpr = por_mon.get(mon, dpr_def)
+            if b._es_dual():
+                arriba = 0 if b.ajustes["esconder"] else round(b.alto_superior() * dpr)
+                abajo = 0 if (b.ajustes["esconder"] or b.ajustes["dock_dodge"]) else round(b.alto_dock() * dpr)
+                return sitio.margenes_duales(arriba, abajo)
+            lado = b.ajustes["posicion"]
+            grosor = 0 if b.ajustes["esconder"] else round(b.alto() * dpr)
+            return None if (lado, grosor) == ("abajo", round(ALTO * dpr)) else sitio.margenes(lado, grosor)
+
+        win.ajustar_area(margenes_de)
+        win.recolocar_encajadas()
 
     def parar(self):
         if not self.activo:
@@ -3844,8 +4221,7 @@ def main():
     barra = Barra(app)
     esquinas = Esquinas(barra)
     app.installEventFilter(esquinas)
-    for s in app.screens():
-        barra.paneles.append(Panel(barra, s, s == app.primaryScreen()))
+    barra.paneles[:] = crear_paneles(barra, app)
     errores = [e for p in barra.paneles for e in p.errores]
     if errores:                       # no ocultar la de Windows si la nuestra no se ve
         registrar("\n".join(errores))
@@ -3853,13 +4229,7 @@ def main():
         return 2
 
     def pantallas(*_):
-        viejos = list(barra.paneles)
-        barra.paneles[:] = [Panel(barra, s, s == app.primaryScreen()) for s in app.screens()]
-        for p in viejos:
-            p.cerrar()
-        barra._zonas_vidrio()
-        for p in barra.paneles:
-            p.view.show()
+        barra._reconstruir_paneles()
 
     # Un monitor que se apaga y vuelve avisa dos veces: se rehace una sola vez, 800 ms después del último.
     espera = QTimer(app, singleShot=True, interval=800)
@@ -3883,6 +4253,7 @@ def main():
         return app.exec()
     finally:
         reemplazo.parar()
+        barra.cerrar()
         try:
             os.remove(os.path.join(DATOS, "pid.json"))      # ese número puede acabar siendo de otro
         except OSError:
@@ -3894,6 +4265,7 @@ def desmontar(paneles):
     """Al salir, las ventanas de QML antes que la barra: si Python suelta antes la barra, sus enlaces
     la buscan ya borrada y llenan la salida de «Cannot read property 'tema' of null»."""
     for p in paneles:
+        p.vidrio.cerrar()
         p.view.close()
         p.view.setContent(QUrl(), None, None)        # borra también el árbol de QML
         p.view.deleteLater()

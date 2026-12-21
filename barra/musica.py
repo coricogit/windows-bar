@@ -36,7 +36,7 @@ def _bien(hr):
 
 
 class Objeto:
-    """Una interfaz COM que se suelta sola."""
+    """Una interfaz COM que se suelta de forma determinista con `with` (en el mismo hilo MTA)."""
 
     def __init__(self, p):
         self.p = p
@@ -44,10 +44,19 @@ class Objeto:
     def __bool__(self):
         return bool(self.p)
 
-    def __del__(self):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.cerrar()
+
+    def cerrar(self):
         if self.p:
             method(self.p, 2)()
             self.p = None
+
+    def __del__(self):
+        self.cerrar()
 
     def pedir(self, indice):
         """El objeto que devuelve ese método sin argumentos."""
@@ -80,14 +89,15 @@ class Objeto:
         """Espera a esta operación asíncrona."""
         info, iid = ctypes.c_void_p(), GUID(IID_ASYNC)
         _bien(method(self.p, 0, ctypes.c_void_p, ctypes.c_void_p)(ctypes.byref(iid), ctypes.byref(info)))
-        info, fin = Objeto(info), time.monotonic() + limite
-        while True:
-            estado = info.entero(7)
-            if estado == 1:
-                return self
-            if estado != 0 or time.monotonic() > fin:
-                raise OSError("multimedia: sin respuesta")
-            time.sleep(0.01)
+        with Objeto(info) as obj_info:
+            fin = time.monotonic() + limite
+            while True:
+                estado = obj_info.entero(7)
+                if estado == 1:
+                    return self
+                if estado != 0 or time.monotonic() > fin:
+                    raise OSError("multimedia: sin respuesta")
+                time.sleep(0.01)
 
     def resultado(self):
         return self.esperar().pedir(8)
@@ -100,27 +110,32 @@ def abrir_gestor():
         _bien(combase.RoGetActivationFactory(h, ctypes.byref(iid), ctypes.byref(f)))
     finally:
         combase.WindowsDeleteString(h)
-    return Objeto(f).pedir(6).resultado()          # RequestAsync
+    with Objeto(f) as fab:
+        with fab.pedir(6) as op:
+            return op.resultado()          # RequestAsync
 
 
 def leer(gestor):
-    s = gestor.pedir(6)                            # GetCurrentSession
-    if not s:
-        return dict(NADA)
-    p = s.pedir(7).resultado()                     # TryGetMediaPropertiesAsync
-    if not p:
-        return dict(NADA)
-    datos = {"titulo": p.texto(6), "artista": p.texto(9), "sonando": s.pedir(9).entero(7) == SONANDO,
-             "app": "", "posicion": 0.0, "duracion": 0.0, "leido": time.time()}
-    try:
-        datos["app"] = s.texto(6)                       # SourceAppUserModelId: «Spotify.exe» o el de la Tienda
-        t = s.pedir(8)                                  # GetTimelineProperties
-        inicio, fin, pos = t.largo(6), t.largo(7), t.largo(10)
-        if fin > inicio:
-            datos["duracion"], datos["posicion"] = fin - inicio, max(0.0, min(fin, pos) - inicio)
-    except OSError:                                     # hay reproductores que no la dan
-        pass
-    return datos
+    with gestor.pedir(6) as s:                            # GetCurrentSession
+        if not s:
+            return dict(NADA)
+        with s.pedir(7) as op_p:
+            with op_p.resultado() as p:                     # TryGetMediaPropertiesAsync
+                if not p:
+                    return dict(NADA)
+                with s.pedir(9) as info_rep:
+                    sonando = info_rep.entero(7) == SONANDO
+                datos = {"titulo": p.texto(6), "artista": p.texto(9), "sonando": sonando,
+                         "app": "", "posicion": 0.0, "duracion": 0.0, "leido": time.time()}
+        try:
+            datos["app"] = s.texto(6)                       # SourceAppUserModelId: «Spotify.exe» o el de la Tienda
+            with s.pedir(8) as t:                           # GetTimelineProperties
+                inicio, fin, pos = t.largo(6), t.largo(7), t.largo(10)
+                if fin > inicio:
+                    datos["duracion"], datos["posicion"] = fin - inicio, max(0.0, min(fin, pos) - inicio)
+        except OSError:                                     # hay reproductores que no la dan
+            pass
+        return datos
 
 
 def mismo(a, b):
@@ -139,34 +154,37 @@ def portada(gestor):
     """Los bytes de la carátula de lo que suena (PNG o JPEG), o b"" si no tiene.
     Thumbnail (15) → OpenReadAsync (6) → un IStream de COM con
     CreateStreamOverRandomAccessStream, que se lee con Read (3)."""
-    s = gestor.pedir(6)
-    if not s:
-        return b""
-    p = s.pedir(7).resultado()
-    if not p:
-        return b""
-    ref = p.pedir(15)                              # get_Thumbnail
-    if not ref:
-        return b""
-    flujo_winrt = ref.pedir(6).resultado()         # OpenReadAsync
-    if not flujo_winrt:
-        return b""
-    out, iid = ctypes.c_void_p(), GUID(IID_ISTREAM)
-    _bien(shcore.CreateStreamOverRandomAccessStream(flujo_winrt.p, ctypes.byref(iid), ctypes.byref(out)))
-    flujo = Objeto(out)
-    leer_trozo = method(flujo.p, 3, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p)
-    datos, trozo, n = bytearray(), ctypes.create_string_buffer(65536), ctypes.c_ulong()
-    while len(datos) < MAX_PORTADA:
-        if leer_trozo(trozo, len(trozo), ctypes.byref(n)) < 0 or not n.value:
-            break
-        datos += trozo.raw[:n.value]
-    return bytes(datos) if len(datos) < MAX_PORTADA else b""
+    with gestor.pedir(6) as s:
+        if not s:
+            return b""
+        with s.pedir(7) as op_p:
+            with op_p.resultado() as p:
+                if not p:
+                    return b""
+                with p.pedir(15) as ref:                              # get_Thumbnail
+                    if not ref:
+                        return b""
+                    with ref.pedir(6) as op_f:
+                        with op_f.resultado() as flujo_winrt:         # OpenReadAsync
+                            if not flujo_winrt:
+                                return b""
+                            out, iid = ctypes.c_void_p(), GUID(IID_ISTREAM)
+                            _bien(shcore.CreateStreamOverRandomAccessStream(flujo_winrt.p, ctypes.byref(iid), ctypes.byref(out)))
+                            with Objeto(out) as flujo:
+                                leer_trozo = method(flujo.p, 3, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p)
+                                datos, trozo, n = bytearray(), ctypes.create_string_buffer(65536), ctypes.c_ulong()
+                                while len(datos) < MAX_PORTADA:
+                                    if leer_trozo(trozo, len(trozo), ctypes.byref(n)) < 0 or not n.value:
+                                        break
+                                    datos += trozo.raw[:n.value]
+                                return bytes(datos) if len(datos) < MAX_PORTADA else b""
 
 
 def ordenar(gestor, nombre):
-    s = gestor.pedir(6)
-    if s and nombre in ORDENES:
-        s.pedir(ORDENES[nombre]).esperar()
+    with gestor.pedir(6) as s:
+        if s and nombre in ORDENES:
+            with s.pedir(ORDENES[nombre]) as op:
+                op.esperar()
 
 
 class Musica:
@@ -176,34 +194,51 @@ class Musica:
         self.pausada = False         # modo juego: no consulta
         self._ultimo = None
         self._portada_de, self._portada, self._intentos = None, b"", 0
+        self._parar = False
         self._cola = queue.Queue()
         threading.Thread(target=self._hilo, daemon=True).start()
+
+    def parar(self):
+        self._parar = True
+        self._cola.put(None)
 
     def _hilo(self):
         combase.RoInitialize(1)      # en este hilo, multihilo
         gestor, fallos = None, 0
-        while True:
-            nombre = None
+        try:
+            while not self._parar:
+                nombre = None
+                try:
+                    nombre = self._cola.get(timeout=1.5)
+                except queue.Empty:
+                    pass
+                if self._parar:
+                    break
+                if self.pausada and not nombre:
+                    continue
+                try:
+                    gestor = gestor or abrir_gestor()
+                    if nombre:
+                        ordenar(gestor, nombre)
+                    datos = leer(gestor)
+                    datos["portada"] = self._caratula(gestor, datos)
+                    fallos = 0
+                except Exception:        # la sesión se cerró a mitad de la consulta
+                    if gestor is not None:
+                        gestor.cerrar()
+                    gestor, datos, fallos = None, dict(NADA), fallos + 1
+                    if fallos > 5:
+                        time.sleep(min(60, fallos))
+                if not mismo(self._ultimo, datos):
+                    self._ultimo = datos
+                    self.avisar(datos)
+        finally:
+            if gestor is not None:
+                gestor.cerrar()
             try:
-                nombre = self._cola.get(timeout=1.5)
-            except queue.Empty:
+                combase.RoUninitialize()
+            except Exception:
                 pass
-            if self.pausada and not nombre:
-                continue
-            try:
-                gestor = gestor or abrir_gestor()
-                if nombre:
-                    ordenar(gestor, nombre)
-                datos = leer(gestor)
-                datos["portada"] = self._caratula(gestor, datos)
-                fallos = 0
-            except Exception:        # la sesión se cerró a mitad de la consulta
-                gestor, datos, fallos = None, dict(NADA), fallos + 1
-                if fallos > 5:
-                    time.sleep(min(60, fallos))
-            if not mismo(self._ultimo, datos):
-                self._ultimo = datos
-                self.avisar(datos)
 
     def _caratula(self, gestor, datos):
         """La de la canción de ahora; se pide al cambiar de canción y, si aún no

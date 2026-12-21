@@ -79,7 +79,7 @@ FocusScope {
     id: cuadro
     visible: forma === "baldosa"
     width: parent.width; height: Math.round(parent.width * 70 / 176)
-    radius: Math.round(8 * esc)
+    radius: Math.round(14 * esc)
     // Un trozo de la barra (el reloj, el tiempo...) va sobre el color de la barra: sin recuadro.
     color: (o.pegada && pieza.imagen !== "" ? pieza.c.barra : pieza.c.hueco) || "#1A1A1A"
     // Sin marco salvo la elegida (o bajo el ratón): más limpio.
@@ -141,25 +141,23 @@ FocusScope {
     }
   }
 
-  // ---- pastilla (opción, botón), fila con interruptor, categoría ----
+  // ---- pastilla M3 Expressive (opción, botón), fila con interruptor, categoría ----
   Rectangle {
     id: fondoPieza
     visible: forma !== "baldosa"
     anchors.fill: parent
-    // 2.3, Fluent (Configuración de Windows 11): botones y opciones a 4 px; categorías y filas, a 6.
-    radius: forma === "opcion" || forma === "boton" ? Math.round(4 * esc) : Math.round(6 * esc)
-    // Sin bordes: la opción elegida se rellena del acento (y lleva ✓); la categoría elegida, una cápsula
-    // del acento suave (la de Material).
-    color: forma === "categoria" ? (pieza.elegido ? "transparent" : pieza.encima ? pieza.c.tarjetaEncima : "transparent")   // la elegida: la cápsula que se desliza (Ajustes.qml)
+    radius: forma === "opcion" || forma === "boton" ? Math.round(16 * esc)
+            : forma === "categoria" ? Math.round(20 * esc) : Math.round(14 * esc)
+    color: forma === "categoria" ? (pieza.elegido ? "transparent" : pieza.encima ? pieza.c.tarjetaEncima : "transparent")
            : forma === "interruptor" ? (pieza.encima ? pieza.c.tarjetaEncima : pieza.fondoPropio ? pieza.c.tarjeta : "transparent")
            : pieza.destacado || (forma === "opcion" && pieza.elegido) ? pieza.c.acento
-           : pieza.encima ? pieza.c.tarjetaEncima : pieza.c.hueco
+           : pieza.encima ? (pieza.c.acentoSuave || pieza.c.tarjetaEncima) : pieza.c.hueco
     border.width: pieza.peligro ? 1 : 0
     border.color: pieza.c.alerta || "#FF8A80"
-    Behavior on color { ColorAnimation { duration: 220; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
+    Behavior on color { ColorAnimation { duration: 180; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
   }
   Onda { visible: forma !== "baldosa"; anchors.fill: parent; radius: fondoPieza.radius; pulsado: raton.pressed; color: pieza.c.texto || "#FFFFFF" }
-  Rectangle {          // (2.2: sin la raya de Windows; la cápsula ya dice cuál es)
+  Rectangle {
     visible: false
     x: 0; anchors.verticalCenter: parent.verticalCenter
     width: Math.round(3 * esc); height: Math.round(16 * esc); radius: width / 2
@@ -170,23 +168,22 @@ FocusScope {
     x: Math.round(12 * esc); width: parent.width - 2 * x; height: 1
     color: pieza.c.linea; opacity: 0.45
   }
-  // Interruptor: el de Windows 11, a la derecha.
+  // Interruptor M3 Expressive (50 × 30): bolita crece 16 -> 22 px con Spring
   Rectangle {
     visible: forma === "interruptor"
     anchors { right: parent.right; rightMargin: Math.round(12 * esc); verticalCenter: parent.verticalCenter }
-    // 2.3: el de Windows 11 (40 × 20): la bolita crece un poco bajo el ratón y se estira al pulsar.
-    width: Math.round(40 * esc); height: Math.round(20 * esc); radius: height / 2
-    color: pieza.elegido ? pieza.c.acento : "transparent"
-    border.width: pieza.elegido ? 0 : 1; border.color: pieza.c.tenue
-    Behavior on color { ColorAnimation { duration: 200 } }
+    width: Math.round(50 * esc); height: Math.round(30 * esc); radius: height / 2
+    color: pieza.elegido ? pieza.c.acento : pieza.c.hueco
+    border.width: pieza.elegido ? 0 : 2; border.color: pieza.c.tenue
+    Behavior on color { ColorAnimation { duration: 180 } }
     Rectangle {
-      readonly property real t: Math.round((pieza.encima ? 14 : 12) * esc)
-      width: raton.pressed ? t + Math.round(3 * esc) : t; height: t; radius: t / 2
+      readonly property real t: Math.round((pieza.elegido ? 22 : pieza.encima ? 18 : 16) * esc)
+      width: raton.pressed ? t + Math.round(4 * esc) : t; height: t; radius: t / 2
       anchors.verticalCenter: parent.verticalCenter
-      x: pieza.elegido ? parent.width - width - Math.round(4 * esc) : Math.round(4 * esc)
+      x: pieza.elegido ? parent.width - width - Math.round(4 * esc) : Math.round(6 * esc)
       color: pieza.elegido ? pieza.c.sobreAcento : pieza.c.tenue
-      Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
-      Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
+      Behavior on x { SpringAnimation { spring: 5.2; damping: 0.34; epsilon: 0.2 } }
+      Behavior on width { SpringAnimation { spring: 5.0; damping: 0.38; epsilon: 0.2 } }
     }
   }
   // Categoría: icono a la izquierda y el nombre al lado.
@@ -197,15 +194,16 @@ FocusScope {
     text: o.glifo || ""
     font.family: "Segoe Fluent Icons"
     font.pixelSize: Math.round(15 * esc); font.variableAxes: ({ "opsz": (Math.round(15 * esc)) >= 20 ? 36 : (Math.round(15 * esc)) > 12 ? 10.5 : 8 })
-    color: pieza.c.texto
+    color: pieza.elegido ? (pieza.c.sobreAcentoSuave || pieza.c.acento) : pieza.c.texto
   }
   Text {
     id: etiqueta
     text: (forma === "opcion" && pieza.elegido ? "✓  " : "") + (o.texto || "")
-    color: pieza.destacado || (forma === "opcion" && pieza.elegido) ? pieza.c.sobreAcento : pieza.c.texto
+    color: pieza.destacado || (forma === "opcion" && pieza.elegido) ? pieza.c.sobreAcento
+           : (forma === "categoria" && pieza.elegido) ? (pieza.c.sobreAcentoSuave || pieza.c.texto) : pieza.c.texto
     font.family: pieza.c.fuente || "Segoe UI Variable"
     font.pixelSize: Math.round(13 * esc); font.variableAxes: ({ "opsz": (Math.round(13 * esc)) >= 20 ? 36 : (Math.round(13 * esc)) > 12 ? 10.5 : 8 })
-    font.bold: forma === "baldosa" && pieza.elegido || pieza.destacado
+    font.bold: (forma === "baldosa" && pieza.elegido) || (forma === "categoria" && pieza.elegido) || pieza.destacado
     elide: Text.ElideRight
     width: forma === "baldosa" ? parent.width : forma === "interruptor" ? Math.min(implicitWidth, parent.width - x - Math.round(64 * esc)) : implicitWidth
     horizontalAlignment: forma === "categoria" || forma === "interruptor" ? Text.AlignLeft : Text.AlignHCenter

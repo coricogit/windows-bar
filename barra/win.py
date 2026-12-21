@@ -46,6 +46,7 @@ _sig(user32, "GetWindowThreadProcessId", w.DWORD, w.HWND, _P(w.DWORD))
 _sig(user32, "GetClassNameW", ctypes.c_int, w.HWND, w.LPWSTR, ctypes.c_int)
 _sig(user32, "GetWindowTextW", ctypes.c_int, w.HWND, w.LPWSTR, ctypes.c_int)
 _sig(user32, "GetWindowLongPtrW", ctypes.c_ssize_t, w.HWND, ctypes.c_int)
+_sig(user32, "SetWindowLongPtrW", ctypes.c_ssize_t, w.HWND, ctypes.c_int, ctypes.c_ssize_t)
 _sig(user32, "GetClassLongPtrW", ctypes.c_size_t, w.HWND, ctypes.c_int)
 _sig(user32, "GetWindow", w.HWND, w.HWND, w.UINT)
 _sig(user32, "GetForegroundWindow", w.HWND)
@@ -74,6 +75,7 @@ _sig(user32, "SetWindowPos", w.BOOL, w.HWND, w.HWND, *[ctypes.c_int] * 4, w.UINT
 _sig(user32, "GetCursorPos", w.BOOL, _P(w.POINT))
 _sig(user32, "keybd_event", None, w.BYTE, w.BYTE, w.DWORD, ctypes.c_size_t)
 _sig(user32, "SetWinEventHook", w.HANDLE, w.DWORD, w.DWORD, w.HMODULE, EVENTPROC, w.DWORD, w.DWORD, w.DWORD)
+_sig(kernel32, "GetTickCount", w.DWORD)
 _sig(kernel32, "OpenProcess", w.HANDLE, w.DWORD, w.BOOL, w.DWORD)
 _sig(kernel32, "CloseHandle", w.BOOL, w.HANDLE)
 _sig(kernel32, "TerminateProcess", w.BOOL, w.HANDLE, w.UINT)
@@ -244,7 +246,7 @@ def poner_colocacion(hwnd, sitio):
 
 def encima(hwnd):
     """¿La ventana está «siempre encima» (WS_EX_TOPMOST)?"""
-    return bool(user32.GetWindowLongW(hwnd, -20) & 0x8)
+    return bool(user32.GetWindowLongPtrW(hwnd, -20) & 0x8)
 
 
 def poner_encima(hwnd, si):
@@ -257,7 +259,7 @@ def poner_encima(hwnd, si):
 def minimize(hwnd):
     # Como su propio botón: así Windows activa la siguiente ventana. Con
     # ShowWindowAsync la minimizada seguía siendo la activa.
-    if user32.GetWindowLongW(hwnd, -16) & 0x20000 and user32.PostMessageW(hwnd, 0x112, 0xF020, 0):
+    if user32.GetWindowLongPtrW(hwnd, -16) & 0x20000 and user32.PostMessageW(hwnd, 0x112, 0xF020, 0):
         return                  # WS_MINIMIZEBOX; WM_SYSCOMMAND, SC_MINIMIZE
     user32.ShowWindowAsync(hwnd, 6)
 
@@ -280,17 +282,32 @@ def es_cambio_de_ventana(evento, hwnd, objeto, hijo, raiz):
 
 
 def watch(callback):
-    """Llama a `callback()` cuando cambia algo de la lista de ventanas. Devuelve lo que hay que
-    conservar vivo."""
+    """Llama a `callback()` cuando cambia algo de la lista de ventanas. Devuelve un testigo
+    que hay que conservar vivo y pasar a `unwatch()` al salir."""
     proc = EVENTPROC(lambda *a: callback())
 
     def filtrar(gancho, evento, hwnd, objeto, hijo, hilo, hora):
         if es_cambio_de_ventana(evento, hwnd, objeto, hijo, lambda h: user32.GetAncestor(h, 2)):
             callback()
     proc_ventana = EVENTPROC(filtrar)
+    ganchos = []
     for (lo, hi), p in [(x, proc) for x in CAMBIOS_SIEMPRE] + [(x, proc_ventana) for x in CAMBIOS_DE_VENTANA]:
-        user32.SetWinEventHook(lo, hi, None, p, 0, 0, 2)   # OUTOFCONTEXT | SKIPOWNPROCESS
-    return proc, proc_ventana
+        h = user32.SetWinEventHook(lo, hi, None, p, 0, 0, 2)   # OUTOFCONTEXT | SKIPOWNPROCESS
+        if h:
+            ganchos.append(h)
+    return ganchos, proc, proc_ventana
+
+
+def unwatch(testigo):
+    """Suelta los ganchos WinEvent creados por `watch()`."""
+    if not testigo:
+        return
+    ganchos = testigo[0] if isinstance(testigo, tuple) and len(testigo) == 3 else ()
+    for h in ganchos:
+        try:
+            user32.UnhookWinEvent(h)
+        except Exception:
+            pass
 
 
 # ----- la barra de Windows --------------------------------------------------
@@ -354,6 +371,9 @@ AREA_EXPLORER = {}
 def ajustar_area(margenes=None):
     """Deja libres esos píxeles en los bordes de cada pantalla (izquierda,
     arriba, derecha, abajo); sin `margenes`, lo que ocupa la barra de Windows.
+    `margenes` puede ser una tupla (izq, arr, der, aba) o una función
+    `margenes(monitor_rect)` que devuelva la tupla en píxeles físicos para ese
+    monitor (soporta monitores con DPI mixto).
     No se guarda: se pierde al cerrar sesión. No se avisa al sistema
     (SENDCHANGE) porque Explorer desharía el cambio; a cambio hay que recolocar
     aquí las ventanas maximizadas."""
@@ -362,18 +382,60 @@ def ajustar_area(margenes=None):
         info, r = _info(h), w.RECT()
         user32.GetWindowRect(h, ctypes.byref(r))
         m, t = info.rcMonitor, info.rcWork
-        fija = alto_reservado((r.left, r.top, r.right, r.bottom), (m.left, m.top, m.right, m.bottom)) or 0
-        AREA_EXPLORER[(m.left, m.top, m.right, m.bottom)] = (m.left, m.top, m.right, m.bottom - fija)
-        suyo = reserva_de((r.left, r.top, r.right, r.bottom), (m.left, m.top, m.right, m.bottom))
+        mon = (m.left, m.top, m.right, m.bottom)
+        fija = alto_reservado((r.left, r.top, r.right, r.bottom), mon) or 0
+        AREA_EXPLORER[mon] = (m.left, m.top, m.right, m.bottom - fija)
+        suyo = reserva_de((r.left, r.top, r.right, r.bottom), mon)
         if suyo is None:
             continue
-        izq, arr, der, aba = margenes or (0, 0, 0, suyo)
+        m_mon = margenes(mon) if callable(margenes) else margenes
+        izq, arr, der, aba = m_mon if m_mon is not None else (0, 0, 0, suyo)
         nueva = (m.left + izq, m.top + arr, m.right - der, m.bottom - aba)
         if (t.left, t.top, t.right, t.bottom) != nueva:
             user32.SystemParametersInfoW(0x2F, 0, ctypes.byref(w.RECT(*nueva)), 0)   # SPI_SETWORKAREA
             cambio = True
     if cambio:
         recolocar_maximizadas()
+
+
+def monitor_en_punto(x, y):
+    """(izquierda, arriba, derecha, abajo) en píxeles físicos del monitor que contiene el punto físico (x, y)."""
+    info = MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
+    user32.GetMonitorInfoW(user32.MonitorFromPoint(w.POINT(int(x), int(y)), 2), ctypes.byref(info))
+    r = info.rcMonitor
+    return r.left, r.top, r.right, r.bottom
+
+
+def rect_visible(hwnd):
+    """(izquierda, arriba, derecha, abajo) visible de la ventana (sin bordes invisibles de DWM), en píxeles físicos."""
+    f = w.RECT()
+    if dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(f), ctypes.sizeof(f)) == 0:
+        return f.left, f.top, f.right, f.bottom
+    r = w.RECT()
+    user32.GetWindowRect(hwnd, ctypes.byref(r))
+    return r.left, r.top, r.right, r.bottom
+
+
+def hay_ventana_tocando(zona, excluir_pid=None):
+    """¿Alguna ventana normal visible (no minimizada ni del shell) toca `zona` (l, t, r, b) en píxeles físicos?
+    Usado por Smart Dodge del dock inferior."""
+    zl, zt, zr, zb = zona
+    if zr <= zl or zb <= zt:
+        return False
+    propio = os.getpid() if excluir_pid is None else excluir_pid
+    toca = [False]
+
+    def each(hwnd, _):
+        if pid_of(hwnd) == propio or user32.IsIconic(hwnd) or not in_taskbar(hwnd):
+            return True
+        vl, vt, vr, vb = rect_visible(hwnd)
+        if vr > zl and vl < zr and vb > zt and vt < zb:
+            toca[0] = True
+            return False
+        return True
+
+    user32.EnumWindows(ENUMPROC(each), 0)
+    return toca[0]
 
 
 def sitio_maximizada(ventana, area, pantalla):
@@ -794,3 +856,13 @@ class Escritorios:
         if not hwnds or not self.solo_este():
             return hwnds
         return [h for h in hwnds if self.en_este(h)]
+
+
+def click_through(hwnd, si):
+    """Hace que una ventana deje pasar (o vuelva a recibir) los clics de ratón (WS_EX_TRANSPARENT)."""
+    if not hwnd:
+        return
+    ex = user32.GetWindowLongPtrW(hwnd, -20)
+    nuevo = (ex | 0x20) if si else (ex & ~0x20)
+    if nuevo != ex:
+        user32.SetWindowLongPtrW(hwnd, -20, nuevo)

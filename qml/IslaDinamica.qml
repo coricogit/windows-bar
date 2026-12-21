@@ -1,0 +1,401 @@
+import QtQuick
+
+// Píldora Dinámica Central v5.0 — Dank Material Edition:
+// En la barra superior une el visualizador Cava, la música/actividad en vivo y el Reloj + Fecha
+// en una sola píldora Material 3 Expressive (clic -> DankDash; clic en burbuja satélite -> PanelIsla).
+// Soporta los 7 temas (incluye sombra dura 4 px y radio 0 en Píxel Studio).
+Item {
+  id: isla
+  property var tema
+  property real altoMaximo: 36
+  readonly property var b: (typeof barra !== "undefined" && barra) ? barra : null
+  readonly property var t: tema || (b ? b.tema : ({}))
+  readonly property var c: (t && t.colores) ? t.colores : ({ fondo: "#161926", isla: "#161926", borde: "#407AA2F7",
+                                                             texto: "#DCE4FF", tenue: "#9CA8D6", acento: "#7AA2F7",
+                                                             acento2: "#BB9AF7", alerta: "#F7768E", encima: "#22FFFFFF" })
+  readonly property var m3: (t && t.m3) ? t.m3 : ({ surface: "#161926", surfaceLow: "#1C2033", surfaceMed: "#232840",
+                                                    primary: "#7AA2F7", primaryCont: "#233763", tertiary: "#5EEAD4",
+                                                    error: "#F7768E", onSurface: "#DCE4FF", onSurfaceVar: "#9CA8D6",
+                                                    outline: "#407AA2F7", spec: "#24FFFFFF" })
+  readonly property string tid: (t && t.id) ? t.id : "original"
+  readonly property bool pixelado: !!(t && t.pixelado)
+  readonly property bool altoContraste: !!(t && t.altoContraste)
+  readonly property bool transparente: !!(t && t.opacidad === 0)
+  readonly property bool animar: !!(b && b.animar)
+  readonly property bool mover: !!(b && b.mover)
+  readonly property bool clara: !!(t && t.clara)
+  readonly property bool esIslas: !!(t && t.islasSuperior)
+  readonly property color acento: m3.primary || c.acento_grafico || c.acento
+  readonly property color acento2: m3.secondary || c.acento2 || acento
+  readonly property color terciario: m3.tertiary || acento2
+
+  readonly property var todas: b ? (b.actividades || []) : []
+  readonly property var aviso: b ? (b.avisoReloj || ({})) : ({})
+  readonly property bool hayAviso: !!(aviso && aviso.titulo)
+  readonly property var principal: todas.length > 0 ? todas[0] : null
+  readonly property var satelite: (!hayAviso && todas.length > 1) ? todas[1] : null
+  readonly property bool hayActividad: principal !== null
+  readonly property bool esMusica: !hayAviso && !!principal && principal.id === "musica"
+  readonly property bool sonando: !!(b && b.cancion && b.cancion.sonando)
+  readonly property bool dashAbierto: !!(b && (b.abiertos || []).indexOf("calendario") >= 0)
+
+  // Reloj vivo sincronizado para la píldora central DMS
+  property date ahora: b && b.horaFija ? new Date(b.horaFija) : new Date()
+  Timer {
+    interval: 1000; running: !(isla.b && isla.b.horaFija); repeat: true
+    onTriggered: isla.ahora = new Date()
+  }
+
+  function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
+  function tinta(tono) {
+    return tono === "aviso" ? (c.atencion || "#E8912D")
+         : tono === "alerta" ? (m3.error || "#F7768E")
+         : tono === "acento2" ? acento2 : acento
+  }
+  function abrirDash() {
+    if (!b) return
+    var p = pildora.mapToGlobal(pildora.width / 2, pildora.height)
+    b.calendario(p.x, p.y)
+  }
+  function abrirPanel() {
+    if (!b) return
+    var p = pildora.mapToGlobal(pildora.width / 2, pildora.height)
+    b.abrir_isla(p.x, p.y)
+  }
+
+  // Superficie tonal M3 de la píldora central
+  readonly property color fondoPildora: {
+    if (altoContraste) return c.fondo
+    if (dashAbierto) return m3.primaryCont
+    if (transparente) return clara ? Qt.rgba(1, 1, 1, 0.36) : Qt.rgba(0.06, 0.08, 0.12, 0.42)
+    var k = Qt.lighter(m3.surface || c.isla || c.fondo, 1.0)
+    return Qt.rgba(k.r, k.g, k.b, esIslas ? (t && t.cristal ? 0.72 : 0.92) : 0.94)
+  }
+  readonly property color bordePildora: {
+    if (altoContraste) return c.texto
+    if (hayAviso) return Qt.rgba((aviso.color || acento).r, (aviso.color || acento).g, (aviso.color || acento).b, 0.55)
+    if (dashAbierto) return Qt.rgba(acento.r, acento.g, acento.b, 0.45)
+    if (hayActividad && (principal.tono === "aviso" || principal.tono === "alerta")) return Qt.rgba(tinta(principal.tono).r, tinta(principal.tono).g, tinta(principal.tono).b, 0.55)
+    if (pixelado) return c.borde || c.texto
+    return sobreIsla.hovered ? Qt.rgba(acento.r, acento.g, acento.b, 0.35) : (m3.outline || velo(0.11))
+  }
+
+  // Ancho dinámico elástico con física de muelle DMS
+  readonly property real anchoPrincipal: {
+    if (hayAviso) return Math.max(190, Math.min(340, filaAviso.implicitWidth + 28))
+    return Math.max(150, Math.min(390, filaCentro.implicitWidth + 28))
+  }
+  readonly property real anchoSatelite: satelite ? Math.max(36, Math.min(110, filaSatelite.implicitWidth + 16)) : 0
+  readonly property real altoPildora: Math.max(30, altoMaximo)
+
+  width: pildora.width + burbuja.anchoAnim + (burbuja.despliegue > 0.05 ? 8 * burbuja.despliegue : 0)
+  height: altoMaximo
+
+  HoverHandler {
+    id: sobreIsla
+    onHoveredChanged: {
+      if (!isla.b) return
+      if (isla.hayAviso) {
+        isla.b.aviso_reloj_encima(hovered)
+        if (hovered) gastaAviso.pause(); else gastaAviso.resume()
+      }
+    }
+  }
+
+  // ===== Píldora Principal DMS (SpringAnimation) =====
+  Item {
+    id: pildora
+    anchors.verticalCenter: parent.verticalCenter
+    x: 0
+    width: isla.anchoPrincipal
+    height: isla.altoPildora
+    scale: zonaPildora.pressed ? 0.96 : (sobreIsla.hovered && !isla.pixelado ? 1.025 : 1.0)
+    Behavior on width { enabled: isla.animar; SpringAnimation { spring: 4.8; damping: 0.50; epsilon: 0.4 } }
+    Behavior on scale { enabled: isla.animar; SpringAnimation { spring: 6.2; damping: 0.52; epsilon: 0.005 } }
+
+    // Sombra dura 4 px en Píxel Studio
+    Rectangle {
+      visible: isla.pixelado && !isla.altoContraste && isla.esIslas
+      x: 4; y: 4; width: parent.width; height: parent.height
+      color: isla.c.borde || "#120D24"
+    }
+
+    Rectangle {
+      id: cuerpoPildora
+      anchors.fill: parent
+      radius: isla.pixelado ? 0 : height / 2
+      color: isla.fondoPildora
+      border.width: isla.pixelado ? 2 : 1
+      border.color: isla.bordePildora
+      clip: true
+      Behavior on color { enabled: isla.animar; ColorAnimation { duration: 220 } }
+      Behavior on border.color { enabled: isla.animar; ColorAnimation { duration: 180 } }
+
+      // Filo especular superior 1 px
+      Rectangle {
+        visible: !isla.pixelado && !isla.altoContraste
+        x: cuerpoPildora.radius; width: Math.max(0, parent.width - 2 * cuerpoPildora.radius)
+        y: 1; height: 1
+        color: isla.m3.spec
+      }
+
+      // Barra de duración para alertas activas
+      Rectangle {
+        id: barraTiempoAviso
+        visible: isla.hayAviso && (isla.aviso.dura || 0) > 0
+        x: isla.pixelado ? 2 : cuerpoPildora.radius
+        anchors.bottom: parent.bottom
+        height: 2.5
+        property real parte: 1
+        width: Math.max(0, (parent.width - 2 * x) * parte)
+        color: isla.aviso.color || isla.acento
+        NumberAnimation on parte {
+          id: gastaAviso
+          running: false
+          from: 1; to: 0
+          duration: Math.max(1, isla.aviso.dura || 1)
+        }
+      }
+      readonly property int avisoN: (isla.aviso && isla.aviso.n) ? isla.aviso.n : 0
+      onAvisoNChanged: {
+        if (isla.hayAviso && (isla.aviso.dura || 0) > 0) gastaAviso.restart()
+        else gastaAviso.stop()
+      }
+
+      // ===== MODO NORMAL / ACTIVO: CAVA + ACTIVIDAD + RELOJ + FECHA =====
+      Row {
+        id: filaCentro
+        visible: !isla.hayAviso
+        anchors.centerIn: parent
+        spacing: 9
+
+        // 1. Visualizador Cava (si suena música) o icono de actividad (si hay otra actividad) o punto temático
+        Row {
+          visible: isla.esMusica && isla.sonando
+          anchors.verticalCenter: parent.verticalCenter
+          height: 14; spacing: 2.5
+          Repeater {
+            model: 4
+            Rectangle {
+              id: cavaBar
+              anchors.bottom: parent.bottom
+              width: isla.pixelado ? 3 : 2.8; height: 5
+              radius: isla.pixelado ? 0 : 1.4
+              color: index % 2 === 0 ? isla.acento : isla.terciario
+              SequentialAnimation {
+                running: cavaBar.visible && isla.animar && isla.mover
+                loops: Animation.Infinite
+                onRunningChanged: if (!running) cavaBar.height = 6
+                PauseAnimation { duration: index * 105 }
+                NumberAnimation { target: cavaBar; property: "height"; to: 13 - (index % 2) * 2; duration: 340 + index * 50; easing.type: Easing.InOutSine }
+                NumberAnimation { target: cavaBar; property: "height"; to: 4; duration: 320 + index * 40; easing.type: Easing.InOutSine }
+              }
+            }
+          }
+        }
+        Texto {
+          visible: isla.hayActividad && !(isla.esMusica && isla.sonando)
+          anchors.verticalCenter: parent.verticalCenter
+          text: isla.principal ? (isla.principal.icono || "\uE8D6") : ""
+          font.family: "Segoe Fluent Icons"; font.pixelSize: 12; _opsz: 8; font.bold: false
+          color: isla.principal ? isla.tinta(isla.principal.tono) : isla.acento
+        }
+        Rectangle {
+          visible: !isla.hayActividad
+          anchors.verticalCenter: parent.verticalCenter
+          width: isla.pixelado ? 6 : 7; height: width
+          radius: isla.pixelado ? 0 : width / 2
+          color: isla.acento
+        }
+
+        // 2. Título breve de la música o actividad en marcha
+        Texto {
+          visible: isla.hayActividad
+          anchors.verticalCenter: parent.verticalCenter
+          text: isla.principal ? (isla.principal.texto || "") : ""
+          width: Math.min(implicitWidth, sobreIsla.hovered && isla.esMusica ? 105 : 138)
+          elide: Text.ElideRight
+          font.pixelSize: 12; _opsz: 8; font.bold: true
+          color: isla.dashAbierto ? (isla.m3.onPrimaryCont || isla.c.texto) : isla.c.texto
+        }
+
+        // Controles rápidos de música al pasar el ratón
+        Row {
+          visible: isla.esMusica && sobreIsla.hovered
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: 2
+          Repeater {
+            model: [["pausa", isla.sonando ? "\uE769" : "\uE768", "Pausa o seguir"], ["siguiente", "\uE893", "Siguiente"]]
+            Rectangle {
+              width: 22; height: 22; radius: isla.pixelado ? 0 : 11
+              color: zq.containsMouse ? isla.velo(0.20) : "transparent"
+              Accessible.role: Accessible.Button; Accessible.name: modelData[2]
+              Texto { anchors.centerIn: parent; text: modelData[1]; font.family: "Segoe Fluent Icons"; font.pixelSize: 10; _opsz: 8; font.bold: false; color: isla.c.texto }
+              MouseArea { id: zq; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (isla.b) isla.b.accion(modelData[0]) }
+            }
+          }
+        }
+
+        // Separador tonal
+        Rectangle {
+          visible: isla.hayActividad
+          anchors.verticalCenter: parent.verticalCenter
+          width: 4; height: 4; radius: isla.pixelado ? 0 : 2
+          color: isla.c.tenue; opacity: 0.55
+        }
+
+        // 3. Reloj y fecha DMS (siempre claros en el centro)
+        Row {
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: 7
+          Texto {
+            anchors.verticalCenter: parent.verticalCenter
+            text: Qt.formatTime(isla.ahora, "HH:mm")
+            font.pixelSize: 13; _opsz: 10.5; font.bold: true
+            font.features: { "tnum": 1 }
+            color: isla.dashAbierto ? (isla.m3.onPrimaryCont || isla.c.texto) : isla.c.texto
+          }
+          Texto {
+            anchors.verticalCenter: parent.verticalCenter
+            text: isla.ahora.toLocaleDateString(Qt.locale(), "ddd d MMM")
+            font.pixelSize: 12; _opsz: 8; font.bold: false
+            color: isla.dashAbierto ? (isla.m3.onPrimaryCont || isla.c.texto) : isla.c.tenue
+            opacity: isla.dashAbierto ? 0.85 : 1.0
+          }
+        }
+      }
+
+      // ===== FARO DE ALERTA ACTIVA =====
+      Row {
+        id: filaAviso
+        visible: isla.hayAviso
+        anchors.centerIn: parent
+        spacing: 7
+        Rectangle {
+          anchors.verticalCenter: parent.verticalCenter
+          width: 7; height: 7; radius: isla.pixelado ? 0 : 3.5
+          color: isla.aviso.color || isla.acento
+          SequentialAnimation on opacity {
+            running: isla.hayAviso && isla.mover
+            loops: Animation.Infinite
+            NumberAnimation { to: 0.35; duration: 550; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1.0; duration: 550; easing.type: Easing.InOutSine }
+          }
+        }
+        Texto {
+          visible: (isla.aviso.icono || "") !== ""
+          anchors.verticalCenter: parent.verticalCenter
+          text: isla.aviso.icono || ""
+          font.family: "Segoe Fluent Icons"; font.pixelSize: 12; _opsz: 8; font.bold: false
+          color: isla.aviso.color || isla.acento
+        }
+        Texto {
+          anchors.verticalCenter: parent.verticalCenter
+          text: isla.aviso.titulo || ""
+          width: Math.min(implicitWidth, 195)
+          elide: Text.ElideRight
+          font.pixelSize: 12; _opsz: 8; font.bold: true
+          color: isla.c.texto
+        }
+        Rectangle {
+          visible: sobreIsla.hovered
+          anchors.verticalCenter: parent.verticalCenter
+          width: 20; height: 20; radius: isla.pixelado ? 0 : 10
+          color: zCerrarIsla.containsMouse ? isla.velo(0.22) : "transparent"
+          Texto { anchors.centerIn: parent; text: "\uE711"; font.family: "Segoe Fluent Icons"; font.pixelSize: 9; _opsz: 8; font.bold: false; color: isla.c.tenue }
+          MouseArea { id: zCerrarIsla; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (isla.b) isla.b.cerrar_aviso_reloj() }
+        }
+      }
+
+      Accessible.role: isla.hayAviso ? Accessible.AlertMessage : Accessible.Button
+      Accessible.name: isla.hayAviso ? (isla.aviso.titulo || "Alerta") : "DankDash: reloj, música y calendario"
+      Accessible.onPressAction: isla.hayAviso ? (isla.b && isla.b.pulsar_aviso_reloj(-1)) : isla.abrirDash()
+
+      MouseArea {
+        id: zonaPildora
+        z: -1
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        onWheel: function(w) { if (isla.b && isla.esMusica) isla.b.volumen_musica(w.angleDelta.y > 0 ? 5 : -5) }
+        onClicked: function(e) {
+          if (!isla.b) return
+          if (e.button === Qt.RightButton) { isla.b.menu(); return }
+          if (isla.hayAviso) {
+            if (e.button === Qt.MiddleButton) isla.b.cerrar_aviso_reloj()
+            else isla.b.pulsar_aviso_reloj(-1)
+            return
+          }
+          if (e.button === Qt.MiddleButton && isla.esMusica) { isla.b.accion("pausa"); return }
+          isla.abrirDash()
+        }
+      }
+    }
+  }
+
+  // ===== Burbuja Satélite (2+ actividades simultáneas -> abre PanelIsla) =====
+  Rectangle {
+    id: burbuja
+    property real despliegue: isla.satelite !== null ? 1.0 : 0.0
+    Behavior on despliegue { enabled: isla.animar; SpringAnimation { spring: 4.2; damping: 0.46; epsilon: 0.01 } }
+    property real anchoAnim: isla.satelite !== null ? isla.anchoSatelite : 0
+    Behavior on anchoAnim { enabled: isla.animar; SpringAnimation { spring: 4.5; damping: 0.48; epsilon: 0.4 } }
+    visible: despliegue > 0.02 && anchoAnim > 2
+    anchors.verticalCenter: parent.verticalCenter
+    x: pildora.width + 8 * despliegue - (1 - despliegue) * 14
+    width: Math.max(1, anchoAnim)
+    height: isla.altoPildora
+    opacity: Math.max(0, Math.min(1, despliegue * 1.15))
+    scale: (0.62 + 0.38 * despliegue) * (zSat.pressed ? 0.94 : zSat.containsMouse ? 1.05 : 1.0)
+    Behavior on scale { enabled: isla.animar; SpringAnimation { spring: 5.5; damping: 0.5; epsilon: 0.005 } }
+    radius: isla.pixelado ? 0 : height / 2
+    color: isla.fondoPildora
+    border.width: isla.pixelado ? 2 : 1
+    border.color: isla.satelite && (isla.satelite.tono === "aviso" || isla.satelite.tono === "alerta")
+                  ? isla.tinta(isla.satelite.tono) : isla.bordePildora
+    clip: true
+
+    Row {
+      id: filaSatelite
+      anchors.centerIn: parent
+      spacing: 5
+      readonly property color marcaSat: isla.satelite ? isla.tinta(isla.satelite.tono) : isla.acento
+      Texto {
+        anchors.verticalCenter: parent.verticalCenter
+        text: isla.satelite ? (isla.satelite.icono || "") : ""
+        font.family: "Segoe Fluent Icons"; font.pixelSize: 12; _opsz: 8; font.bold: false
+        color: parent.marcaSat
+      }
+      Texto {
+        visible: text !== ""
+        anchors.verticalCenter: parent.verticalCenter
+        text: {
+          if (!isla.satelite) return ""
+          if (isla.satelite.id === "cuenta" || isla.satelite.id === "descarga") {
+            var p = (isla.satelite.texto || "").split(" ")
+            return p[p.length - 1]
+          }
+          return ""
+        }
+        font.pixelSize: 11; _opsz: 8; font.bold: true
+        font.features: { "tnum": 1 }
+        color: isla.c.texto
+      }
+      Rectangle {
+        visible: isla.todas.length > 2
+        anchors.verticalCenter: parent.verticalCenter
+        width: 5; height: 5; radius: isla.pixelado ? 0 : 2.5
+        color: isla.acento2
+      }
+    }
+
+    MouseArea {
+      id: zSat
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onClicked: isla.abrirPanel()
+    }
+  }
+}
