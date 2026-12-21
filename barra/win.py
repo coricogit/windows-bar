@@ -547,11 +547,21 @@ def is_fullscreen(hwnd):
         return False
     if os.path.basename(exe_of(pid_of(hwnd)) or "").lower() in SHELL_EXES:
         return False
-    if user32.GetWindowLongPtrW(hwnd, -16) & 0xC00000 == 0xC00000:   # con título: solo maximizada
-        return False
     r = w.RECT()
     user32.GetWindowRect(hwnd, ctypes.byref(r))
-    return covers((r.left, r.top, r.right, r.bottom), monitor_of(hwnd))
+    rect, info = (r.left, r.top, r.right, r.bottom), _info(hwnd)
+    m, a = info.rcMonitor, info.rcWork
+    con_titulo = user32.GetWindowLongPtrW(hwnd, -16) & 0xC00000 == 0xC00000
+    return llena(rect, (m.left, m.top, m.right, m.bottom), (a.left, a.top, a.right, a.bottom), con_titulo)
+
+
+def llena(rect, monitor, area, con_titulo):
+    """¿Ese rectángulo es una ventana a pantalla completa? Una con título que lo cubre todo suele ser solo una
+    maximizada; pero si la barra tiene sitio reservado (`area`), una maximizada no lo pisa: la que mide justo
+    lo que el monitor es un reproductor a pantalla completa que conserva su título."""
+    if not con_titulo:
+        return covers(rect, monitor)
+    return tuple(rect) == tuple(monitor) and tuple(area) != tuple(monitor)
 
 
 class LASTINPUTINFO(ctypes.Structure):
