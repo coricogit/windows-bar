@@ -1,6 +1,6 @@
 {
-  "nombre": "Bosque",
-  "orden": 7,
+  "nombre": "Bosque Sereno",
+  "orden": 4,
   "forma": "completa",
   "alto": 46,
   "radio": 0,
@@ -8,24 +8,38 @@
   "fuente": "Cambria",
   "tamano": 14,
   "indicador": "punto",
+  "translucida": true,
   "fondo": "Fondo.qml",
   "colores": {
-    "fondo": "#F52A341F",
-    "fondo2": "#F540502E",
-    "borde": "#807C9A55",
-    "texto": "#F1EAD4",
-    "tenue": "#C6CCA8",
-    "acento": "#9CCC65",
-    "acento2": "#E0A458",
-    "alerta": "#EF8354",
-    "encima": "#2B9CCC65"
+    "fondo": "#F2161F17",
+    "fondo2": "#F2202E22",
+    "isla": "#F2182219",
+    "borde": "#4DA3D977",
+    "texto": "#F2F0E4",
+    "tenue": "#B7C4AA",
+    "acento": "#A3D977",
+    "acento2": "#E8B86D",
+    "alerta": "#F28B66",
+    "encima": "#24A3D977",
+    "medidor1": "#A3D977",
+    "medidor2": "#74C69D",
+    "medidor3": "#E8B86D"
+  },
+  "coloresClaros": {
+    "texto": "#1B2918",
+    "tenue": "#3F543A",
+    "acento": "#2D6A1E",
+    "acento2": "#9A5B13",
+    "alerta": "#A83819",
+    "encima": "#1E2D6A1E",
+    "fondoBandeja": "#8C1B2918"
   },
   "logo": {
     "colores": [
-      "#9CCC65",
-      "#7CB342",
-      "#8BC34A",
-      "#E0A458"
+      "#A3D977",
+      "#74C69D",
+      "#8CD168",
+      "#E8B86D"
     ],
     "fuera": 0,
     "dentro": 0,
@@ -36,26 +50,29 @@
   "sombraReloj": true,
   "momentos": {
     "noche": {
-      "fondo": "#F70C120E",
-      "fondo2": "#F7151F1A",
-      "tenue": "#93A58C",
+      "fondo": "#F50D1510",
+      "fondo2": "#F5142018",
+      "isla": "#F50F1812",
+      "tenue": "#9FB398",
       "acento": "#B5E48C",
       "acento2": "#F4E285"
     },
     "amanecer": {
-      "fondo": "#F5343F2F",
-      "fondo2": "#F54D5946",
-      "tenue": "#D3D8BF",
-      "acento": "#D4E79E",
+      "fondo": "#F41C271E",
+      "fondo2": "#F4283629",
+      "isla": "#F41F2B21",
+      "tenue": "#C2CDB6",
+      "acento": "#C9E48E",
       "acento2": "#F2C6A0"
     },
     "dia": {},
     "atardecer": {
-      "fondo": "#F5342318",
-      "fondo2": "#F5573622",
-      "tenue": "#DCC3A6",
-      "acento": "#F0B35A",
-      "acento2": "#E07A5F"
+      "fondo": "#F4231A14",
+      "fondo2": "#F434251B",
+      "isla": "#F4261C15",
+      "tenue": "#D4BC9F",
+      "acento": "#F0B866",
+      "acento2": "#E48668"
     }
   },
   "cava": "hojas",
@@ -66,15 +83,16 @@
       "adorno": 0.45,
       "clara": true,
       "colores": {
-        "fondo": "#EBE3EDD9",
-        "fondo2": "#EBF2F5E8",
-        "borde": "#80A8B892",
-        "texto": "#22301C",
-        "tenue": "#4F6147",
-        "acento": "#3F7A22",
-        "acento2": "#A9621A",
+        "fondo": "#F5E8F0E2",
+        "fondo2": "#F5F2F6EC",
+        "isla": "#F5ECF2E6",
+        "borde": "#668CA87A",
+        "texto": "#1F2E1A",
+        "tenue": "#485C42",
+        "acento": "#356E1D",
+        "acento2": "#9C5B16",
         "alerta": "#B5401E",
-        "encima": "#263F7A22"
+        "encima": "#22356E1D"
       }
     },
     "otono": {
@@ -83,15 +101,16 @@
       "adorno": 0.5,
       "clara": true,
       "colores": {
-        "fondo": "#EEF6E7D2",
-        "fondo2": "#EEFBF1E2",
-        "borde": "#80D9B98A",
-        "texto": "#3D2A14",
-        "tenue": "#6E5434",
-        "acento": "#B8621B",
-        "acento2": "#7A8F2A",
+        "fondo": "#F5F6EAE0",
+        "fondo2": "#F5FBF3E8",
+        "isla": "#F5F8EEE2",
+        "borde": "#66C8A476",
+        "texto": "#3A2713",
+        "tenue": "#664D2F",
+        "acento": "#A85614",
+        "acento2": "#6B8022",
         "alerta": "#B03A1E",
-        "encima": "#26B8621B"
+        "encima": "#22A85614"
       }
     }
   }

@@ -11,6 +11,7 @@ import math
 from ctypes import wintypes as w
 
 from PySide6.QtCore import QRect, Qt
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QWidget
 
 from . import registro
@@ -84,10 +85,18 @@ class _Hoja(QWidget):
         return w.HWND(int(self.winId()))
 
     def poner(self, rect, tinte, esquina):
-        if self.geometry() != rect:
-            self.setGeometry(rect)
+        pant = QGuiApplication.screenAt(rect.center())
         if not self.isVisible():
+            self.setGeometry(rect)
             self.show()
+            if pant is not None and self.windowHandle() is not None:
+                self.windowHandle().setScreen(pant)
+            if self.geometry() != rect:
+                self.setGeometry(rect)
+        elif self.geometry() != rect:
+            if pant is not None and self.windowHandle() is not None and self.windowHandle().screen() != pant:
+                self.windowHandle().setScreen(pant)
+            self.setGeometry(rect)
         h = self.hwnd()
         if esquina != self._esquina:
             self._esquina = esquina
@@ -107,10 +116,15 @@ class Cristal:
 
     def __init__(self):
         self._hojas = []
+        self._ultimo = None
 
     def poner(self, barra_hwnd, piezas, tinte):
         """`piezas`: [(QRect en coordenadas de pantalla, radio)]. Vacío: sin vidrio."""
         try:
+            clave = (barra_hwnd, tuple((r.x(), r.y(), r.width(), r.height(), rad) for r, rad in piezas), tinte)
+            if clave == self._ultimo and all(h.isVisible() for h in self._hojas[:len(piezas)]):
+                return
+            self._ultimo = clave
             while len(self._hojas) < len(piezas):
                 self._hojas.append(_Hoja())
             col = _color(tinte)
@@ -124,10 +138,12 @@ class Cristal:
             registro.fallo("vidrio de Windows")
 
     def quitar(self):
+        self._ultimo = None
         for hoja in self._hojas:
             hoja.hide()
 
     def cerrar(self):
+        self._ultimo = None
         for hoja in self._hojas:
             hoja.close()
             hoja.deleteLater()

@@ -41,6 +41,10 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **5.0.0**: **barra arriba y dock abajo**. Arriba, Inicio, escritorios, medidores, el tiempo, la hora con la música y el
+  estado; abajo, tus programas. En Ajustes → *Disposición*: píldoras, una sola pieza (Frame), barra continua o el dock
+  de siempre. Paisajes nuevos en los temas, bajos, para que los iconos se lean. Arreglado: al desconectar un monitor
+  la barra podía quedarse sin rehacer.
 - **2.3.2**: la barra, un poco más grande: 56 px en total (la píldora de 46 y 5 de aire) con iconos de 26, y lo de
   dentro a juego. Las miniaturas de los temas en Ajustes se rehacen solas cuando cambian estas medidas (antes
   seguían con la altura vieja).

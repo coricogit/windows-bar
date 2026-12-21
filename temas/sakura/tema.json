@@ -1,5 +1,5 @@
 {
-  "nombre": "Sakura",
+  "nombre": "Sakura Bloom",
   "orden": 5,
   "forma": "completa",
   "alto": 46,
@@ -10,18 +10,32 @@
   "fuente": "Yu Gothic UI",
   "tamano": 14,
   "indicador": "punto",
+  "translucida": true,
   "fecha": "ddd d MMM",
   "fondo": "Fondo.qml",
   "colores": {
-    "fondo": "#FAF9DDE5",
-    "fondo2": "#FAFFF3F5",
-    "borde": "#FFE7B4C4",
-    "texto": "#4F2536",
-    "tenue": "#85566A",
+    "fondo": "#F7FAF0F4",
+    "fondo2": "#F7FFF6F9",
+    "isla": "#F7FCF2F6",
+    "borde": "#77DF9FB6",
+    "texto": "#3E1D2B",
+    "tenue": "#6B3F52",
     "acento": "#C2385F",
-    "acento2": "#8A4FA3",
-    "alerta": "#C24A12",
-    "encima": "#33C2385F",
+    "acento2": "#8E52A8",
+    "alerta": "#B83B1A",
+    "encima": "#22C2385F",
+    "fondoBandeja": "#B36B3A54",
+    "medidor1": "#C2385F",
+    "medidor2": "#8E52A8",
+    "medidor3": "#C4633A"
+  },
+  "coloresClaros": {
+    "texto": "#3E1D2B",
+    "tenue": "#6B3F52",
+    "acento": "#A6284D",
+    "acento2": "#743B8F",
+    "alerta": "#A02E12",
+    "encima": "#22C2385F",
     "fondoBandeja": "#B36B3A54"
   },
   "logo": {
@@ -42,29 +56,35 @@
   "momentos": {
     "dia": {},
     "amanecer": {
-      "fondo": "#FAFBDCCB",
-      "fondo2": "#FAFFF1E6",
-      "tenue": "#7F4F56",
-      "acento": "#B8394F"
+      "fondo": "#F7FCECE6",
+      "fondo2": "#F7FFF5F0",
+      "isla": "#F7FDF0EA",
+      "tenue": "#6F434B",
+      "acento": "#B4344B"
     },
     "atardecer": {
-      "fondo": "#FAF1B9BE",
-      "fondo2": "#FAFAD9CC",
-      "tenue": "#74404F",
+      "fondo": "#F7F4DFE4",
+      "fondo2": "#F7FCEBEE",
+      "isla": "#F7F8E4E9",
+      "tenue": "#663948",
       "acento": "#A3264A",
       "acento2": "#74398F"
     },
     "noche": {
-      "fondo": "#FA241627",
-      "fondo2": "#FA3A2340",
-      "borde": "#FF5E3A5C",
-      "texto": "#FBE4EC",
-      "tenue": "#CFA9BC",
+      "fondo": "#F5201424",
+      "fondo2": "#F52E1D35",
+      "isla": "#F5241729",
+      "borde": "#66F48FB1",
+      "texto": "#FCEBF1",
+      "tenue": "#D6B0C2",
       "acento": "#F48FB1",
-      "acento2": "#C79BE8",
-      "alerta": "#FF9E5E",
-      "encima": "#33F48FB1",
-      "fondoBandeja": "#00000000"
+      "acento2": "#CDA4F0",
+      "alerta": "#FF9B70",
+      "encima": "#29F48FB1",
+      "fondoBandeja": "#00000000",
+      "medidor1": "#F48FB1",
+      "medidor2": "#CDA4F0",
+      "medidor3": "#FFB085"
     }
   },
   "paletas": {
@@ -77,15 +97,16 @@
       "momento": "dia",
       "clara": true,
       "colores": {
-        "fondo": "#FAE4EFD9",
-        "fondo2": "#FAF2F8EC",
-        "borde": "#FFB9D3A8",
-        "texto": "#2E3B22",
-        "tenue": "#5C6E4C",
-        "acento": "#C2385F",
-        "acento2": "#5E8C3A",
+        "fondo": "#F7E7F1DE",
+        "fondo2": "#F7F4F9EF",
+        "isla": "#F7EDF5E6",
+        "borde": "#88A8C894",
+        "texto": "#2A371F",
+        "tenue": "#506242",
+        "acento": "#B83358",
+        "acento2": "#4E7A2E",
         "alerta": "#B5401E",
-        "encima": "#33C2385F"
+        "encima": "#24B83358"
       }
     }
   }

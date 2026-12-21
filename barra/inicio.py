@@ -10,7 +10,7 @@ import os
 import subprocess
 import time
 
-from PySide6.QtCore import Property, QFileInfo, QObject, Signal, Slot
+from PySide6.QtCore import Property, QFileInfo, QObject, QTimer, Signal, Slot
 
 from . import buscador, registro, saltos, win
 
@@ -132,8 +132,26 @@ class Inicio(QObject):
 
     apps = Property("QVariantList", lambda self: [{"nombre": a["nombre"], "icono": a.get("icono", "")} for a in self._apps], notify=cambio)
     archivos = Property("QVariantList", lambda self: self._recientes, notify=cambio)
+    espacios = Property("QVariantList", lambda self: [{"nombre": e["nombre"], "n": len(e.get("programas", []))}
+                                                      for e in self.barra.ajustes.get("espacios", [])][:4], notify=cambio)
+    modoActivo = Property(str, lambda self: self.barra.modos._estado().get("activo", ""), notify=cambio)
     carpetas = Property("QVariantList", lambda self: [{"id": i, "nombre": n, "glifo": g} for i, n, g, _ in CARPETAS], constant=True)
     nombreUsuario = Property(str, lambda self: usuario(), constant=True)
+
+    @Slot(str)
+    def abrir_espacio(self, nombre):
+        self.barra.cerrar_inicio()
+        QTimer.singleShot(40, lambda: self.barra.abrir_espacio(nombre))
+
+    @Slot()
+    def guardar_espacio(self):
+        self.barra.cerrar_inicio()
+        QTimer.singleShot(80, self.barra._pedir_espacio)
+
+    @Slot(str)
+    def activar_modo(self, ident):
+        self.barra.modos.alternar(ident)
+        self.cambio.emit()
 
     @Slot(str)
     def abrir_carpeta(self, ident):

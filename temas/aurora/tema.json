@@ -1,6 +1,6 @@
 {
-  "nombre": "Aurora",
-  "orden": 0,
+  "nombre": "Aurora Borealis",
+  "orden": 2,
   "forma": "completa",
   "alto": 40,
   "margen": 4,
@@ -21,8 +21,8 @@
   "fondo": "Fondo.qml",
   "logo": {
     "colores": [
-      "#8B9CFF",
       "#5EEAD4",
+      "#818CF8",
       "#F0A8FF",
       "#7DD3FC"
     ],
@@ -32,25 +32,25 @@
     "hueco": 1.5
   },
   "colores": {
-    "fondo": "#F20E1018",
-    "fondo2": "#F2161A2A",
-    "isla": "#F2161A2A",
-    "borde": "#2EFFFFFF",
-    "texto": "#EEF1FF",
-    "tenue": "#A9B0CF",
-    "acento": "#93A3FF",
-    "acento2": "#5EEAD4",
+    "fondo": "#F20B101D",
+    "fondo2": "#F2141C32",
+    "isla": "#F2111729",
+    "borde": "#387DD3FC",
+    "texto": "#F0F4FF",
+    "tenue": "#A8B6D8",
+    "acento": "#5EEAD4",
+    "acento2": "#A78BFA",
     "alerta": "#FF8FA3",
-    "encima": "#1CFFFFFF",
-    "medidor1": "#93A3FF",
-    "medidor2": "#5EEAD4",
+    "encima": "#1E93A3FF",
+    "medidor1": "#5EEAD4",
+    "medidor2": "#818CF8",
     "medidor3": "#F0A8FF"
   },
   "coloresClaros": {
     "texto": "#141625",
     "tenue": "#363A52",
-    "acento": "#3341B8",
-    "acento2": "#0F6B63",
+    "acento": "#0F6B63",
+    "acento2": "#4338CA",
     "alerta": "#9F1239",
     "encima": "#14000000",
     "fondoBandeja": "#8C1A1D2E"
@@ -60,18 +60,18 @@
       "nombre": "Aurora de día",
       "clara": true,
       "colores": {
-        "fondo": "#F2F4F5FB",
-        "fondo2": "#F2E9ECF8",
-        "isla": "#F2E9ECF8",
-        "borde": "#1F000000",
+        "fondo": "#F5F2F5FC",
+        "fondo2": "#F5E7ECF9",
+        "isla": "#F5EBF0FA",
+        "borde": "#24000000",
         "texto": "#171A2C",
-        "tenue": "#4A4F69",
-        "acento": "#3B49C4",
-        "acento2": "#0F766E",
+        "tenue": "#484E68",
+        "acento": "#0F766E",
+        "acento2": "#4338CA",
         "alerta": "#B4123D",
         "encima": "#12000000",
-        "medidor1": "#3B49C4",
-        "medidor2": "#0F766E",
+        "medidor1": "#0F766E",
+        "medidor2": "#4338CA",
         "medidor3": "#9333EA"
       }
     }

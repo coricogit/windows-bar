@@ -42,7 +42,9 @@ DEFECTO = {"tema": "original", "formatos": {}, "auto": False, "tema_dia": "origi
            "modos": {},
            # Barra única: sin temas. Cápsulas opcionales, opaca sola con una ventana maximizada
            # (transparencia «Automática») y el paso único desde las versiones con temas.
-           "capsulas": True, "transparencia_auto": False, "vidrio_2_3": True, "pildora_2_3": True, "barra_unica": True, "dock_estilo": True, "lupa": "normal"}
+           "capsulas": True, "transparencia_auto": False, "vidrio_2_3": True, "pildora_2_3": True, "barra_unica": True, "dock_estilo": True, "lupa": "normal",
+           # 3.0: diseño dual (Split Studio por defecto), Smart Dodge del dock e Isla Dinámica en reposo.
+           "disposicion": "dual", "dock_dodge": False, "isla_reposo": True, "v3_migrado": True}
 
 
 RETIRADOS = ("claudito",)
@@ -91,7 +93,8 @@ def normalizar(d, temas, formatos):
     a["medidores"] = [m for m in ("cpu", "ram", "gpu") if m in a["medidores"]]
     a["espacios"] = [e for e in a["espacios"] if espacio_valido(e)][:MAX_ESPACIOS]
     for k, validos in (("panel", ("tarjetas", "lista", "windows")), ("calendario", ("tarjeta", "hoy", "hora")),
-                       ("inicio", ("windows", "barra")), ("lupa", ("no", "suave", "normal", "grande"))):
+                       ("inicio", ("windows", "barra")), ("lupa", ("no", "suave", "normal", "grande")),
+                       ("disposicion", ("dual", "dual_islas", "dual_frame", "clasico"))):
         if a[k] not in validos:
             a[k] = DEFECTO[k]
     if isinstance(d, dict) and d and not d.get("funciones_1_1"):
@@ -122,6 +125,10 @@ def normalizar(d, temas, formatos):
     a["pildora_2_3"] = True
     # 2.3: el panel de control y el calendario, un solo diseño (el de Windows 11); ya no se eligen en Ajustes.
     a.update(panel="tarjetas", calendario="tarjeta")
+    # 3.0: migración única hacia Split Studio (barra superior + dock inferior) conservando anclados, tema y orden.
+    if isinstance(d, dict) and d and not d.get("v3_migrado"):
+        a.update(disposicion="dual", dock_dodge=False, isla_reposo=True, v3_migrado=True)
+    a["v3_migrado"] = True
     # Los temas se eligen (Barra → Tema); lo demás que era de ellos ya no: ni gamas, ni tema por hora o por
     # programa, ni opacidad por tema, ni estilos de widgets o iconos.
     a.update(auto=False, por_programa={}, variantes={}, opacidades={}, siempre_dia=[], disenos={}, iconos="originales",

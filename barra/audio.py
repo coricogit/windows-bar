@@ -10,6 +10,7 @@ con COM iniciado (el de la interfaz ya lo está).
 """
 import ctypes
 import os
+import time
 from ctypes import wintypes as w
 
 from .programas import principal
@@ -82,14 +83,27 @@ def _sesiones(flujo):
         _soltar(col, enum)
 
 
-def _nombre_exe(pid, cache={}):
-    """El programa del proceso: el principal si es uno auxiliar (steamwebhelper → steam)."""
-    if pid not in cache:
-        if len(cache) > 300:
-            cache.clear()
-        exe = exe_of(pid)
-        cache[pid] = principal(exe) if exe else ""
-    return cache[pid]
+CACHE_PID_TTL = 30.0
+
+
+def _nombre_exe(pid, cache=None, ahora=None):
+    """El programa del proceso: el principal si es uno auxiliar (steamwebhelper → steam).
+    Caché con TTL corto para no mostrar el nombre equivocado si Windows recicla un PID."""
+    if cache is None:
+        cache = _CACHE_PID
+    t = time.monotonic() if ahora is None else ahora
+    entrada = cache.get(pid)
+    if entrada is not None and t - entrada[1] < CACHE_PID_TTL:
+        return entrada[0]
+    if len(cache) > 300:
+        cache.clear()
+    exe = exe_of(pid)
+    nombre = principal(exe) if exe else ""
+    cache[pid] = (nombre, t)
+    return nombre
+
+
+_CACHE_PID = {}
 
 
 def grabando():

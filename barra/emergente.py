@@ -21,17 +21,24 @@ SUELTA_MS = 120_000
 # fila); al cerrarse baja un poco y se desvanece con la «enfatizada que acelera» (SALE_MS).
 # Fluent (Windows 11, desde 2.2.1): el menú sube deslizándose (SUBE px) con la curva «decelerate», sin crecer
 # ni filas escalonadas; al cerrarse vuelve a bajar con la «accelerate».
-ENTRA_MS = 250
-SALE_MS = 150
-SUBE = 40
-ESCALON = 0
-ESCALONES = 0
+ENTRA_MS = 320
+SALE_MS = 160
+SUBE = 20
+ESCALON = 34
+ESCALONES = 7
 DIRECCION = {"abajo": (0, 1), "arriba": (0, -1), "izquierda": (-1, 0), "derecha": (1, 0)}
 DESDE = {"abajo": 7, "arriba": 1, "izquierda": 3, "derecha": 5}        # Item.Bottom, Top, Left, Right
 
 
 def curva_material():
-    """La de entrada (el nombre se queda por compatibilidad): «decelerate» de Fluent."""
+    """Dank Material 3 Expressive Spring (v5.0): despliegue elástico con sobreimpulso expresivo."""
+    c = QEasingCurve(QEasingCurve.Type.BezierSpline)
+    c.addCubicBezierSegment(QPointF(0.22, 1.24), QPointF(0.36, 1.0), QPointF(1.0, 1.0))
+    return c
+
+
+def curva_fluent():
+    """«decelerate» de Fluent sin sobreimpulso (para animación «Suaves»)."""
     c = QEasingCurve(QEasingCurve.Type.BezierSpline)
     c.addCubicBezierSegment(QPointF(0.0, 0.0), QPointF(0.0, 1.0), QPointF(1.0, 1.0))
     return c
@@ -66,6 +73,7 @@ class Emergente(QObject):
         self._motor, self._archivo, self._props, self._titulo = motor, archivo, propiedades, titulo
         self.vista, self._ctx, self._comp = None, None, None
         self._poner = None
+        self._lado = None
         self.cerrado = 0.0
         self._soltar = QTimer(self, singleShot=True, interval=SUELTA_MS, timeout=self.soltar)
         self._anim = None
@@ -98,15 +106,15 @@ class Emergente(QObject):
     def raiz(self):
         return self.vista.rootObject() if self.vista is not None else None
 
-    def alternar(self, poner):
+    def alternar(self, poner, lado=None):
         """Abre (o cierra, si ya estaba abierta o se acaba de cerrar con este mismo clic)."""
         if self.visible() or time.monotonic() - self.cerrado < 0.3:
             self.ocultar()
             return False
-        self.mostrar(poner)
+        self.mostrar(poner, lado=lado)
         return True
 
-    def mostrar(self, poner):
+    def mostrar(self, poner, lado=None):
         self._soltar.stop()
         if self._saliendo:                    # se estaba cerrando: se corta la salida y vuelve a entrar
             if self._anim is not None:
@@ -115,6 +123,7 @@ class Emergente(QObject):
         if self.vista is None:
             self._crear()
         self._poner = poner
+        self._lado = lado
         self._recolocar()
         v = self.vista
         self._abierta(True)
@@ -154,28 +163,36 @@ class Emergente(QObject):
             return
         o.setProperty("transformOrigin", DESDE.get(lado, 7))
         dx, dy = DIRECCION.get(lado, (0, 1))
+        curva = curva_material() if self._elastica() else curva_fluent()
         g = QParallelAnimationGroup(self)
-        for prop, desde, hasta, ms in ((b"opacity", 0.0, 1.0, 120), (b"scale", 1.0, 1.0, ENTRA_MS),
+        for prop, desde, hasta, ms in ((b"opacity", 0.0, 1.0, 150), (b"scale", 0.92, 1.0, ENTRA_MS),
                                        (b"x", dx * SUBE, 0.0, ENTRA_MS), (b"y", dy * SUBE, 0.0, ENTRA_MS)):
             a = QPropertyAnimation(o, prop, g)
             a.setStartValue(desde)
             a.setEndValue(hasta)
             a.setDuration(ms)
-            a.setEasingCurve(curva_material())
+            a.setEasingCurve(curva)
             g.addAnimation(a)
-        for i, h in enumerate(_filas(o)):          # cada fila aparece un poco después de la anterior
+        for i, h in enumerate(_filas(o)):          # cada fila aparece escalonada en cascada
             h.setProperty("opacity", 0.0)
             s = QSequentialAnimationGroup(g)
-            s.addPause(50 + i * ESCALON)
+            s.addPause(35 + i * ESCALON)
             a = QPropertyAnimation(h, b"opacity", s)
             a.setStartValue(0.0)
             a.setEndValue(1.0)
-            a.setDuration(400)
-            a.setEasingCurve(curva_material())
+            a.setDuration(220)
+            a.setEasingCurve(curva_fluent())
             s.addAnimation(a)
             g.addAnimation(s)
         self._anim = g
         g.start()
+
+    def _elastica(self):
+        barra = self._props.get("barra") or self._motor.rootContext().contextProperty("barra")
+        try:
+            return barra is not None and barra.ajustes.get("animaciones") == "completas"
+        except Exception:
+            return False
 
     def _animar(self):
         # La barra llega en las propiedades de cada ventanita (no está en el contexto raíz del motor:
@@ -183,7 +200,8 @@ class Emergente(QObject):
         barra = self._props.get("barra") or self._motor.rootContext().contextProperty("barra")
         try:
             animar = bool(barra.property("animar")) if barra is not None else False
-            return animar, (barra.ajustes["posicion"] if animar else "abajo")
+            lado = self._lado or (barra.ajustes["posicion"] if barra is not None else "abajo")
+            return animar, (lado if animar else "abajo")
         except Exception:
             return False, "abajo"
 
@@ -224,7 +242,7 @@ class Emergente(QObject):
                     self._anim.stop()
                 dx, dy = DIRECCION.get(lado, (0, 1))
                 g = QParallelAnimationGroup(self)
-                for prop, hasta in ((b"opacity", 0.0), (b"x", dx * SUBE), (b"y", dy * SUBE), (b"scale", 1.0)):
+                for prop, hasta in ((b"opacity", 0.0), (b"x", dx * SUBE), (b"y", dy * SUBE), (b"scale", 0.96)):
                     a = QPropertyAnimation(o, prop, g)
                     a.setEndValue(hasta)
                     a.setDuration(SALE_MS)

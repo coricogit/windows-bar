@@ -47,35 +47,45 @@ Item {
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property string estilo: tema.indicador
   readonly property bool maqueta: !!tema.maqueta
-  readonly property real paso: maqueta ? (tema.pasoMq || 48) : tema.dock ? tema.icono + 16 : tema.compacto ? 32 : 42
-  // Dock: los iconos crecen cuanto más cerca está el ratón, hacia dentro de la pantalla.
-  readonly property real lupa: {
-    if (!tema.dock || !lista || lista.ratonX < -500) return 1
+  readonly property bool dualDock: !!tema.esDockDual
+  readonly property real paso: maqueta ? (tema.pasoMq || 48) : dualDock ? tema.icono + 16 : tema.dock ? tema.icono + 16 : tema.compacto ? 32 : 42
+  // Onda magnética (Wave Magnifier): cercanía 0..1 al cursor con escala y elevación suaves
+  // sin mutar el ancho de la celda (evita parpadeo del vidrio DWM y desfase al arrastrar).
+  readonly property real prox: {
+    if (!tema.dock || !lista || lista.ratonX < -500 || tema.lupa <= 0) return 0
     var d = Math.abs((v ? y + height / 2 : x + width / 2) - lista.ratonX)
-    return 1 + tema.lupa * Math.max(0, 1 - d / 120)
+    return Math.max(0, 1 - d / 118)
   }
+  readonly property real lupa: 1 + tema.lupa * prox
   readonly property int origen: ({ abajo: Item.Bottom, arriba: Item.Top, izquierda: Item.Left, derecha: Item.Right })[tema.lado] || Item.Bottom
-  // Un poco hacia el borde: así cabe al crecer. En el compacto, algo hacia dentro: deja sitio a la raya.
-  readonly property real hacia: maqueta ? 0 : tema.compactaDock ? -2 : tema.dock ? 3 : 0
+  // En dock dual: centrado en el squircle superior (y=6..50, centro 28 => desplazamiento -2 px)
+  readonly property real hacia: maqueta ? 0 : dualDock ? -2 : tema.compactaDock ? -2 : tema.dock ? 3 : 0
   width: v ? alto : paso
   height: v ? paso : alto
 
+  // Rebote vertical elástico al pulsar una app en el dock (launch bounce DMS)
+  property real reboteY: 0
+  SequentialAnimation {
+    id: animRebote
+    NumberAnimation { target: tarea; property: "reboteY"; to: -11; duration: 135; easing.type: Easing.OutCubic }
+    NumberAnimation { target: tarea; property: "reboteY"; to: 2; duration: 115; easing.type: Easing.InOutQuad }
+    NumberAnimation { target: tarea; property: "reboteY"; to: -4; duration: 95; easing.type: Easing.OutQuad }
+    NumberAnimation { target: tarea; property: "reboteY"; to: 0; duration: 95; easing.type: Easing.InOutQuad }
+  }
+
   Rectangle {
-    // En la maqueta, 44 px de alto con el radio de los botones; la activa la marca la cápsula que se
-    // desliza (Modulo.qml, «navi»), así que aquí solo el velo del ratón.
-    anchors { fill: parent; margins: tarea.maqueta ? 0 : tarea.tema.compacto ? 1 : 3
-              topMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 : undefined; bottomMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 : undefined }
-    radius: tarea.tema.pixelado ? 0 : tarea.maqueta ? tarea.tema.radioBoton : tarea.tema.dock ? Math.min(height / 2, 14) : Math.min(Math.max(tema.radio, tema.radioBoton), 10)
-    // Sin fondo oscuro detrás de los iconos: la ventana activa se ve por su raya, y al pasar el ratón
-    // (o al traer un archivo) solo un velo suave del color del texto, claro en los temas oscuros.
-    // Rediseño 2.2 (Material): la ventana activa lleva una píldora detrás, del acento muy suave (en Original,
-    // un gris claro como el resaltado de Windows 11). Pasa de una a otra con un fundido.
+    // En el dock dual con marca deslizante, la píldora activa la dibuja pildoraActiva (deslizándose entre apps).
+    readonly property bool activaDeslizante: tarea.dualDock && !!tarea.tema.marcaDesliza && !tarea.v
+    anchors { fill: parent; margins: tarea.maqueta ? 0 : tarea.dualDock ? 2 : tarea.tema.compacto ? 1 : 3
+              topMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 : tarea.dualDock ? 6 : undefined
+              bottomMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 : tarea.dualDock ? 10 : undefined }
+    radius: tarea.tema.pixelado ? 0 : tarea.maqueta ? tarea.tema.radioBoton : tarea.dualDock ? 14 : tarea.tema.dock ? Math.min(height / 2, 14) : Math.min(Math.max(tema.radio, tema.radioBoton), 10)
     readonly property color pildora: { var k = Qt.lighter(tarea.c.acento_grafico || tarea.c.acento, 1.0)
-                                       return tarea.tema.id === "original" ? tarea.velo(0.12) : Qt.rgba(k.r, k.g, k.b, 0.24) }
+                                       return tarea.tema.id === "original" || tarea.tema.id === "minimo" ? tarea.velo(0.13) : Qt.rgba(k.r, k.g, k.b, tarea.dualDock ? 0.22 : 0.24) }
     color: tarea.maqueta ? (raton.containsMouse || suelta.containsDrag ? tarea.velo(0.08) : "transparent")
            : tarea.activa && tarea.estilo === "relleno" ? tarea.c.acento
-           : tarea.activa && tarea.tema.dock ? pildora
-           : (raton.containsMouse && !tarea.tema.dock) || suelta.containsDrag ? tarea.velo(0.12)
+           : tarea.activa && tarea.tema.dock && !activaDeslizante ? pildora
+           : (raton.containsMouse && (tarea.dualDock || !tarea.tema.dock)) || suelta.containsDrag ? tarea.velo(tarea.dualDock ? 0.09 : 0.12)
            : "transparent"
     border.width: tarea.elegida ? 2 : 0        // elegida con el teclado
     border.color: tarea.c.acento
@@ -91,26 +101,29 @@ Item {
     }
   }
   Onda {
-    anchors { fill: parent; margins: tarea.maqueta ? 0 : tarea.tema.compacto ? 1 : 3
-              topMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 : undefined; bottomMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 : undefined }
-    radius: tarea.tema.pixelado ? 0 : tarea.maqueta ? tarea.tema.radioBoton : tarea.tema.dock ? Math.min(height / 2, 14) : Math.min(Math.max(tarea.tema.radio, tarea.tema.radioBoton), 10)
+    anchors { fill: parent; margins: tarea.maqueta ? 0 : tarea.dualDock ? 2 : tarea.tema.compacto ? 1 : 3
+              topMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 : tarea.dualDock ? 6 : undefined
+              bottomMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 : tarea.dualDock ? 10 : undefined }
+    radius: tarea.tema.pixelado ? 0 : tarea.maqueta ? tarea.tema.radioBoton : tarea.dualDock ? 14 : tarea.tema.dock ? Math.min(height / 2, 14) : Math.min(Math.max(tarea.tema.radio, tarea.tema.radioBoton), 10)
     pulsado: raton.pressed
     color: tarea.c.texto
   }
-  // Pide atención: un fondo cálido que late unas veces y se queda encendido.
+  // Pide atención: squircle cálido con la misma geometría que el botón (sin pisar el punto inferior).
   Rectangle {
     id: llama
     visible: tarea.atencion && !tarea.activa
-    anchors { fill: parent; margins: tarea.tema.compacto ? 1 : 3 }
-    radius: Math.min(Math.max(tarea.tema.radio, tarea.tema.radioBoton), 10)
+    anchors { fill: parent; margins: tarea.dualDock ? 2 : tarea.tema.compacto ? 1 : 3
+              topMargin: tarea.dualDock ? 6 : undefined
+              bottomMargin: tarea.dualDock ? 10 : undefined }
+    radius: tarea.tema.pixelado ? 0 : tarea.dualDock ? 14 : Math.min(Math.max(tarea.tema.radio, tarea.tema.radioBoton), 10)
     color: tarea.c.atencion || "#E8912D"
-    opacity: 0.55
+    opacity: 0.42
     SequentialAnimation on opacity {
       running: llama.visible && barra.animar
       loops: 4
-      NumberAnimation { to: 0.85; duration: 450; easing.type: Easing.InOutSine }
-      NumberAnimation { to: 0.35; duration: 450; easing.type: Easing.InOutSine }
-      onFinished: llama.opacity = 0.55
+      NumberAnimation { to: 0.72; duration: 450; easing.type: Easing.InOutSine }
+      NumberAnimation { to: 0.25; duration: 450; easing.type: Easing.InOutSine }
+      onFinished: llama.opacity = 0.42
     }
   }
   // Prisma (2.1.4): sin halo. El color del programa va solo en la raya de la activa (abajo y en la
@@ -161,15 +174,16 @@ Item {
     mipmap: !tarea.tema.pixelado
     scale: tarea.tema.dock ? tarea.lupa * (raton.pressed ? 0.9 : 1)
            : raton.pressed ? 0.85 : raton.containsMouse || suelta.containsDrag ? 1.1 : 1
-    Behavior on scale { NumberAnimation { duration: tarea.tema.dock ? (raton.pressed ? 120 : 70) : 110
+    Behavior on scale { enabled: barra.animar; NumberAnimation { duration: tarea.tema.dock ? (raton.pressed ? 120 : 70) : 110
                                           easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
-    // Fluent: el icono no se mueve al pasar el ratón (solo el velo de fondo); en el dock sin maqueta, sube un poco.
+    // Onda macOS + rebote elástico al hacer clic
     transform: Translate {
-      readonly property real d: tarea.tema.dock && !tarea.maqueta && raton.containsMouse && !raton.pressed && barra.animar ? 2 : 0
+      readonly property real d: tarea.dualDock && barra.animar ? (5 * tarea.prox)
+                                : tarea.tema.dock && !tarea.maqueta && raton.containsMouse && !raton.pressed && barra.animar ? 2 : 0
       x: !tarea.v ? 0 : tarea.tema.lado === "izquierda" ? d : -d
-      y: tarea.v ? 0 : tarea.tema.lado === "arriba" ? d : -d
-      Behavior on x { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
-      Behavior on y { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
+      y: tarea.v ? 0 : (tarea.tema.lado === "arriba" ? d : -d) + tarea.reboteY
+      Behavior on x { enabled: barra.animar; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+      Behavior on y { enabled: barra.animar && !animRebote.running; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     }
   }
   // La marca del programa, dentro de la esquina de abajo a la derecha del icono como en Windows, con un
@@ -200,11 +214,12 @@ Item {
   }
   Text {         // sin icono: la inicial
     anchors.centerIn: parent
+    anchors.verticalCenterOffset: tarea.v ? 0 : (tarea.dualDock ? -2 : 0)
     visible: tarea.icono === ""
     text: tarea.titulo.charAt(0).toUpperCase()
     color: tarea.c.texto
     font.family: tarea.tema.fuente
-    font.pixelSize: 18; font.variableAxes: ({ "opsz": 10.5 })
+    font.pixelSize: 17; font.variableAxes: ({ "opsz": 10.5 }); font.bold: true
   }
 
   // Indicador de abierta / activa, el mismo en todos los temas (como Windows 11): una raya
@@ -215,7 +230,7 @@ Item {
     visible: tarea.abierta && (tarea.estilo === "linea" || tarea.estilo === "punto")
     readonly property bool varias: tarea.cuenta > 1
     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom
-              bottomMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 + 2 : tarea.tema.compacto ? 0 : 2 }
+              bottomMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 + 2 : tarea.dualDock ? 3 : tarea.tema.compacto ? 0 : 2 }
     width: raya.width + (varias ? 4 : 0); height: raya.height
     Rectangle {        // la segunda ventana, detrás
       visible: indicador.varias
@@ -231,8 +246,8 @@ Item {
       id: raya
       // En el dock: un punto si está abierta y una píldora corta si es la activa.
       // En la maqueta, una rayita gris de 6 x 3 en todos los abiertos (la activa ya tiene su cápsula).
-      width: tarea.maqueta ? 6 : tarea.tema.dock ? (indicador.resaltada ? 16 : 4) : (indicador.resaltada ? 24 : 6)
-      height: tarea.maqueta ? 3 : tarea.tema.dock ? 4 : (tarea.tema.compacto ? 2 : 3) + (indicador.resaltada ? 1 : 0)
+      width: tarea.maqueta ? 6 : tarea.dualDock ? (indicador.resaltada ? 16 : 5) : tarea.tema.dock ? (indicador.resaltada ? 16 : 4) : (indicador.resaltada ? 24 : 6)
+      height: tarea.maqueta ? 3 : tarea.dualDock ? 3 : tarea.tema.dock ? 4 : (tarea.tema.compacto ? 2 : 3) + (indicador.resaltada ? 1 : 0)
       radius: tarea.tema.pixelado ? 0 : height / 2
       // Con Prisma, la activa del color de su icono (más oscuro en los temas claros).
       readonly property string tono: tarea.tema.prisma ? tarea.tono : ""
@@ -269,8 +284,8 @@ Item {
     visible: tarea.conProgreso
     readonly property string estado: tarea.conProgreso ? tarea.progreso.estado : ""
     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom
-              bottomMargin: (tarea.tema.compacto ? 0 : 2) + (indicador.visible ? raya.height + 2 : 1) }
-    width: Math.max(14, tarea.width - (tarea.tema.compacto ? 8 : 12))
+              bottomMargin: tarea.dualDock ? 11 : (tarea.tema.compacto ? 0 : 2) + (indicador.visible ? raya.height + 2 : 1) }
+    width: Math.max(14, tarea.width - (tarea.dualDock ? 14 : tarea.tema.compacto ? 8 : 12))
     height: tarea.tema.compacto ? 2 : 3
     // En las barras translúcidas el contraste lleva la alerta casi a blanco, como el acento: ahí
     // el error no se distinguiría del progreso normal, así que va en un rojo fijo.
@@ -370,6 +385,7 @@ Item {
     }
     onClicked: function(e) {
       if (movido) return
+      if (e.button === Qt.LeftButton && tarea.dualDock && barra.animar) animRebote.restart()
       if (e.button === Qt.RightButton) barra.menu_tarea(tarea.clave)
       else barra.pulsar_tarea(tarea.clave, e.button === Qt.MiddleButton)
     }

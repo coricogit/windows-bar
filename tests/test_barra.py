@@ -2208,10 +2208,6 @@ class OrdenesEnElBuscador(unittest.TestCase):
         self.assertEqual(modos.describir(None), "")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class FondosDeLosTemas(unittest.TestCase):
     """Cada temas/<tema>/Fondo.qml carga sin errores y dibuja algo en los extremos del dock
     (un error de QML deja el dock sin fondo y la barra no lo dice)."""
@@ -2386,3 +2382,221 @@ class SlotsDeQml(unittest.TestCase):
                 (con_slot if lineas[j].strip().startswith("@Slot") else sin_slot).add(m.group(1))
         self.assertIn("abrir_inicio", llamados)
         self.assertEqual(sorted(n for n in llamados if n in sin_slot and n not in con_slot), [])
+
+
+class V3RedisenioYAuditoria(unittest.TestCase):
+    def test_win_usa_getwindowlongptr_64bit(self):
+        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(raiz, "barra", "win.py"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertNotIn("GetWindowLongW", src)
+        self.assertIn("GetWindowLongPtrW", src)
+
+    def test_margenes_duales(self):
+        self.assertEqual(sitio.margenes_duales(34, 62), (0, 34, 0, 62))
+
+
+class V4FluentStudio(unittest.TestCase):
+    def test_todos_los_temas_son_translucidos(self):
+        for ident, t in temas.cargar((temas.RAIZ,)).items():
+            self.assertTrue(t["translucida"], ident)
+
+    def test_version_5(self):
+        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(raiz, "installer", "version.txt"), encoding="ascii") as f:
+            self.assertEqual(f.read().strip(), "5.0.0")
+
+    def test_inicio_espacios_y_modos(self):
+        from barra import inicio
+        for metodo in ("abrir_espacio", "guardar_espacio", "activar_modo"):
+            self.assertTrue(hasattr(inicio.Inicio, metodo), metodo)
+
+    def test_mezclador_en_rapido(self):
+        from barra import controles
+        class FakeBarra:
+            _control = type("C", (), {"visible": staticmethod(lambda: True)})()
+        c = controles.Controles(FakeBarra())
+        leido = []
+        c._leer_apps = lambda: leido.append(1)
+        c._estado["pestana"] = "rapido"
+        c._vigilar_apps()
+        c._estado["pestana"] = "sonido"
+        c._vigilar_apps()
+        c._estado["pestana"] = "foco"
+        c._vigilar_apps()
+        self.assertEqual(len(leido), 2)
+
+    def test_unwatch_y_gpu_cero_delta(self):
+        self.assertTrue(callable(win.unwatch))
+        win.unwatch(None)
+        g = sistema.Gpu()
+        g._cuando = time.perf_counter() + 10.0
+        v = g.percent()
+        self.assertTrue(v is None or v == 0)
+
+    def test_musica_parar_y_cristal_cache(self):
+        from barra import cristal, musica
+        self.assertTrue(hasattr(musica.Musica, "parar"))
+        c = cristal.Cristal()
+        c._ultimo = ("x",)
+        c.quitar()
+        self.assertIsNone(c._ultimo)
+        self.assertEqual(sitio.margenes_duales(34, 0), (0, 34, 0, 0))
+        self.assertEqual(sitio.margenes_duales(-5, 10), (0, 0, 0, 10))
+
+    def test_audio_cache_pid_expira(self):
+        from unittest import mock
+        from barra import audio
+        cache = {}
+        with mock.patch.object(audio, "exe_of", side_effect=[r"C:\a\uno.exe", r"C:\b\dos.exe"]):
+            self.assertTrue(audio._nombre_exe(1234, cache=cache, ahora=10.0).endswith("uno.exe"))
+            # Dentro del TTL usa caché
+            self.assertTrue(audio._nombre_exe(1234, cache=cache, ahora=20.0).endswith("uno.exe"))
+            # Tras expirar vuelve a consultar el proceso (protege contra reciclaje de PID)
+            self.assertTrue(audio._nombre_exe(1234, cache=cache, ahora=10.0 + audio.CACHE_PID_TTL + 1).endswith("dos.exe"))
+
+    def test_musica_objeto_context_manager(self):
+        from unittest import mock
+        from barra import musica
+        soltados = []
+        with mock.patch.object(musica, "method", return_value=lambda: soltados.append(1)):
+            with musica.Objeto(12345) as obj:
+                self.assertTrue(bool(obj))
+            self.assertFalse(bool(obj))
+        self.assertEqual(soltados, [1])
+
+    def test_sin_colision_lupas(self):
+        self.assertIsInstance(temas.RUTA_LUPAS_WIN, str)
+        self.assertIsInstance(temas.LUPAS, dict)
+        self.assertIn("normal", temas.LUPAS)
+
+    def test_dual_superior_y_dock_en_todos_los_temas(self):
+        for ident, t in temas.cargar().items():
+            base = temas.con_windows_y_opacidad(t, (False, "", ""), "dock", 70, 0.2)
+            # Split Studio (Propuesta A)
+            sup_a = temas.con_accesible(temas.con_barra_superior(base, islas=False, sistema=True, vista=True, widgets=True, isla_reposo=True))
+            self.assertEqual(temas.alto_total(sup_a), temas.ALTO_SUPERIOR, ident)
+            self.assertTrue(sup_a["esSuperior"] and not sup_a["islasSuperior"], ident)
+            self.assertEqual(sup_a["lado"], "arriba", ident)
+            self.assertTrue(sup_a["islaReposo"], ident)
+            self.assertEqual(sup_a["modulos"]["izquierda"], [["inicio"], ["vista"], ["sistema"], ["widgets"]], ident)
+            # Islas Duales (Propuesta B)
+            sup_b = temas.con_accesible(temas.con_barra_superior(base, islas=True))
+            self.assertTrue(sup_b["islasSuperior"], ident)
+            self.assertEqual(temas.alto_total(sup_b), temas.ALTO_SUPERIOR_ISLAS + 2 * temas.MARGEN_SUPERIOR_ISLAS, ident)
+            if t["pixelado"]:
+                self.assertEqual(sup_b["radio"], 0, ident)
+            # Dock dual (con Lupa recuperada)
+            dock = temas.con_accesible(temas.con_dock_dual(base, lupa="grande"))
+            self.assertEqual(dock["lupa"], temas.LUPA_VALOR["grande"], ident)
+            self.assertEqual(dock["modulos"]["centro"], [["inicio", "tareas"]], ident)
+            self.assertEqual(dock["modulos"]["izquierda"], [], ident)
+            self.assertEqual(dock["modulos"]["derecha"], [], ident)
+            self.assertEqual(temas.alto_total(dock), temas.ALTO_DOCK_DUAL + 2 * temas.MARGEN_DOCK_DUAL, ident)
+            if t["pixelado"]:
+                self.assertEqual(dock["radio"], 0, ident)
+
+    def test_ajustes_v3_migracion(self):
+        ts = temas.cargar()
+        viejo = {"tema": "aurora", "lupa": "grande", "opacidad": 80, "fijados": [{"clave": "x", "exe": "x.exe"}]}
+        a = ajustes.normalizar(viejo, ts, temas.FORMATOS)
+        self.assertEqual(a["disposicion"], "dual")
+        self.assertFalse(a["dock_dodge"])
+        self.assertTrue(a["isla_reposo"])
+        self.assertTrue(a["v3_migrado"])
+        self.assertEqual((a["tema"], a["lupa"], a["opacidad"]), ("aurora", "grande", 80))
+        # Tras migrar, las elecciones del usuario se respetan
+        b = ajustes.normalizar({**a, "disposicion": "dual_islas", "dock_dodge": True, "isla_reposo": False}, ts, temas.FORMATOS)
+        self.assertEqual((b["disposicion"], b["dock_dodge"], b["isla_reposo"]), ("dual_islas", True, False))
+        # Valor inválido cae al defecto
+        c = ajustes.normalizar({**a, "disposicion": "inventada"}, ts, temas.FORMATOS)
+        self.assertEqual(c["disposicion"], "dual")
+
+
+class V5DankMaterial(unittest.TestCase):
+    def test_tonos_m3_en_todos_los_temas(self):
+        claves = ("surface", "surfaceLow", "surfaceMed", "surfaceHigh", "surfaceHighest",
+                  "outline", "outlineSubtle", "spec",
+                  "primary", "onPrimary", "primaryCont", "onPrimaryCont",
+                  "secondaryCont", "onSecondaryCont", "tertiary", "tertiaryCont", "onTertiaryCont",
+                  "error", "onError", "errorCont", "onErrorCont")
+        for ident, t in temas.cargar().items():
+            acc = temas.con_accesible(t)
+            self.assertIn("m3", acc, ident)
+            for k in claves:
+                self.assertIn(k, acc["m3"], f"{ident}.{k}")
+                if k != "spec" or not t["pixelado"]:
+                    self.assertTrue(acc["m3"][k].startswith("#"), f"{ident}.{k}")
+            if not t["pixelado"]:
+                self.assertLessEqual(temas.rgb(acc["m3"]["outline"])[3], 0.16, ident)
+                self.assertLessEqual(temas.rgb(acc["m3"]["outlineSubtle"])[3], 0.10, ident)
+            hc = temas.con_alto_contraste(t, {"fondo": "#000000", "texto": "#FFFFFF", "acento": "#FFFF00", "enlace": "#00FFFF"})
+            self.assertIn("m3", hc, ident)
+
+    def test_disposicion_dual_frame_y_cuatro_modos(self):
+        self.assertEqual(list(temas.DISPOSICIONES.keys()), ["dual_islas", "dual_frame", "dual", "clasico"])
+        ts = temas.cargar()
+        a = ajustes.normalizar({"disposicion": "dual_frame", "v3_migrado": True}, ts, temas.FORMATOS)
+        self.assertEqual(a["disposicion"], "dual_frame")
+        for ident, t in ts.items():
+            sup = temas.con_accesible(temas.con_barra_superior(t, islas=False, frame=True))
+            self.assertTrue(sup["frameSuperior"], ident)
+            self.assertFalse(sup["islasSuperior"], ident)
+            self.assertEqual(temas.alto_total(sup), temas.ALTO_SUPERIOR_ISLAS + 2 * temas.MARGEN_SUPERIOR_ISLAS, ident)
+            if t["pixelado"]:
+                self.assertEqual(sup["radio"], 0, ident)
+
+
+class PantallaQueSeVa(unittest.TestCase):
+    RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def test_un_monitor_desconectado_no_rompe_el_panel(self):
+        """Qt destruye el QScreen antes de que se rehagan los paneles: ni colocar() ni cerrar() pueden tocarlo."""
+        import ast
+        import shiboken6
+        from PySide6.QtCore import QObject
+        with open(os.path.join(self.RAIZ, "barra.pyw"), encoding="utf-8") as f:
+            clase = next(n for n in ast.parse(f.read()).body if isinstance(n, ast.ClassDef) and n.name == "Panel")
+        cerrados = []
+        ambito = {"shiboken6": shiboken6, "desmontar": cerrados.append}
+        exec(compile(ast.Module([clase], []), "barra.pyw", "exec"), ambito)
+
+        class Nada:
+            def __getattr__(self, _):
+                return self
+
+            def __call__(self, *_):
+                return self
+        p = ambito["Panel"].__new__(ambito["Panel"])
+        p.barra, p.vidrio, p._al_mover, p.pantalla = Nada(), Nada(), None, QObject()
+        self.assertTrue(p.pantalla_viva())
+        shiboken6.delete(p.pantalla)
+        self.assertFalse(p.pantalla_viva())
+        p.colocar()
+        p.cerrar()
+        self.assertEqual(cerrados, [[p]])
+
+    def test_sin_brillo_que_siga_al_raton(self):
+        """El usuario pidió quitar el reflejo («liquid glass») que seguía al cursor en la barra y en el dock."""
+        for archivo in ("BarraSuperior.qml", "Dock.qml"):
+            with open(os.path.join(self.RAIZ, "qml", archivo), encoding="utf-8") as f:
+                self.assertNotIn("HoverHandler", f.read(), archivo)
+
+    def test_paisaje_vale_para_cualquier_largo(self):
+        """Las píldoras cortas y la barra de lado a lado: ninguna coordenada sin calcular."""
+        from PySide6.QtQml import QJSEngine
+        with open(os.path.join(self.RAIZ, "qml", "Paisaje.js"), encoding="utf-8") as f:
+            codigo = f.read().replace(".pragma library", "")
+        js = QJSEngine()
+        self.assertFalse(js.evaluate(codigo).isError())
+        for tema in ("original", "minimo", "aurora", "bosque", "pixel", "sakura", "tokyo"):
+            for menu in ("true", "false"):
+                for largo in (70, 365, 760, 3000):
+                    r = js.evaluate(f"JSON.stringify(capas('{tema}', {largo}, {{momento: 'noche', mes: 12, mica: [], menu: {menu}}}))")
+                    self.assertFalse(r.isError(), (tema, r.toString()))
+                    self.assertNotIn("NaN", r.toString(), (tema, menu, largo))
+                    self.assertNotIn("undefined", r.toString(), (tema, menu, largo))
+
+
+if __name__ == "__main__":
+    unittest.main()

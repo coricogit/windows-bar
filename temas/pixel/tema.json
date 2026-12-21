@@ -1,5 +1,5 @@
 {
-  "nombre": "Píxel",
+  "nombre": "Píxel Studio",
   "orden": 6,
   "forma": "completa",
   "alto": 48,
@@ -10,21 +10,32 @@
   "negrita": true,
   "indicador": "linea",
   "pixelado": true,
+  "translucida": true,
   "fondo": "Fondo.qml",
   "fecha": "d/M",
   "colores": {
-    "fondo": "#FF2B2350",
-    "fondo2": "#FF4A3B7C",
-    "borde": "#FF17122E",
-    "texto": "#FFF4D6",
-    "tenue": "#B9A9E8",
+    "fondo": "#F5211A3D",
+    "fondo2": "#F532275E",
+    "isla": "#F5261E47",
+    "borde": "#FF120D24",
+    "texto": "#FFF6DC",
+    "tenue": "#C4B6F0",
     "acento": "#FFD23F",
     "acento2": "#63E6BE",
     "alerta": "#FF6B6B",
-    "encima": "#40FFFFFF",
+    "encima": "#36FFFFFF",
     "medidor1": "#FF6B6B",
     "medidor2": "#63E6BE",
     "medidor3": "#74C0FC"
+  },
+  "coloresClaros": {
+    "texto": "#1A1530",
+    "tenue": "#3B3166",
+    "acento": "#9C5B00",
+    "acento2": "#13684E",
+    "alerta": "#A81C1C",
+    "encima": "#241A1530",
+    "fondoBandeja": "#B31A1530"
   },
   "logo": {
     "colores": [
@@ -42,20 +53,22 @@
   "medidor": "corazones",
   "momentos": {
     "noche": {
-      "fondo": "#FF221A48",
-      "fondo2": "#FF120D2E",
-      "tenue": "#B9A9E8"
+      "fondo": "#F51A1336",
+      "fondo2": "#F5100C26",
+      "isla": "#F516102E",
+      "tenue": "#C2B3EE"
     },
     "amanecer": {
-      "fondo": "#FFFBE0B0",
-      "fondo2": "#FFF2B48C",
-      "texto": "#3A1F35",
-      "tenue": "#4A2A3A",
+      "fondo": "#F7FBE2B6",
+      "fondo2": "#F7F3BC96",
+      "isla": "#F7F8D6AA",
+      "texto": "#331A2E",
+      "tenue": "#4A273B",
       "acento": "#9C2F3F",
-      "acento2": "#2B5C73",
+      "acento2": "#25546B",
       "alerta": "#A01515",
       "encima": "#33FFFFFF",
-      "fondoBandeja": "#B33A1F35",
+      "fondoBandeja": "#B3331A2E",
       "medidor1": "#C92A3F",
       "medidor2": "#1E7A5A",
       "medidor3": "#2861A8",
@@ -63,8 +76,9 @@
       "cava2": "#B35A1E"
     },
     "dia": {
-      "fondo": "#FFB4E2F8",
-      "fondo2": "#FF78C0EC",
+      "fondo": "#F7C4E8FA",
+      "fondo2": "#F79AD2F2",
+      "isla": "#F7B2DFF7",
       "texto": "#14203A",
       "tenue": "#243B63",
       "acento": "#A3341C",
@@ -79,9 +93,10 @@
       "cava2": "#1B6E50"
     },
     "atardecer": {
-      "fondo": "#FF7A3F6E",
-      "fondo2": "#FF33265F",
-      "tenue": "#E3C3DC"
+      "fondo": "#F54E284D",
+      "fondo2": "#F52A1F50",
+      "isla": "#F53D244F",
+      "tenue": "#E6C8E0"
     }
   },
   "cava": "bloques",

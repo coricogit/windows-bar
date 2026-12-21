@@ -50,7 +50,7 @@ Row {
       var t = med.tono
       function rgba(a) { return Qt.rgba(t.r, t.g, t.b, a) }
       if (med.estilo === "onda") {
-        var h = med.historia.length > 1 ? med.historia : [med.valor, med.valor]
+        var h = med.historia && med.historia.length > 1 ? med.historia : [med.valor, med.valor]
         var al = Math.min(22, height - 10), y0 = cy + al / 2
         function punto(i) { return [i * (width - 2) / (h.length - 1) + 1, y0 - 1 - (al - 2) * Math.min(100, h[i]) / 100] }
         x.beginPath(); x.moveTo(1, y0)
