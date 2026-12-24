@@ -41,6 +41,10 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **5.2.0**: **disposición Omarchy** (Ajustes → *Disposición*): una sola barra fina arriba, de 32 px, plana y de esquinas
+  rectas, con los programas dentro y letra JetBrains Mono. El menú Inicio sale en medio de la pantalla y se maneja con el
+  teclado, y los accesos rápidos, el sonido, el calendario y los avisos tienen menús a juego. Tres temas nuevos para todas
+  las disposiciones: **Gruvbox**, **Catppuccin** y **Nord**.
 - **5.1.0**: **rediseño accesible** en los 7 temas. Escritorios numerados; CPU, RAM y GPU con su nombre y su número;
   volumen y batería con su cifra; en el dock, el nombre del programa activo, cuántas ventanas tiene cada uno y un «!» si
   pide atención. Los paisajes, al pie, sin pisar el texto. La barra de arriba crece con el tamaño del texto de Windows.
