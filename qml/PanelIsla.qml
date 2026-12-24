@@ -1,4 +1,5 @@
 import QtQuick
+import "Tono.js" as Tono
 
 // Panel de la Isla Dinámica v5.0 — Dank Material Edition (barra/actividades.py):
 // Superficie Material 3 Expressive (26 px), reproductor con carátula que hace morphing,
@@ -22,7 +23,7 @@ FocusScope {
     return tono === "aviso" ? (c.atencion || "#E8912D") : tono === "alerta" ? (m3.error || c.alerta || "#E5484D")
            : tono === "acento2" ? (m3.tertiary || c.acento2) : (m3.primary || c.acento_grafico || c.acento)
   }
-  function sobre(col) { return Qt.lighter(col, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF" }
+  function sobre(col) { return Tono.sobre(col) }
   readonly property color fondo: {
     var base = m3.surface || c.fondo
     var k = Qt.lighter(base, 1.0)

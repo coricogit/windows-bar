@@ -1,4 +1,5 @@
 import QtQuick
+import "Tono.js" as Tono
 
 // Un módulo de la barra, por su nombre.
 Loader {
@@ -57,8 +58,8 @@ Loader {
       id: vistaWrap
       readonly property bool dmsPills: !!mod.tema.esSuperior && !mod.v
       readonly property int totalReal: Math.max(1, Math.min(6, barra.escritorio.total || 1))
-      readonly property int actualWs: Math.max(1, Math.min(totalReal, barra.escritorio.n || 1))
-      width: dmsPills ? wsRow.implicitWidth + 16 : botonVista.width
+      readonly property int primeroWs: Math.max(1, Math.min((barra.escritorio.total || 1) - totalReal + 1, (barra.escritorio.n || 1) - 3))
+      width: dmsPills ? wsRow.implicitWidth + 4 : botonVista.width
       height: dmsPills ? mod.alto : botonVista.height
 
       // ===== Dank Material 3 Elastic Workspace Pills =====
@@ -69,31 +70,30 @@ Loader {
         color: zWs.containsMouse ? mod.c.encima : "transparent"
         Behavior on color { enabled: barra.animar; ColorAnimation { duration: 150 } }
       }
+      // Numerados: el actual, relleno; los demás, solo su número (WCAG 1.4.1). Con más de seis, los de alrededor.
       Row {
         id: wsRow
         visible: vistaWrap.dmsPills
         anchors.centerIn: parent
-        spacing: 5
+        spacing: 2
         Repeater {
           model: vistaWrap.totalReal
           Rectangle {
-            readonly property bool act: (index + 1) === vistaWrap.actualWs
+            readonly property int num: vistaWrap.primeroWs + index
+            readonly property bool act: num === barra.escritorio.n
             anchors.verticalCenter: parent.verticalCenter
-            width: act ? 24 : 8
-            height: 8
-            radius: mod.tema.pixelado ? 0 : 4
-            color: act ? (mod.c.acento_grafico || mod.c.acento) : mod.velo(0.32)
+            width: Math.max(act ? 32 : 26, nWs.implicitWidth + 12); height: 30
+            radius: mod.tema.pixelado ? 0 : act ? 12 : 10
+            color: act ? (mod.c.acento_grafico || mod.c.acento) : "transparent"
             Behavior on width { enabled: barra.animar; SpringAnimation { spring: 5.0; damping: 0.46; epsilon: 0.3 } }
             Behavior on color { enabled: barra.animar; ColorAnimation { duration: 200 } }
+            Texto {
+              id: nWs
+              anchors.centerIn: parent
+              text: parent.num; font.pixelSize: 13; _opsz: 10.5; font.bold: parent.act
+              color: parent.act ? Tono.sobre(mod.c.acento_grafico || mod.c.acento) : mod.c.texto
+            }
           }
-        }
-        // Punto fantasma sutil si solo hay 1 escritorio (clic central crea uno nuevo)
-        Rectangle {
-          visible: vistaWrap.totalReal === 1
-          anchors.verticalCenter: parent.verticalCenter
-          width: 7; height: 7; radius: mod.tema.pixelado ? 0 : 3.5
-          color: mod.velo(zWs.containsMouse ? 0.36 : 0.18)
-          Behavior on color { enabled: barra.animar; ColorAnimation { duration: 160 } }
         }
       }
       Aviso {
@@ -273,11 +273,20 @@ Loader {
       orientation: mod.v ? ListView.Vertical : ListView.Horizontal
       // Si no caben todos, se corta entre iconos enteros (no a medio icono) y una
       // insignia «+N» en el último dice cuántos faltan.
-      readonly property real largoTodo: mod.v ? contentHeight : contentWidth
-      readonly property real paso: count > 0 ? (largoTodo + spacing) / count : 1
-      readonly property int caben: Math.max(1, Math.floor((mod.limite + spacing) / paso))
+      // Se anota cuando la lista avisa: leído en un enlace, obligaba a colocarla a mitad de cuenta (bucle).
+      property real largoTodo: 0
+      function medir() { largoTodo = mod.v ? contentHeight : contentWidth }
+      onContentWidthChanged: Qt.callLater(medir)
+      onContentHeightChanged: Qt.callLater(medir)
+      onOrientationChanged: Qt.callLater(medir)
+      Component.onCompleted: medir()
+      // Lo que el activo mide de más por llevar su nombre (Tarea.qml: conNombre).
+      readonly property real extra: activaItem && !mod.v ? (activaItem.ladoNombre || 0) : 0
+      property bool ordenando: false       // arrastrando un botón: todos del mismo ancho
+      readonly property real paso: count > 0 ? (largoTodo - extra + spacing) / count : 1
+      readonly property int caben: Math.max(1, Math.floor((mod.limite - extra + spacing) / paso))
       readonly property int sobran: largoTodo > mod.limite ? Math.max(0, count - caben) : 0
-      readonly property real largo: sobran > 0 ? caben * paso - spacing : largoTodo
+      readonly property real largo: sobran > 0 ? caben * paso - spacing + extra : largoTodo
       width: mod.v ? mod.alto : largo
       height: mod.v ? largo : mod.alto
       // Solo recortar si desbordan (+N): así la lupa y el rebote en el dock respiran sin cortarse arriba
@@ -340,7 +349,7 @@ Loader {
         radius: mod.tema.pixelado ? 0 : 14
         // (en Píxel, un velo: el acento sobre las colinas daba un marrón sucio)
         readonly property color accK: Qt.lighter(mod.c.acento_grafico || mod.c.acento, 1.0)
-        color: mod.tema.id === "original" || mod.tema.id === "minimo" || mod.tema.pixelado ? mod.velo(0.13) : Qt.rgba(accK.r, accK.g, accK.b, 0.22)
+        color: mod.tema.id === "original" || mod.tema.id === "minimo" || mod.tema.pixelado ? mod.velo(mod.tema.tinteActivo || 0.13) : Qt.rgba(accK.r, accK.g, accK.b, mod.tema.tinteActivo || 0.22)
         border.width: 0
         Behavior on color { enabled: barra.animar; ColorAnimation { duration: 220 } }
       }
@@ -370,7 +379,7 @@ Loader {
         property bool vio: false
         onVisibleChanged: if (visible) Qt.callLater(function() { marca.vio = marca.visible }); else vio = false
         // El centro de la raya del botón: con varias ventanas, el indicador corre 2 px a la izquierda.
-        readonly property real centro: a ? a.x + a.width / 2 - (a.cuenta > 1 ? 2 : 0) : 0
+        readonly property real centro: a ? a.x + a.width / 2 - (a.cuenta > 1 && !mod.tema.esDockDual ? 2 : 0) : 0
         readonly property real mitad: mod.tema.dock ? 8 : 12      // la raya de la activa mide 24; en el dock, 16 (Tarea.qml)
         property real izq: centro - mitad
         property real der: centro + mitad
@@ -483,6 +492,7 @@ Loader {
         alto: mod.alto
         clave: model.key
         titulo: model.titulo || ""
+        programa: model.nombre || model.titulo || ""
         icono: model.icono || ""
         activa: !!model.activa
         abierta: !!model.abierta
@@ -526,7 +536,7 @@ Loader {
       Accessible.name: "CPU " + barra.datos.cpu + " %, RAM " + barra.datos.ram + " %" + (barra.datos.gpu >= 0 ? ", GPU " + barra.datos.gpu + " %" : "")
       readonly property var lista: [["CPU", "cpu"], ["RAM", "ram"], ["GPU", "gpu"]].filter(function(m) {
         return barra.medidores.indexOf(m[1]) >= 0 })
-      readonly property bool mini: barra.medidoresMini
+      readonly property bool mini: barra.medidoresMini && !(mod.tema.esSuperior && !mod.v)     // arriba, siempre con nombre y número
       property bool subido: false
       function revisar() {
         var m = 0
@@ -630,7 +640,7 @@ Loader {
     // completar va centrada, como la red, la batería y la hora de debajo.
     Item {
       id: rejilla
-      readonly property real celda: (mod.tema.compacto ? 24 : 28) + (mod.v ? 0 : mod.tema.aire / 2)
+      readonly property real celda: (mod.tema.esSuperior ? 30 : mod.tema.compacto ? 24 : 28) + (mod.v ? 0 : mod.tema.aire / 2)
       readonly property int columnas: mod.v ? Math.max(1, Math.floor(mod.alto / celda)) : 99
       readonly property int antes: (estanteBoton.visible ? 1 : 0) + (mic.visible ? 1 : 0) + (flecha.visible ? 1 : 0)
       readonly property int total: antes + iconos.count
@@ -687,7 +697,7 @@ Loader {
             text: estanteBoton.e.n || 0
             font.pixelSize: 9; font.variableAxes: ({ "opsz": 8 })
             font.bold: true
-            color: Qt.lighter(parent.color, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
+            color: Tono.sobre(parent.color)
           }
         }
         Aviso { texto: (estanteBoton.e.n ? "Estante: " + estanteBoton.e.n + " cosas" : "Suelta aquí para dejarlo en el estante") + " · Clic: abrir"; fuente: ze }
@@ -805,7 +815,7 @@ Loader {
             radius: Math.min(mod.tema.radio, 6)
             color: zona.containsMouse ? mod.c.encima : "transparent"
             border.width: barra.seleccion === "b:" + model.key ? 2 : 0
-            border.color: mod.c.acento
+            border.color: mod.tema.esSuperior ? mod.c.texto : mod.c.acento
           }
           Image {
             anchors.centerIn: parent
@@ -841,11 +851,37 @@ Loader {
       colores: mod.c
       abierto: (barra.abiertos || []).indexOf("control") >= 0
       readonly property bool mudo: barra.datos.silencio || barra.datos.volumen === 0
-      texto: mod.tema.glifos ? (mudo ? "\uE74F" : ["\uE993", "\uE994", "\uE995"][Math.min(2, Math.floor(barra.datos.volumen / 34))])
+      // Arriba, cada estado con su icono y su palabra o número: nada se dice solo con la forma o el color.
+      readonly property bool conNumeros: !!mod.tema.esSuperior && !mod.v
+      readonly property int pila: barra.datos.bateriaPct === undefined ? -1 : barra.datos.bateriaPct
+      readonly property bool pilaBaja: pila >= 0 && pila <= 10 && !barra.datos.cargando
+      readonly property bool sinRed: (barra.datos.redTexto || "") === "Sin conexión"
+      ancho: conNumeros ? estados.implicitWidth + 16 : natural
+      Row {
+        id: estados
+        visible: parent.conNumeros
+        anchors.centerIn: parent
+        spacing: 12
+        readonly property color tinta: parent.abierto ? parent.sobreContenedor : mod.c.texto
+        Repeater {
+          model: !estados.visible ? [] : [
+            { g: barra.datos.red || "", t: estados.parent.sinRed ? "Sin red" : "" },
+            { g: estados.parent.mudo ? "\uE74F" : ["\uE993", "\uE994", "\uE995"][Math.min(2, Math.floor(barra.datos.volumen / 34))],
+              t: estados.parent.mudo ? "Silencio" : barra.datos.volumen + " %" },
+            { g: barra.datos.bateria || "", t: estados.parent.pila < 0 ? "" : estados.parent.pila + " %" + (estados.parent.pilaBaja && mod.limite > 330 ? ", cárgala" : ""), fuera: mod.limite < 260 && !estados.parent.pilaBaja }
+          ].filter(function(x) { return x.g !== "" && !x.fuera })
+          Row {
+            spacing: 6
+            Texto { anchors.verticalCenter: parent.verticalCenter; text: modelData.g; font.family: "Segoe Fluent Icons"; font.pixelSize: 15; _opsz: 10.5; font.bold: false; color: estados.tinta }
+            Texto { anchors.verticalCenter: parent.verticalCenter; visible: modelData.t !== ""; text: modelData.t; font.pixelSize: 12; _opsz: 8; font.bold: true; font.features: { "tnum": 1 }; color: estados.tinta }
+          }
+        }
+      }
+      texto: conNumeros ? "" : mod.tema.glifos ? (mudo ? "\uE74F" : ["\uE993", "\uE994", "\uE995"][Math.min(2, Math.floor(barra.datos.volumen / 34))])
              : (barra.datos.silencio ? "✕" : "♪") + (mod.v ? "\n" : " ") + barra.datos.volumen + "%"
       fuente: mod.tema.glifos ? "Segoe Fluent Icons" : mod.tema.fuente
       tam: mod.tema.glifos ? (mod.tema.esSuperior ? 14 : 16) : mod.tema.tamano
-      glifo: (barra.datos.red || "") + (barra.datos.bateria ? (mod.v ? "
+      glifo: conNumeros ? "" : (barra.datos.red || "") + (barra.datos.bateria ? (mod.v ? "
 " : "") + barra.datos.bateria : "")
       ayuda: (barra.datos.redTexto ? barra.datos.redTexto + "
 " : "")
@@ -1333,7 +1369,7 @@ Loader {
               text: modelData
               font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 })
               font.bold: true
-              color: index === 0 ? (Qt.lighter(vivo.marca, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF") : mod.c.texto
+              color: index === 0 ? (Tono.sobre(vivo.marca)) : mod.c.texto
             }
             MouseArea { id: za; anchors.fill: parent; hoverEnabled: true; onClicked: barra.pulsar_aviso_reloj(index) }
           }
@@ -1469,7 +1505,7 @@ Loader {
                                               ? (/ddd/.test(formatoFecha) ? "ddd · MMMM" : "MMMM yyyy") : formatoFecha
       readonly property string letra: estilo === "windows" ? "Segoe UI Variable Text" : mod.tema.fuente
       readonly property color acento: mod.c.acento
-      readonly property color tinta: estilo === "pastilla" ? (acento.hslLightness > 0.6 ? "#000000" : "#FFFFFF") : mod.c.texto
+      readonly property color tinta: estilo === "pastilla" ? (Tono.sobre(acento)) : mod.c.texto
       // En vertical, un texto de dos líneas; en horizontal, la hora grande y en negrita
       // y la fecha debajo (o al lado), las dos a la medida del alto de la barra.
       readonly property real f: Math.max(0.8, Math.min(1.4, mod.alto / 46))
@@ -1714,7 +1750,7 @@ Loader {
           id: numSinVer
           anchors.centerIn: parent
           text: sinVer.n > 9 ? "9+" : sinVer.n
-          color: Qt.lighter(sinVer.color, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
+          color: Tono.sobre(sinVer.color)
           font.family: "Segoe UI Variable Text"; font.pixelSize: 9; font.variableAxes: ({ "opsz": 8 }); font.bold: true
         }
         MouseArea {
@@ -1736,7 +1772,7 @@ Loader {
       }
       Component.onCompleted: prevN = n
       readonly property bool abierto: (barra.abiertos || []).indexOf("lista_avisos") >= 0
-      width: visible ? (n > 0 ? 44 : 32) : 0
+      width: visible ? (n > 0 ? 54 : 32) : 0
       height: visible ? mod.alto : 0
       Rectangle {
         anchors { fill: parent; topMargin: 5; bottomMargin: 5 }
@@ -1755,7 +1791,7 @@ Loader {
           text: "\uEA8F"
           font.family: "Segoe Fluent Icons"
           font.pixelSize: 13; _opsz: 10.5; font.bold: false
-          color: botonAlertas.n > 0 ? (mod.c.acento_grafico || mod.c.acento) : mod.c.texto
+          color: mod.c.texto
           transformOrigin: Item.Top
           SequentialAnimation on rotation {
             id: animCampana
@@ -1771,8 +1807,8 @@ Loader {
           id: badgeCampana
           visible: botonAlertas.n > 0
           anchors.verticalCenter: parent.verticalCenter
-          width: Math.max(15, tAl.implicitWidth + 6); height: 15
-          radius: mod.tema.pixelado ? 0 : 7.5
+          width: Math.max(20, tAl.implicitWidth + 10); height: 20
+          radius: mod.tema.pixelado ? 0 : 10
           color: mod.c.acento_grafico || mod.c.acento
           SequentialAnimation on scale {
             id: animBadgePop
@@ -1784,8 +1820,8 @@ Loader {
             id: tAl
             anchors.centerIn: parent
             text: botonAlertas.n > 9 ? "9+" : botonAlertas.n
-            color: Qt.lighter(parent.color, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
-            font.family: "Segoe UI Variable Text"; font.pixelSize: 9; font.variableAxes: ({ "opsz": 8 }); font.bold: true
+            color: Tono.sobre(parent.color)
+            font.family: "Segoe UI Variable Text"; font.pixelSize: 12; font.variableAxes: ({ "opsz": 8 }); font.bold: true
           }
         }
       }
@@ -1823,6 +1859,7 @@ Loader {
       }
       Aviso { texto: "Ajustes de Windows Bar"; fuente: zAjSup; ladoForzado: "arriba" }
       Accessible.role: Accessible.Button; Accessible.name: "Ajustes de Windows Bar"
+      Accessible.onPressAction: barra.menu()
       MouseArea { id: zAjSup; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: barra.menu() }
     }
     // Junto al reloj, después de él (como en Núcleo Bar): el modo activo, el Turbo con lo que le queda y la
@@ -1859,6 +1896,7 @@ Loader {
               width: filaE.implicitWidth + 20; height: capsulaEtq.height
               Accessible.role: Accessible.Button
               Accessible.name: modelData.texto + (modelData.auto ? ", automático" : "") + ". Pulsar para abrir el centro de mando"
+              Accessible.onPressAction: { var p = etq.mapToGlobal(etq.width / 2, etq.height / 2); barra.abrir_centro(p.x, p.y, "modos") }
               Rectangle {      // la raya entre una y otra
                 visible: index > 0
                 x: 0; anchors.verticalCenter: parent.verticalCenter

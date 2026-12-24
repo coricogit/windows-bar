@@ -10,6 +10,8 @@ Item {
   id: root
   readonly property var b: (typeof barra !== "undefined" && barra) ? barra : null
   readonly property var t: b ? (b.temaSuperior || b.tema) : ({})
+  readonly property real esc: b && b.escala ? b.escala : 1
+  readonly property real ancho: width / esc
   readonly property var c: (t && t.colores) ? t.colores : ({ fondo: "#E6161926", fondo2: "#E61F2438", isla: "#E6161926",
                                                              borde: "#407AA2F7", texto: "#DCE4FF", tenue: "#9CA8D6",
                                                              acento: "#7AA2F7", acento2: "#BB9AF7", alerta: "#F7768E", encima: "#22FFFFFF" })
@@ -44,7 +46,8 @@ Item {
   }
 
   // ---------- Vidrio de Windows (barra/cristal.py) ----------
-  readonly property var cristal: {
+  readonly property var cristal: piezasCristal.map(function(p) { return p.map(function(n) { return n * root.esc }) })
+  readonly property var piezasCristal: {
     if (!t || !t.cristal || escondida || fuera > 2) return []
     if (!islas) return [[cuerpo.x, cuerpo.y, cuerpo.width, cuerpo.height, cuerpo.radius]]
     var r = []
@@ -72,7 +75,9 @@ Item {
 
   Item {
     id: contenido
-    anchors.fill: parent
+    // El «Tamaño del texto» de Windows agranda la barra entera: lo menos importante se esconde solo (Zona.qml).
+    width: root.ancho; height: root.height / root.esc
+    scale: root.esc; transformOrigin: Item.TopLeft
     visible: root.fuera < root.height + 4
     transform: Translate { y: -root.fuera }
 
@@ -89,16 +94,16 @@ Item {
       id: cuerpo
       x: root.margen
       y: root.margen
-      width: root.width - 2 * x
+      width: root.ancho - 2 * x
       height: root.t ? (root.t.alto || 42) : 42
       radius: root.islas || root.frame ? root.radioIsla : 0
       clip: root.continua
       border.width: 0
       gradient: Gradient {
         GradientStop { position: 0; color: !root.continua || (root.t && root.t.acrilico) ? "transparent"
-                                           : root.transparente ? (root.t && root.t.clara ? Qt.rgba(1, 1, 1, 0.36) : Qt.rgba(0.05, 0.06, 0.09, 0.38)) : root.c.fondo2 }
+                                           : root.transparente ? root.t.velo || (root.t && root.t.clara ? Qt.rgba(1, 1, 1, 0.36) : Qt.rgba(0.05, 0.06, 0.09, 0.38)) : root.c.fondo2 }
         GradientStop { position: 1; color: !root.continua || (root.t && root.t.acrilico) ? "transparent"
-                                           : root.transparente ? (root.t && root.t.clara ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0.05, 0.06, 0.09, 0.16)) : root.c.fondo }
+                                           : root.transparente ? root.t.velo || (root.t && root.t.clara ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0.05, 0.06, 0.09, 0.16)) : root.c.fondo }
       }
       Acrilico {
         visible: !!(root.t && root.t.acrilico) && root.continua
@@ -152,9 +157,9 @@ Item {
       id: izquierda
       tema: root.t
       alto: root.altoUtil
-      limite: Math.max(140, (root.width - islaCentro.width) / 2 - 36)
-      hueco: Math.max(140, (root.width - islaCentro.width) / 2 - 36)
-      total: root.width
+      limite: Math.max(140, (root.ancho - islaCentro.width) / 2 - 36)
+      hueco: Math.max(140, (root.ancho - islaCentro.width) / 2 - 36)
+      total: root.ancho
       grupos: root.visibles(root.t && root.t.modulos ? root.t.modulos.izquierda : [])
       x: root.islas ? root.margen + root.aireIsla + 8 : cuerpo.x + root.relleno
       y: cuerpo.y + (cuerpo.height - height) / 2
@@ -164,6 +169,7 @@ Item {
     IslaDinamica {
       id: islaCentro
       tema: root.t
+      apretado: root.ancho < 1000
       altoMaximo: root.islas ? cuerpo.height : Math.max(30, cuerpo.height - 6)
       x: Math.round((parent.width - width) / 2)
       y: cuerpo.y + (cuerpo.height - height) / 2
@@ -175,11 +181,11 @@ Item {
       id: derecha
       tema: root.t
       alto: root.altoUtil
-      limite: Math.max(160, (root.width - islaCentro.width) / 2 - 36)
-      hueco: Math.max(160, (root.width - islaCentro.width) / 2 - 36)
-      total: root.width
+      limite: Math.max(160, (root.ancho - islaCentro.width) / 2 - 36)
+      hueco: Math.max(160, (root.ancho - islaCentro.width) / 2 - 36)
+      total: root.ancho
       grupos: root.visibles(root.t && root.t.modulos ? root.t.modulos.derecha : [])
-      x: (root.islas ? root.width - root.margen - root.aireIsla - 8 : cuerpo.x + cuerpo.width - root.relleno) - width
+      x: (root.islas ? root.ancho - root.margen - root.aireIsla - 8 : cuerpo.x + cuerpo.width - root.relleno) - width
       y: cuerpo.y + (cuerpo.height - height) / 2
     }
   }

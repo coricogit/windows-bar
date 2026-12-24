@@ -122,14 +122,14 @@ Rectangle {
   Rectangle {          // con Prisma, un punto en vez de la raya
     // 2.2 (maqueta): en el dock, una raya fina entre los programas y lo de la derecha.
     visible: grupo.linea && (!grupo.tema.dock || !!grupo.tema.maqueta)
-    readonly property bool punto: !!grupo.tema.prisma && !grupo.tema.dock      // en el dock, siempre la raya
+    readonly property bool punto: !!grupo.tema.prisma && !grupo.tema.dock && !grupo.tema.esSuperior      // en el dock, siempre la raya
     width: punto ? 4 : grupo.v ? grupo.alto * 0.5 : 1
     height: punto ? 4 : grupo.v ? 1 : grupo.tema.maqueta ? (grupo.tema.rayaMq || 26) : grupo.alto * 0.5
     radius: punto ? 2 : 0
     x: grupo.v ? (grupo.width - width) / 2 : grupo.tema.maqueta ? -(grupo.tema.separacionZonas || grupo.hueco) / 2 : -grupo.hueco / 2 - (punto ? 1.5 : 0)
     y: grupo.v ? -grupo.hueco / 2 - (punto ? 1.5 : 0) : (grupo.height - height) / 2
-    color: grupo.tema.colores.texto
-    opacity: punto ? 0.35 : grupo.tema.maqueta ? 0.12 : 0.2
+    color: grupo.tema.esSuperior && grupo.tema.linea ? grupo.tema.linea : grupo.tema.colores.texto
+    opacity: grupo.tema.esSuperior && grupo.tema.linea ? 1 : punto ? 0.35 : grupo.tema.maqueta ? 0.12 : 0.2
   }
 
   // Clic derecho donde no hay botón: menú de temas.

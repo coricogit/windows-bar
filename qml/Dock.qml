@@ -1,4 +1,5 @@
 import QtQuick
+import "Tono.js" as Tono
 import BarraTemas
 
 // Dock inferior flotante v3.0 (para Split Studio e Islas Duales).
@@ -95,11 +96,10 @@ Item {
       onWidthChanged: if (root.b) root.b.cristal_movido()
       radius: root.t ? Math.min(root.t.radio || 0, height / 2) : 24
       color: (root.t && root.t.acrilico) ? "transparent"
-             : root.transparente ? (root.t && root.t.clara ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0.05, 0.06, 0.09, 0.32)) : root.c.isla
+             : root.transparente ? root.t.velo || (root.t && root.t.clara ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0.05, 0.06, 0.09, 0.32)) : root.c.isla
       border.width: root.t ? (root.t.pixelado ? Math.max(2, root.t.borde || 2) : 1) : 1
-      border.color: (root.t && (root.t.pixelado || root.t.altoContraste)) ? root.c.borde
-                    : root.transparente ? Qt.rgba(1, 1, 1, root.t && root.t.clara ? 0.22 : 0.11)
-                    : (isla.m3.outline || root.c.borde)
+      border.color: root.t && root.t.altoContraste ? root.c.borde
+                    : (root.t && root.t.linea) || isla.m3.outline || root.c.borde
       Behavior on color { ColorAnimation { duration: 300 } }
 
       // Arrastrar archivos sobre el dock: van al Estante (solo dentro de la píldora)
@@ -139,12 +139,14 @@ Item {
         }
       }
       Loader {
-        anchors { fill: parent; margins: parent.border.width }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: parent.border.width }
+        height: Math.round((parent.height - 2 * parent.border.width) * (root.t.pie || 1))
         active: !!(root.t && root.t.dentro && root.t.fondoUrl && root.t.fondoUrl !== "")
         source: active ? root.t.fondoUrl : ""
         opacity: root.tenueAdorno
         onLoaded: {
           item.radio = Qt.binding(function() { return Math.max(0, isla.radius - isla.border.width) })
+          if (item.pie !== undefined) item.pie = Qt.binding(function() { return (root.t.pie || 1) < 1 })
           item.desde = 0
           item.total = 0
           if (item.sinAstro !== undefined) item.sinAstro = true
@@ -207,7 +209,7 @@ Item {
             anchors.centerIn: parent
             text: estanteDock.e.n || 0
             font.pixelSize: 9; _opsz: 8; font.bold: true
-            color: Qt.lighter(parent.color, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
+            color: Tono.sobre(parent.color)
           }
         }
       }

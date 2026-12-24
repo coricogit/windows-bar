@@ -1,4 +1,5 @@
 import QtQuick
+import "Tono.js" as Tono
 
 // El botón de una ventana (o de un programa anclado).
 Item {
@@ -7,6 +8,7 @@ Item {
   property real alto: 40
   property string clave
   property string titulo
+  property string programa: titulo
   property string icono
   property bool activa: false
   property bool abierta: false
@@ -48,19 +50,24 @@ Item {
   readonly property string estilo: tema.indicador
   readonly property bool maqueta: !!tema.maqueta
   readonly property bool dualDock: !!tema.esDockDual
-  readonly property real paso: maqueta ? (tema.pasoMq || 48) : dualDock ? tema.icono + 16 : tema.dock ? tema.icono + 16 : tema.compacto ? 32 : 42
+  readonly property real paso: maqueta ? (tema.pasoMq || 48) : dualDock ? tema.icono + 18 : tema.dock ? tema.icono + 16 : tema.compacto ? 32 : 42
   // Onda magnética (Wave Magnifier): cercanía 0..1 al cursor con escala y elevación suaves
   // sin mutar el ancho de la celda (evita parpadeo del vidrio DWM y desfase al arrastrar).
   readonly property real prox: {
     if (!tema.dock || !lista || lista.ratonX < -500 || tema.lupa <= 0) return 0
-    var d = Math.abs((v ? y + height / 2 : x + width / 2) - lista.ratonX)
+    var d = Math.abs((v ? y + height / 2 : x + paso / 2) - lista.ratonX)
     return Math.max(0, 1 - d / 118)
   }
   readonly property real lupa: 1 + tema.lupa * prox
   readonly property int origen: ({ abajo: Item.Bottom, arriba: Item.Top, izquierda: Item.Left, derecha: Item.Right })[tema.lado] || Item.Bottom
   // En dock dual: centrado en el squircle superior (y=6..50, centro 28 => desplazamiento -2 px)
   readonly property real hacia: maqueta ? 0 : dualDock ? -2 : tema.compactaDock ? -2 : tema.dock ? 3 : 0
-  width: v ? alto : paso
+  // El programa activo lleva su nombre al lado: se sabe cuál es sin mirar el color (WCAG 1.4.1).
+  readonly property bool conNombre: dualDock && !v && activa && abierta && programa !== "" && !(lista && lista.ordenando)
+  property real ladoNombre: conNombre ? Math.min(etNombre.implicitWidth, 150 * escalaTexto) + 14 : 0
+  readonly property real escalaTexto: Math.min(2, barra.escala || 1)
+  Behavior on ladoNombre { enabled: barra.mover; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+  width: v ? alto : paso + ladoNombre
   height: v ? paso : alto
 
   // Rebote vertical elástico al pulsar una app en el dock (launch bounce DMS)
@@ -81,13 +88,13 @@ Item {
               bottomMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 : tarea.dualDock ? 10 : undefined }
     radius: tarea.tema.pixelado ? 0 : tarea.maqueta ? tarea.tema.radioBoton : tarea.dualDock ? 14 : tarea.tema.dock ? Math.min(height / 2, 14) : Math.min(Math.max(tema.radio, tema.radioBoton), 10)
     readonly property color pildora: { var k = Qt.lighter(tarea.c.acento_grafico || tarea.c.acento, 1.0)
-                                       return tarea.tema.id === "original" || tarea.tema.id === "minimo" ? tarea.velo(0.13) : Qt.rgba(k.r, k.g, k.b, tarea.dualDock ? 0.22 : 0.24) }
+                                       return tarea.tema.id === "original" || tarea.tema.id === "minimo" ? tarea.velo(tarea.dualDock && tarea.tema.tinteActivo || 0.13) : Qt.rgba(k.r, k.g, k.b, tarea.dualDock ? (tarea.tema.tinteActivo || 0.22) : 0.24) }
     color: tarea.maqueta ? (raton.containsMouse || suelta.containsDrag ? tarea.velo(0.08) : "transparent")
            : tarea.activa && tarea.estilo === "relleno" ? tarea.c.acento
            : tarea.activa && tarea.tema.dock && !activaDeslizante ? pildora
            : (raton.containsMouse && (tarea.dualDock || !tarea.tema.dock)) || suelta.containsDrag ? tarea.velo(tarea.dualDock ? 0.09 : 0.12)
            : "transparent"
-    border.width: tarea.elegida ? 2 : 0        // elegida con el teclado
+    border.width: tarea.elegida && !tarea.dualDock ? 2 : 0        // elegida con el teclado
     border.color: tarea.c.acento
     Behavior on color { ColorAnimation { duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: [0, 0, 0, 1, 1, 1] } }
     // 2.2: al pasar a ser la activa, la píldora sale estirándose desde el centro (Material).
@@ -131,6 +138,11 @@ Item {
   readonly property bool elegida: esPrimaria && barra.seleccion === "t:" + clave
   onElegidaChanged: {
     if (!elegida) { barra.soltar(clave); return }
+    Qt.callLater(enfocar)
+  }
+  // Un momento después: moverla mientras la lista se recoloca (un programa que se abre o pide atención) cerraba la barra.
+  function enfocar() {
+    if (!elegida || !lista) return
     lista.positionViewAtIndex(indice, ListView.Contain)
     var p = tarea.mapToGlobal(tarea.width / 2, tarea.height / 2)
     barra.apuntar(clave, p.x, p.y)
@@ -138,7 +150,7 @@ Item {
 
   // Varias ventanas del programa (Funciones → «Pilas de ventanas»): detrás del icono asoman
   // una copia (2 ventanas) o dos (3 o más), más tenues y corridas hacia arriba a la derecha.
-  readonly property int pila: tarea.tema.pilas && tarea.abierta && tarea.icono !== "" ? Math.min(2, Math.max(0, tarea.cuenta - 1)) : 0
+  readonly property int pila: tarea.tema.pilas && !tarea.dualDock && tarea.abierta && tarea.icono !== "" ? Math.min(2, Math.max(0, tarea.cuenta - 1)) : 0
   Repeater {
     model: tarea.pila
     Image {
@@ -158,9 +170,9 @@ Item {
   }
   Image {
     id: dibujo
-    anchors.centerIn: parent
+    anchors.verticalCenter: parent.verticalCenter
+    x: (tarea.v ? (tarea.width - width) / 2 + (tarea.tema.lado === "izquierda" ? -tarea.hacia : tarea.hacia) : (tarea.paso - width) / 2)
     anchors.verticalCenterOffset: tarea.v ? 0 : tarea.tema.lado === "arriba" ? -tarea.hacia : tarea.hacia
-    anchors.horizontalCenterOffset: !tarea.v ? 0 : tarea.tema.lado === "izquierda" ? -tarea.hacia : tarea.hacia
     transformOrigin: tarea.tema.dock ? tarea.origen : Item.Center
     width: tarea.tema.icono; height: tarea.tema.icono
     // A su tamaño exacto en pantalla (con la escala del monitor), reducido una vez con buen filtro: el
@@ -212,8 +224,44 @@ Item {
       smooth: !tarea.tema.pixelado
     }
   }
+  Texto {
+    id: etNombre
+    visible: tarea.ladoNombre > 20
+    x: tarea.paso - 4
+    width: Math.max(0, tarea.ladoNombre - 10)
+    anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -2
+    text: tarea.programa; elide: Text.ElideRight
+    font.pixelSize: Math.round(13 * tarea.escalaTexto); _opsz: 10.5; font.bold: true
+    color: tarea.c.texto
+  }
+  // Foco del teclado (Win+T y las flechas): un anillo del color del texto, separado del botón.
+  Rectangle {
+    visible: tarea.elegida && tarea.dualDock
+    anchors { fill: parent; margins: -2; topMargin: 2; bottomMargin: 6 }
+    radius: tarea.tema.pixelado ? 0 : 18
+    color: "transparent"; border.width: 2; border.color: tarea.c.texto
+  }
+  // Cuántas ventanas tiene, o un signo si pide atención.
+  Rectangle {
+    readonly property bool pide: tarea.atencion && !tarea.activa
+    visible: tarea.dualDock && !tarea.v && (pide || (tarea.cuenta > 1 && !!tarea.tema.pilas))
+    z: 3
+    x: tarea.paso - width - 1; y: 5
+    width: Math.max(18, nVent.implicitWidth + 8); height: 18
+    radius: tarea.tema.pixelado ? 0 : 9
+    color: pide ? "#B3261E" : tarea.c.texto
+    border.width: pide ? 1 : 0; border.color: "#FFFFFF"
+    Texto {
+      id: nVent
+      anchors.centerIn: parent
+      text: parent.pide ? "!" : tarea.cuenta > 9 ? "9+" : tarea.cuenta
+      font.pixelSize: 11; _opsz: 8; font.bold: true
+      color: parent.pide ? "#FFFFFF" : Tono.sobre(tarea.c.texto)
+    }
+  }
   Text {         // sin icono: la inicial
-    anchors.centerIn: parent
+    x: (tarea.v ? tarea.width : tarea.paso) / 2 - width / 2
+    anchors.verticalCenter: parent.verticalCenter
     anchors.verticalCenterOffset: tarea.v ? 0 : (tarea.dualDock ? -2 : 0)
     visible: tarea.icono === ""
     text: tarea.titulo.charAt(0).toUpperCase()
@@ -228,7 +276,7 @@ Item {
   Item {
     id: indicador
     visible: tarea.abierta && (tarea.estilo === "linea" || tarea.estilo === "punto")
-    readonly property bool varias: tarea.cuenta > 1
+    readonly property bool varias: tarea.cuenta > 1 && !tarea.dualDock      // en el dock dual, el número lo dice
     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom
               bottomMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 + 2 : tarea.dualDock ? 3 : tarea.tema.compacto ? 0 : 2 }
     width: raya.width + (varias ? 4 : 0); height: raya.height
@@ -358,6 +406,7 @@ Item {
         tarea.ratonX = x
         movido = true
         tarea.arrastrando = true
+        tarea.lista.ordenando = true; tarea.agarre = Math.min(tarea.agarre, tarea.paso - 6)
         barra.empezar_arrastre()
       }
       tarea.ratonX = x
@@ -368,6 +417,7 @@ Item {
     function acabar() {
       if (!tarea.arrastrando) return
       tarea.arrastrando = false
+      tarea.lista.ordenando = false
       barra.terminar_arrastre(tareas)
     }
     onReleased: acabar()

@@ -20,7 +20,7 @@ Row {
   readonly property int letra: Math.round(13.5 * f)
   readonly property int letraNombre: Math.max(9, Math.round(10 * f))
   readonly property int px: Math.max(2, Math.round(2 * f))      // píxel de los corazones
-  readonly property bool apilado: estilo !== "pildora" && !v
+  readonly property bool apilado: estilo !== "pildora" && estilo !== "barra" && !v
   readonly property var anchos: ({ onda: 34, flor: 22, anillo: 26, corazones: 22, rama: 36 })
   readonly property bool v: tema.vertical
   height: v ? pila.height : alto
@@ -144,6 +144,34 @@ Row {
       width: parent.width; height: 5
       Rectangle { x: 10; y: 1; width: parent.width - 20; height: 3; radius: med.tema.pixelado ? 0 : 1.5; color: med.c.tenue; opacity: 0.3 }
       Rectangle { x: 10; y: 1; width: Math.max(3, (parent.width - 20) * med.valor / 100); height: 3; radius: med.tema.pixelado ? 0 : 1.5; color: med.tono }
+    }
+  }
+
+  Item {               // Rediseño accesible (5.1): «CPU 23 %» y debajo la raya; nada depende solo del color
+    visible: med.estilo === "barra" && !med.v
+    width: visible ? filaB.width : 0
+    height: med.alto
+    Row {
+      id: filaB
+      y: Math.round(med.alto / 2) - 13
+      spacing: 4
+      Texto { id: nomB; text: med.nombre; color: med.c.tenue; font.pixelSize: 12; _opsz: 8; height: 18 }
+      Texto {
+        text: med.valor + " %"; color: med.valor >= 85 ? med.c.alerta : med.c.texto
+        width: Math.max(medB.width, implicitWidth); height: 18
+        font.pixelSize: 12; _opsz: 8; font.bold: true; font.features: { "tnum": 1 }
+        TextMetrics { id: medB; text: "00 %"; font.family: med.tema.fuente; font.pixelSize: 12; font.bold: true; font.variableAxes: ({ "opsz": 8 }) }
+      }
+    }
+    Rectangle {
+      y: Math.round(med.alto / 2) + 7
+      width: parent.width; height: 4; radius: med.tema.pixelado ? 0 : 2
+      color: Qt.rgba(med.tono.r, med.tono.g, med.tono.b, 0.22)
+      Rectangle {
+        width: Math.max(4, parent.width * Math.min(100, med.valor) / 100); height: parent.height; radius: parent.radius
+        color: med.tono
+        Behavior on width { enabled: barra.mover; NumberAnimation { duration: 300 } }
+      }
     }
   }
 

@@ -59,7 +59,9 @@ Grid {
       total: zona.total
       oculto: zona.fuera.indexOf(index) >= 0
       // Cuatro bloques: widgets | programas | música | sistema (bandeja y hora).
-      linea: !!zona.tema.separar && width > 0
+      // En la barra de arriba, una raya entre cada grupo de información (el primero es Inicio y los escritorios).
+      linea: zona.tema.esSuperior && !zona.v ? width > 0 && index > zona.primero && modelData.indexOf("vista") < 0
+             : !!zona.tema.separar && width > 0
              && (index === zona.primero ? zona.lineaAntes
                  : index > zona.primero && !zona.tema.maqueta && (modelData.indexOf("bandeja") >= 0 || modelData.indexOf("musica") >= 0))
       hueco: zona.spacing

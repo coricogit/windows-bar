@@ -41,6 +41,11 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **5.1.0**: **rediseño accesible** en los 7 temas. Escritorios numerados; CPU, RAM y GPU con su nombre y su número;
+  volumen y batería con su cifra; en el dock, el nombre del programa activo, cuántas ventanas tiene cada uno y un «!» si
+  pide atención. Los paisajes, al pie, sin pisar el texto. La barra de arriba crece con el tamaño del texto de Windows.
+  Con la barra transparente, la hora ya se lee sobre un fondo claro. Arreglado: elegir un programa con Win+T mientras
+  cambiaba la lista podía cerrar la barra.
 - **5.0.1**: la barra y el dock se esconden siempre con un vídeo o un juego a pantalla completa, también con «Modo juego»
   apagado (ese ajuste solo pausa las animaciones, la música y los atajos).
 - **5.0.0**: **barra arriba y dock abajo**. Arriba, Inicio, escritorios, medidores, el tiempo, la hora con la música y el
