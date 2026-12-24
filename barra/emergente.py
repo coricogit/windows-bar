@@ -9,7 +9,7 @@ import time
 
 from PySide6.QtCore import (QEasingCurve, QObject, QParallelAnimationGroup, QPointF, QPropertyAnimation,
                             QSequentialAnimationGroup, Qt, QTimer, QUrl, Signal, Slot)
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QRasterWindow
 from PySide6.QtQml import QQmlComponent, QQmlContext
 from PySide6.QtQuick import QQuickView
 
@@ -63,8 +63,40 @@ def _filas(o):
         return []
 
 
+class Velo(QRasterWindow):
+    """Lo que oscurece la pantalla detrás del menú y de la búsqueda de Omarchy: su color de fondo, a la mitad.
+    No coge el foco; un clic en él cierra el menú."""
+
+    def __init__(self, al_pulsar):
+        super().__init__()
+        self.setFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
+                      | Qt.WindowType.NoDropShadowWindowHint | Qt.WindowType.WindowDoesNotAcceptFocus)
+        self.setTitle("Windows Bar Velo")
+        self._al_pulsar, self._color = al_pulsar, QColor(0, 0, 0)
+        self.setOpacity(0.5)
+
+    def cubrir(self, zona, color):
+        self._color = QColor(color)
+        self.setGeometry(zona)
+        self.show()
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.fillRect(0, 0, self.width(), self.height(), self._color)
+        p.end()
+
+    def mousePressEvent(self, _):
+        self._al_pulsar()
+
+
 class Emergente(QObject):
     abiertaCambio = Signal(bool)
+
+    # Con `con_velo` (una función que da el color, o "" para nada), la pantalla se oscurece detrás.
+    con_velo = None
+    _velo = None
+
     def __init__(self, motor, archivo, propiedades, titulo, foco=True):
         """`propiedades`: {nombre: objeto} que ve el QML (además de `barra`, que ya está en el motor).
         Sin `foco` (el globo de la música), la ventana sale sin quitárselo a nadie y no se cierra sola."""
@@ -126,6 +158,7 @@ class Emergente(QObject):
         self._lado = lado
         self._recolocar()
         v = self.vista
+        self._poner_velo()
         self._abierta(True)
         self._entrada()
         v.show()
@@ -146,6 +179,15 @@ class Emergente(QObject):
             win.sin_marco(int(v.winId()))
         except Exception:
             registro.fallo(self._titulo + ": primer plano")
+
+    def _poner_velo(self):
+        color = self.con_velo() if self.con_velo else ""
+        pantalla = QGuiApplication.screenAt(self.vista.geometry().center())
+        if not color or pantalla is None:
+            return
+        if self._velo is None:
+            self._velo = Velo(self.ocultar)
+        self._velo.cubrir(pantalla.geometry(), color)
 
     def _entrada(self):
         """Crece un poco y aparece desde el lado de la barra. Sin animaciones (modo juego), de golpe."""
@@ -230,6 +272,8 @@ class Emergente(QObject):
         self.abiertaCambio.emit(si)
 
     def ocultar(self):
+        if self._velo is not None:
+            self._velo.hide()
         if self.vista is not None and self.vista.isVisible() and not self._saliendo:
             self._abierta(False)
             self.cerrado = time.monotonic()
@@ -266,6 +310,9 @@ class Emergente(QObject):
         if v is None or v.isVisible():
             return
         self.vista = None
+        if self._velo is not None:
+            self._velo.deleteLater()
+            self._velo = None
         try:
             v.setContent(QUrl(), None, None)
             v.deleteLater()

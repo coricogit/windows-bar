@@ -825,6 +825,17 @@ def escritorio_actual():
     return (todos.index(bytes(actual)) + 1 if bytes(actual) in todos else 1), len(todos)
 
 
+def ids_escritorios():
+    """El identificador de cada escritorio virtual (16 bytes), en orden; [] si no se sabe."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops") as k:
+            ids = winreg.QueryValueEx(k, "VirtualDesktopIDs")[0]
+    except OSError:
+        return []
+    return [bytes(ids[i:i + 16]) for i in range(0, len(ids) - 15, 16)]
+
+
 class Escritorios:
     """Qué ventanas son del escritorio virtual en el que estás (IVirtualDesktopManager, documentada).
     Sigue el ajuste de Windows «Mostrar en la barra las ventanas abiertas en: solo este escritorio / todos»."""
@@ -861,6 +872,18 @@ class Escritorios:
         if method(g, 3, w.HWND, _P(w.BOOL))(hwnd, ctypes.byref(si)) < 0:
             return True
         return bool(si.value)
+
+    def con_ventanas(self, hwnds):
+        """Los números de los escritorios que tienen alguna de esas ventanas, o None si no se sabe."""
+        g, ids = self._gestor(), ids_escritorios()
+        if not g or not ids:
+            return None
+        out = set()
+        for h in hwnds:
+            cual = GUID("00000000-0000-0000-0000-000000000000")
+            if method(g, 4, w.HWND, _P(GUID))(h, ctypes.byref(cual)) >= 0 and bytes(cual) in ids:
+                out.add(ids.index(bytes(cual)) + 1)
+        return sorted(out)
 
     def filtrar(self, hwnds):
         if not hwnds or not self.solo_este():

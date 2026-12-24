@@ -1,7 +1,7 @@
 import QtQuick
 
-// Una pieza de la barra Omarchy (qml/BarraOmarchy.qml): un glifo, un texto o los dos, sin fondo hasta pasar el
-// ratón. `abierta`: su menú está abierto, con la raya del acento como los programas.
+// Una pieza de la barra Omarchy (qml/BarraOmarchy.qml): un símbolo, un texto o los dos, sin fondo hasta pasar el
+// ratón. `abierta`: su menú está abierto, con la misma raya que el programa activo.
 Item {
   id: celda
   property var tema
@@ -11,10 +11,9 @@ Item {
   property string nombre: ayuda
   property bool abierta: false
   property color tinta: tema.colores.texto
-  property real relleno: 9
   signal pulsado(int boton)
   signal rueda(int paso)
-  width: visible ? fila.implicitWidth + 2 * relleno : 0
+  width: !visible ? 0 : texto === "" ? 27 : fila.implicitWidth + 16
   height: tema.alto
   Accessible.role: Accessible.Button
   Accessible.name: nombre
@@ -22,18 +21,17 @@ Item {
   Rectangle { anchors.fill: parent; color: zona.containsMouse ? celda.tema.colores.encima : "transparent" }
   Rectangle {
     visible: celda.abierta
-    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-    height: 2; color: celda.tema.colores.acento
+    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 1 }
+    width: Math.max(11, parent.width - 16); height: 2; color: celda.tema.colores.texto
   }
   Row {
     id: fila
     anchors.centerIn: parent
-    spacing: 7
-    Texto {
+    spacing: 6
+    Simbolo {
       visible: celda.glifo !== ""
       anchors.verticalCenter: parent.verticalCenter
-      tema: celda.tema; text: celda.glifo; color: celda.tinta
-      font.family: "Segoe Fluent Icons"; font.pixelSize: 15; font.bold: false
+      tema: celda.tema; glifo: celda.glifo; color: celda.tinta; font.pixelSize: 14
     }
     Texto {
       visible: celda.texto !== ""

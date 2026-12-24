@@ -11,7 +11,7 @@ DEFECTO = {"tema": "original", "formatos": {}, "auto": False, "tema_dia": "origi
            "fijados": [], "quitados": [], "alineacion": "windows", "vidrio": "normal", "animaciones": "suaves", "icono": "tema", "agrupar": True,
            "orden": [], "posicion": "abajo", "opacidad": 70, "ocultos": [],
            "actualizar": True, "intentos": "", "atajos": True, "widgets": True, "ciudad": {},
-           "iconos": "originales", "esconder": False, "isla": True,
+           "iconos": "originales", "fondo_omarchy": "transparente", "esconder": False, "isla": True,
            "buscador": True, "barra_busqueda": True, "pomodoro": [25, 5], "variantes": {}, "lanzados": {}, "arranque": "",
            "pantallas": "suya", "vista_tareas": True, "integrado": False,
            "sistema": True, "medidores": ["cpu", "ram", "gpu"], "medidores_mini": True, "concentrar_pomodoro": True, "isla_duracion": "normal", "disenos": {},
@@ -94,7 +94,8 @@ def normalizar(d, temas, formatos):
     a["espacios"] = [e for e in a["espacios"] if espacio_valido(e)][:MAX_ESPACIOS]
     for k, validos in (("panel", ("tarjetas", "lista", "windows")), ("calendario", ("tarjeta", "hoy", "hora")),
                        ("inicio", ("windows", "barra")), ("lupa", ("no", "suave", "normal", "grande")),
-                       ("disposicion", ("dual", "dual_islas", "dual_frame", "clasico", "omarchy"))):
+                       ("disposicion", ("dual", "dual_islas", "dual_frame", "clasico", "omarchy")),
+                       ("fondo_omarchy", ("transparente", "translucida", "solida"))):
         if a[k] not in validos:
             a[k] = DEFECTO[k]
     if isinstance(d, dict) and d and not d.get("funciones_1_1"):

@@ -1,4 +1,5 @@
 """py -m unittest discover -s tests   (no toca la barra de Windows)"""
+import ctypes
 import json
 import os
 import shutil
@@ -2563,7 +2564,7 @@ class Omarchy(unittest.TestCase):
             self.assertEqual((t["lado"], t["radio"], t["radioBoton"], t["translucida"], t["fondoUrl"], t["fuente"]),
                              ("arriba", 0, 0, False, "", "JetBrains Mono"), ident)
             self.assertEqual(temas.alto_total(t), temas.ALTO_OMARCHY, ident)
-            self.assertEqual(temas.forma_menus(t, "tema")[1], 10, ident)
+            self.assertEqual(temas.forma_menus(t, "tema")[1], 5, ident)
             self.assertEqual(temas.rgb(t["colores"]["fondo"])[3], 1.0, ident)
             self.assertEqual(t["colores"]["borde"], t["colores"]["acento_grafico"], ident)
 
@@ -2577,8 +2578,130 @@ class Omarchy(unittest.TestCase):
                 self.assertGreaterEqual(temas.contraste(temas.rgb(c["borde"])[:3], temas.rgb(c[fondo])[:3]), 2.5, (ident, fondo))
 
     def test_la_letra_va_dentro(self):
-        for n in ("JetBrainsMono-Regular.ttf", "JetBrainsMono-Bold.ttf", "OFL.txt"):
+        for n in ("JetBrainsMono-Regular.ttf", "JetBrainsMono-Bold.ttf", "OFL.txt", "WindowsBarSimbolos.ttf", "APACHE-2.0.txt"):
             self.assertTrue(os.path.isfile(os.path.join(temas.CARPETA_FUENTES, n)), n)
+
+
+    FONDOS = {"claro": [(0.94, 0.94, 0.96)] * 2, "medio": [(0.5, 0.52, 0.55)] * 2, "oscuro": [(0.07, 0.09, 0.15)] * 2,
+              "mixto": [(0.04, 0.05, 0.1), (0.95, 0.95, 0.97)], "sin saber": None,
+              "mancha": [(0.02, 0.02, 0.03)] * 30 + [(0.85, 0.85, 0.85)] * 4 + [(0.02, 0.02, 0.03)] * 46}
+
+    def test_transparente_se_lee_sobre_cualquier_fondo(self):
+        """WCAG: 4,5:1 sobre el fondo de pantalla, con la barra transparente, translúcida o sólida."""
+        from barra.temas import rgb, contraste, _mezcla
+        for ident, base in temas.cargar().items():
+            t0 = self.tema(base)
+            for nombre, detras in self.FONDOS.items():
+                for modo in temas.FONDOS_OMARCHY:
+                    t = temas.con_fondo_omarchy(t0, modo, detras)
+                    c, f = t["enBarra"]["colores"], rgb(t["enBarra"]["colores"]["fondo"])
+                    if modo == "solida":
+                        self.assertEqual(f[3], 1.0)
+                    self.assertGreater(f[3], 0.004, "con cero, los clics pasan de largo")
+                    zonas = detras or [(0, 0, 0), (1, 1, 1)]
+                    for d, velo in zip(zonas, t["enBarra"]["velos"] or [c["fondo"]] * len(zonas)):
+                        f = rgb(velo)
+                        for k in ("texto", "tenue", "acento", "alerta"):
+                            self.assertGreaterEqual(contraste(rgb(c[k])[:3], _mezcla(d, f[:3], f[3])), 4.4, (ident, nombre, modo, k))
+                    self.assertEqual(t["colores"], t0["colores"], "los menús no cambian")
+
+    def test_transparente_de_verdad(self):
+        """Sobre un fondo liso no hace falta velo."""
+        for ident, base in temas.cargar().items():
+            for nombre in ("claro", "oscuro"):
+                t = temas.con_fondo_omarchy(self.tema(base), "transparente", self.FONDOS[nombre])
+                self.assertLess(temas.rgb(t["enBarra"]["colores"]["fondo"])[3], 0.02, (ident, nombre))
+
+    def test_el_velo_solo_tras_la_mancha(self):
+        t = temas.con_fondo_omarchy(self.tema(temas.cargar()["tokyo"]), "transparente", self.FONDOS["mancha"])
+        a = [temas.rgb(v)[3] for v in t["enBarra"]["velos"]]
+        self.assertGreater(min(a[30:34]), 0.3)
+        self.assertLess(max(a[:26] + a[38:]), 0.02)
+
+    def test_franja_de_detras(self):
+        pix = [(255, 255, 255) if y else (0, 0, 0) for x in range(40) for y in range(40)]
+        self.assertEqual(set(temas.franja_detras(pix, 26 / 1080)), {(0.0, 0.0, 0.0)})
+        self.assertIn((1.0, 1.0, 1.0), temas.franja_detras(pix, 26 / 768))
+        self.assertIsNone(temas.franja_detras([], 0.02))
+
+    def test_ajuste_del_fondo(self):
+        ts = temas.cargar()
+        for puesto, queda in (("solida", "solida"), ("rara", "transparente")):
+            self.assertEqual(ajustes.normalizar({"fondo_omarchy": puesto, "v3_migrado": True}, ts, temas.FORMATOS)["fondo_omarchy"], queda)
+
+    def test_iconos_de_un_solo_color(self):
+        from PySide6.QtGui import QColor, QImage
+        img = QImage(20, 20, QImage.Format.Format_ARGB32)
+        img.fill(QColor(0, 0, 0, 0))
+        for x in range(2, 18):
+            for y in range(2, 18):
+                img.setPixelColor(x, y, QColor("#FFFFFF" if 7 <= x < 13 and 7 <= y < 13 else "#1040C0"))
+        for tinta, logo_pesa in (("#C0CAF5", True), ("#3E1D2B", False)):
+            r = iconos.de_un_color(img, tinta)
+            vistos = [r.pixelColor(x, y) for x in range(20) for y in range(20)]
+            self.assertEqual({p.name().upper() for p in vistos if p.alpha()}, {tinta})
+            self.assertEqual(r.pixelColor(0, 0).alpha(), 0)
+            logo, cuadro = r.pixelColor(9, 9).alpha(), r.pixelColor(3, 3).alpha()
+            self.assertEqual(logo > cuadro, logo_pesa)
+            self.assertGreater(min(logo, cuadro), 60)
+        liso = QImage(8, 8, QImage.Format.Format_ARGB32)
+        liso.fill(QColor("#123456"))
+        self.assertEqual(iconos.de_un_color(liso, "#FFFFFF").pixelColor(3, 3).alpha(), 255)
+
+    def test_escritorios_con_ventanas(self):
+        self.assertIsNone(self._escritorios(False))
+        self.assertEqual(self._escritorios(True), [])
+
+    def _escritorios(self, hay):
+        from unittest import mock
+        e = win.Escritorios()
+        with mock.patch.object(e, "_gestor", lambda: ctypes.c_void_p(1) if hay else None), \
+                mock.patch.object(win, "ids_escritorios", lambda: [b"x" * 16]):
+            return e.con_ventanas([])
+
+
+class Busqueda(unittest.TestCase):
+    """Alt+Espacio (barra/busqueda.py y qml/Buscador.qml)."""
+    APPS = [{"nombre": n, "id": n} for n in ("Fotos", "Firefox", "Bloc de notas")]
+    TEMAS = [("gruvbox", "Gruvbox"), ("nord", "Nord")]
+
+    def pide(self, texto):
+        from barra import busqueda
+        return busqueda.con_extras(buscador.resultados(texto, self.APPS), texto, self.TEMAS)
+
+    def test_carpetas_y_temas(self):
+        self.assertIn(("tema", "gruvbox"), [(r["tipo"], r.get("id")) for r in self.pide("gruvb")])
+        self.assertIn("carpeta", [r["tipo"] for r in self.pide("descargas")])
+        self.assertEqual(self.pide("fotos")[0]["nombre"], "Fotos")
+        self.assertEqual(self.pide("18*17")[0]["valor"], "306")
+
+    def test_caben_y_acaban_en_los_archivos(self):
+        from barra import busqueda
+        for texto in ("a", "tema", "carpeta", "fo", "descargas", "zzzz"):
+            r = self.pide(texto)
+            self.assertLessEqual(len(r), busqueda.MAX, texto)
+            self.assertEqual(r[-1]["tipo"], "archivos", texto)
+            self.assertEqual(len(r), len({(x["tipo"], x.get("id"), x["nombre"]) for x in r}), texto)
+
+    def test_cada_tipo_tiene_nombre_y_simbolo(self):
+        from barra import busqueda
+        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(raiz, "qml", "Simbolos.js"), encoding="utf-8") as f:
+            js = f.read()
+        for tipo, (nombre, simbolo) in busqueda.TIPOS.items():
+            self.assertTrue(nombre, tipo)
+            self.assertIn(f" {simbolo}: 0xF", js, tipo)
+
+    def test_se_lee_en_todos_los_temas(self):
+        from barra.temas import rgb, contraste
+        for ident, base in temas.cargar().items():
+            omarchy = temas.con_borde_omarchy(temas.con_accesible(temas.con_omarchy(base)))
+            for t in (omarchy, temas.con_accesible(temas.con_claros(temas.con_barra_superior(base)))):
+                c = temas.colores_buscador(t)
+                for fondo in ("fondo", "encima"):
+                    for k in ("texto", "tenue", "acento"):
+                        self.assertGreaterEqual(contraste(rgb(c[k])[:3], rgb(c[fondo])[:3]), 4.45, (ident, k, fondo))
+                self.assertEqual(c["radio"] == 0, bool(t["pixelado"]), ident)
 
 
 class PantallaQueSeVa(unittest.TestCase):

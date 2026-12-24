@@ -32,7 +32,7 @@ from PySide6.QtQuick import QQuickImageProvider, QQuickView, QQuickWindow, QSGRe
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QFileIconProvider, QInputDialog, QMenu, QMessageBox, QWidget  # noqa: E402
 
-from barra import (actividades, avisos, control, cristal, controles, emergente, modos, inicio as menu_inicio, estante, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
+from barra import (actividades, avisos, busqueda as busqueda_datos, control, cristal, controles, emergente, modos, inicio as menu_inicio, estante, reposo, actualizar, registro, ajustes as cfg, apps as apps_inicio, arranque, audio, atencion, buscador, encaje, bandeja, cielo, iconos, isla, menu as menu_ajustes, musica, paneles, programas, red, saltos, sistema, sitio, temas, tiempo,  # noqa: E402
                    vidrio, vista as previa, win)
 
 DATOS = os.path.join(os.environ["LOCALAPPDATA"], "barra-temas")
@@ -40,6 +40,7 @@ ALTO = temas.NORMAL
 PROPORCION_TEMA = 6         # ancho / alto de la miniatura de cada tema en el menú
 SIN_CONSOLA = 0x08000000
 INACTIVO = 90      # segundos sin teclado ni ratón
+ALTO_BUSQUEDA = 480        # la búsqueda con la lista llena (qml/Buscador.qml), para dejarla encima del dock
 REVISION_MS = 3000       # la lista de ventanas, por si un gancho no avisa (antes, cada 1,2 s)
 SUELTA_MENU_MS = 120_000     # el menú de ajustes, tanto rato cerrado, se suelta (Barra._soltar_menu)
 TIENDA = "shell:AppsFolder\\"
@@ -207,6 +208,15 @@ class Iconos(QQuickImageProvider):
         self._hechos = {}            # (icono, lado): reducidos
 
     def requestImage(self, ident, size, requested):
+        direccion, _, tinta = ident.partition("~")           # «~RRGGBB»: en un solo color (Omarchy)
+        if tinta:
+            clave = (ident, requested.width(), requested.height())
+            if clave not in self._hechos:
+                img = self.requestImage(direccion, size, requested)
+                if img.width() > 48:                         # sin tamaño pedido: a uno razonable
+                    img = img.scaled(48, 48, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+                self._hechos[clave] = iconos.de_un_color(img, "#" + tinta)
+            return self._hechos[clave]
         nombre, _, _ = ident.rpartition("/")
         img = self.almacen.get(nombre)
         if img is None or img.isNull():
@@ -570,8 +580,12 @@ class Barra(QObject):
                     registrar("sin aviso de ventanas que piden atención (RegisterShellHookWindow)")
             except Exception:
                 registrar("atención")
-            # 2.1: sin el buscador de Alt+Espacio (Windows ya tiene el suyo); las apps se siguen leyendo
-            # para la búsqueda del menú Inicio.
+            try:
+                self.atajo_buscar = buscador.Atajo(lambda: QTimer.singleShot(0, self.abrir_buscador))
+                self._poner_atajo_buscar()
+                self.animarCambio.connect(self._poner_atajo_buscar)
+            except Exception:
+                registrar("atajo de la búsqueda")
             QTimer.singleShot(20_000, self._leer_apps)          # para que la primera vez ya esté
         self._t_raton = QTimer(self, interval=120, timeout=self._vigilar_raton)
         if self.ajustes["esconder"] or (self._es_dual() and self.ajustes["dock_dodge"]):
@@ -649,7 +663,8 @@ class Barra(QObject):
     def _necesita_fondo(self):
         t = self.temas[self._elegido]
         return (t["dinamico"] or t["vidrio"] or t["adapta"] or t["translucida"] or self.ajustes["icono"] == "fondo"
-                or self.ajustes["acento_fondo"] or self._opacidad() < 100)
+                or self.ajustes["acento_fondo"] or self._opacidad() < 100
+                or (self._es_omarchy() and self.ajustes["fondo_omarchy"] != "solida"))
 
     def _opacidad(self, ident=None):
         """La opacidad elegida (Barra → Opacidad). Con «Automática», opaca mientras la ventana de
@@ -718,7 +733,7 @@ class Barra(QObject):
                       a["barra_busqueda"], a["vista_tareas"], a["widgets"], a["alineacion"], a["acrilico"], a["separar"],
                       a["anillo_reloj"], a["acento_fondo"], a["pilas"], a["marca_desliza"], a["esconder"], a["siempre_dia"],
                       a["prisma"], a["reloj_vivo"], a["capsulas"], a["lupa"], a["dock_islas"], a["compacta"], a["logo_windows"],
-                      a["disposicion"], a["dock_dodge"], a["isla_reposo"]]))
+                      a["disposicion"], a["dock_dodge"], a["isla_reposo"], a["fondo_omarchy"]]))
 
     def _get_tema(self):
         """El tema tal como se ve ahora. QML lo lee cientos de veces en cada cambio (una por
@@ -799,7 +814,11 @@ class Barra(QObject):
         if a["acento_fondo"] and self._tono_fondo and not self._contraste:
             t = temas.con_acento_fondo(t, self._camaleon)
         t = temas.con_alto_contraste(t, self._contraste) if self._contraste else temas.con_borde_omarchy(temas.con_accesible(t))
-        return {**self._con_retoques(temas.con_lineas(t)), "prisma": False}
+        t = {**self._con_retoques(temas.con_lineas(t)), "prisma": False, "pilas": False}
+        # Escondida, asoma sobre lo que haya: con su fondo, que siempre se lee.
+        modo = "solida" if a["esconder"] else a["fondo_omarchy"]
+        alto = max(1, self.app.primaryScreen().geometry().height())
+        return temas.con_fondo_omarchy(t, modo, temas.franja_detras(self._pix_suave, t["alto"] / alto))
 
     def _calcular_tema(self):
         if self._es_omarchy():
@@ -907,7 +926,7 @@ class Barra(QObject):
         if self._gancho:
             win.unwatch(self._gancho)
             self._gancho = None
-        for obj in (self.encaje, self.paneles_windows, self.atencion):
+        for obj in (self.encaje, self.paneles_windows, self.atencion, self.atajo_buscar):
             if obj is not None:
                 try:
                     obj.cerrar()
@@ -918,7 +937,7 @@ class Barra(QObject):
                 self.musica.parar()
             except Exception:
                 pass
-        for e in (self._inicio, self._control, self._calendario, self._lista_avisos,
+        for e in (self._busqueda, self._inicio, self._control, self._calendario, self._lista_avisos,
                   self._panel_isla, self._bandeja_arriba, self._alerta_flotante, self._globo):
             if e is not None:
                 try:
@@ -1315,7 +1334,11 @@ class Barra(QObject):
 
     # ----- buscador (barra/buscador.py) -----
     def _poner_atajo_buscar(self):
-        """Desde 2.1 no hay atajo propio: Alt+Espacio queda libre para Windows y los demás programas."""
+        """Alt+Espacio mientras esté puesto en Ajustes; en modo juego, a pantalla completa, se suelta."""
+        if self.atajo_buscar:
+            quiere = bool(self.ajustes["buscador"] and self._animar)
+            if self.atajo_buscar.poner(quiere) != quiere and quiere:
+                registrar("Alt+Espacio ya lo usa otro programa: la búsqueda sigue en el clic central de Inicio")
 
     def _set_vista_tareas(self, si):
         self.ajustes["vista_tareas"] = si
@@ -1353,6 +1376,8 @@ class Barra(QObject):
         self._apps_lista, self._apps_hora = lista, time.monotonic()
         if self._buscador:
             self._buscador.poner_apps(lista)
+        if self._busqueda is not None and self._busqueda.visible():       # abierta mientras se leían
+            self._busqueda_datos.buscar(self._busqueda_datos._texto)
 
     def _icono_resultado(self, r):
         if r["tipo"] == "ventana":               # image://iconos/<nombre>/<revisión>
@@ -1404,10 +1429,17 @@ class Barra(QObject):
 
     @Slot()
     def abrir_buscador(self, texto=""):
-        """Desde 2.1, buscar es cosa de Windows (Win+S); con un texto, el menú Inicio de la barra, que busca
-        lo mismo dentro de él."""
+        """Alt+Espacio o el clic central en Inicio: la búsqueda de la barra (barra/busqueda.py), en la pantalla
+        donde está el ratón. Apagada en Ajustes, la de Windows (Win+S); y con un texto (lo que no era una orden
+        en el centro de mando), el menú Inicio, que busca lo mismo."""
         if self.vista or not self.paneles:
             return
+        if self.ajustes["buscador"]:
+            try:
+                if self._mostrar_busqueda(texto):
+                    return
+            except Exception:
+                registrar("búsqueda")
         if texto and self.ajustes["inicio"] == "barra":
             p = self._principal()
             if p:
@@ -1419,6 +1451,44 @@ class Barra(QObject):
                         raiz.setProperty("texto", texto)
                 return
         win.press(0x5B, 0x53)
+
+    _busqueda = _busqueda_datos = None
+
+    def _mostrar_busqueda(self, texto=""):
+        if self._busqueda is None:
+            self._busqueda_datos = busqueda_datos.Busqueda(self)
+            self._busqueda = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "Buscador.qml"),
+                                                 {"barra": self, "busqueda": self._busqueda_datos}, "Buscar")
+            self._busqueda.con_velo = lambda: temas.colores_buscador(self._get_tema())["velo"]
+        if not texto and (self._busqueda.visible() or time.monotonic() - self._busqueda.cerrado < 0.3):
+            self._busqueda.ocultar()
+            return True
+        self._quitar_previa()
+        self.cerrar_inicio()
+        if not self._apps_lista or time.monotonic() - self._apps_hora > 30:
+            self._leer_apps()
+        self._busqueda_datos.leer()
+        pos = QCursor.pos()
+        self._busqueda.mostrar(self._sitio_busqueda(pos.x(), pos.y()), lado="arriba")
+        raiz = self._busqueda.raiz()
+        if texto and raiz is not None:
+            raiz.setProperty("texto", texto)
+        return True
+
+    def _sitio_busqueda(self, x, y):
+        """En medio de la pantalla; con la barra o el dock abajo, justo encima de ellos cuando la lista está llena.
+        La altura a la que empieza no depende de cuántos resultados haya: lo que escribes no se mueve."""
+        if self._es_omarchy() or (not self._es_dual() and self.lado() != "abajo"):
+            return self._en_medio(x, y)
+        px, py, an, al = (QGuiApplication.screenAt(QPoint(round(x), round(y))) or self.app.primaryScreen()).geometry().getRect()
+        grosor = self.alto_dock() if self._es_dual() else self.alto()
+        arriba = max(py + 40, py + al - grosor - 12 - ALTO_BUSQUEDA)
+        return lambda w, h: (round(px + (an - w) / 2), round(arriba))
+
+    @Slot()
+    def cerrar_busqueda(self):
+        if self._busqueda is not None:
+            self._busqueda.ocultar()
 
     def _ctrl(self):
         """Los controles de sonido y radios (barra/controles.py), compartidos por el panel y el buscador."""
@@ -1766,7 +1836,10 @@ class Barra(QObject):
             self.ritmoCambio.emit()
 
     # El escritorio virtual en el que estás y cuántos hay.
-    escritorio = Property("QVariantMap", lambda self: {"n": self._escritorio[0], "total": self._escritorio[1]},
+    # «con»: los que tienen ventanas (o todos, si no se sabe): Omarchy enseña los vacíos más apagados.
+    _con_ventanas = None
+    escritorio = Property("QVariantMap", lambda self: {"n": self._escritorio[0], "total": self._escritorio[1],
+                                                       "con": self._con_ventanas or list(range(1, self._escritorio[1] + 1))},
                           notify=escritorioCambio)
 
     # Falso en modo juego: nada se anima ni se consulta.
@@ -1855,8 +1928,9 @@ class Barra(QObject):
             piden = self.atencion.piden
         hwnds = self.escritorios.filtrar(todas)       # las de otros escritorios virtuales, no
         e = win.escritorio_actual()
-        if e != self._escritorio:
-            self._escritorio = e
+        con = self.escritorios.con_ventanas(todas) if e[1] > 1 and self._es_omarchy() else None
+        if (e, con) != (self._escritorio, self._con_ventanas):
+            self._escritorio, self._con_ventanas = e, con
             self.escritorioCambio.emit()
         info = []
         self._ids = {h: i for h, i in self._ids.items() if h in todas}
@@ -2684,6 +2758,8 @@ class Barra(QObject):
                 self._inicio = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "InicioOmarchy.qml" if self._es_omarchy() else "Inicio.qml"),
                                                    {"barra": self, "inicio": self._inicio_datos, "modos": self.modos}, "Inicio")
                 self._inicio.abiertaCambio.connect(self._inicio_abierto)
+                if self._es_omarchy():
+                    self._inicio.con_velo = lambda: temas.colores_buscador(self._get_tema())["velo"]
             if self._inicio.visible() or time.monotonic() - self._inicio.cerrado < 0.3:
                 self._inicio.ocultar()
                 return
@@ -3190,7 +3266,8 @@ class Barra(QObject):
                                      for k, x in self.temas.items()]},
                        eleccion("\uE8A0", "Disposición", "Dónde van la barra y los programas",
                                 chips(temas.DISPOSICIONES, a["disposicion"], self._set_disposicion)),
-                       *([] if omarchy else [
+                       *([eleccion("\uE706", "Fondo de la barra", "Transparente, el texto se adapta a tu fondo de pantalla para que se lea",
+                                   chips(temas.FONDOS_OMARCHY, a["fondo_omarchy"], self._set_fondo_omarchy))] if omarchy else [
                        fila("\uEF1F", "Vidrio de Windows", "Acrílico real de Windows 11 detrás de las barras", a["acrilico"],
                             retoque("acrilico")),
                        eleccion("\uE706", "Opacidad", "Cuánto se deja ver el escritorio detrás de los temas",
@@ -3199,7 +3276,8 @@ class Barra(QObject):
                             a["transparencia_auto"], retoque("transparencia_auto"))]),
                        eleccion("\uE945", "Animaciones", "Física M3 Expressive Spring, suaves o desactivadas",
                                 chips(temas.ANIMACIONES, a["animaciones"], self._set_animaciones)),
-                       fila("\uE782", "Logo de Windows de siempre", "Usa el icono clásico de Windows 11 en el botón Inicio", a["logo_windows"], retoque("logo_windows"))]
+                       *([] if omarchy else [
+                       fila("\uE782", "Logo de Windows de siempre", "Usa el icono clásico de Windows 11 en el botón Inicio", a["logo_windows"], retoque("logo_windows"))])]
         barra_dock = [*([fila("\uE8A4", "Dock inteligente (Smart Dodge)", "Siempre visible sobre el escritorio; se oculta solo cuando una ventana lo toca",
                               a["dock_dodge"], self._set_dock_dodge),
                          eleccion("\uE721", "Lupa del dock", "Cuánto crecen los iconos del dock inferior al pasar el ratón",
@@ -3210,9 +3288,9 @@ class Barra(QObject):
                               a["sistema"], self._set_sistema),
                          fila("\uE7C4", "Vista de tareas (Escritorios)", "Botón de escritorios virtuales en la barra superior",
                               a["vista_tareas"], self._set_vista_tareas)] if es_dual else [
-                         fila("\uE753", "Tiempo junto a la hora", "Los grados y el icono del tiempo en el centro",
+                         fila("\uE753", "Tiempo junto a la hora", "Un símbolo en el centro; los grados, al pasar el ratón",
                               a["widgets"], self._set_widgets),
-                         fila("\uE9D9", "Uso del procesador", "El porcentaje de CPU a la derecha",
+                         fila("\uE9D9", "Procesador al límite", "Un aviso a la derecha mientras la CPU pasa del 90 %",
                               a["sistema"], self._set_sistema),
                          fila("\uE7C4", "Escritorios", "Los números de tus escritorios virtuales a la izquierda",
                               a["vista_tareas"], self._set_vista_tareas)] if omarchy else [
@@ -3249,6 +3327,10 @@ class Barra(QObject):
                     *[{"titulo": o["texto"], "tipo": "interruptores", "glifo": "\uE895",
                        "opciones": [{**o, "glifo": "\uE895", "detalle": "Se instalan solas, sin preguntar"}]}
                       for o in (self.novedades.interruptor() if self.novedades else [])],
+                    fila("\uE721", "Buscar con Alt + Espacio",
+                         "Otro programa ya usa Alt + Espacio: ciérralo o cambia su atajo" if self._atajo_ocupado()
+                         else "Programas, archivos, ajustes y cuentas; apagado, el atajo vuelve a ser de Windows",
+                         a["buscador"], self._set_buscador),
                     fila("\uE765", "Atajos de teclado", "Win+1… abre programas; tecla Windows abre el menú Inicio", a["atajos"],
                          self._set_atajos),
                     eleccion("\uE8FC", "Botón Inicio", "Qué menú se abre al pulsar Inicio",
@@ -3296,12 +3378,22 @@ class Barra(QObject):
         antes_tipo = self._tipo_paneles()
         self.ajustes["disposicion"] = modo
         self._guardar()
+        self._actualizar_camaleon(avisar=False)
         self._quitar_previa()
         if antes_tipo != self._tipo_paneles() and not self.vista:
             self._soltar_menus()
             self._reconstruir_paneles()
         self.temaCambio.emit()
         self._actualizar_vigilancia_raton()
+
+    def _set_fondo_omarchy(self, modo):
+        self.ajustes["fondo_omarchy"] = modo
+        self._guardar()
+        self._actualizar_camaleon(avisar=False)
+        self.temaCambio.emit()
+
+    def _atajo_ocupado(self):
+        return bool(self.atajo_buscar and self.ajustes["buscador"] and self._animar and not self.atajo_buscar.activo)
 
     def _soltar_menus(self):
         """Con Omarchy, Inicio, el panel, el calendario y los avisos son otros: los abiertos, fuera."""

@@ -96,7 +96,7 @@ FocusScope {
           readonly property real lado: programa ? 20 : implicitWidth > 0 ? Math.min(20, implicitWidth / dpr) : 16
           width: lado; height: lado
           sourceSize: programa ? Qt.size(Math.round(20 * dpr), Math.round(20 * dpr)) : undefined
-          source: programa ? modelData.programa : modelData.icono === "" ? "" : modelData.icono + (raiz.t.estiloBandeja || "")
+          source: programa ? modelData.programa + (raiz.t.estiloBandeja || "") : modelData.icono === "" ? "" : modelData.icono + (raiz.t.estiloBandeja || "")
           smooth: !raiz.pixelado || !!raiz.t.omarchy; mipmap: !raiz.pixelado || !!raiz.t.omarchy
           cache: false
           scale: celda.encima ? 1.08 : 1
