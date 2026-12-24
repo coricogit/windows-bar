@@ -1,5 +1,6 @@
 import QtQuick
 import "Tono.js" as Tono
+import "Simbolos.js" as S
 
 // Un módulo de la barra, por su nombre.
 Loader {
@@ -34,7 +35,7 @@ Loader {
         colores: mod.c
         ancho: mod.tema.maqueta ? (mod.tema.pasoMq || 44) : mod.tema.esDockDual ? 44 : mod.tema.compacto ? 30 : 38
         abierto: !!barra.inicioAbierto
-        ayuda: "Inicio · Clic derecho: menú Win+X · Clic central: buscar en Windows"
+        ayuda: "Inicio · Clic derecho: menú Win+X · Clic central: buscar"
         onPulsado: function(b) {
           if (b === Qt.LeftButton) { var p = botonInicio.mapToGlobal(width / 2, height / 2); barra.abrir_inicio(p.x, p.y) }
           else barra.accion(b === Qt.RightButton ? "menu_inicio" : "buscador")
@@ -779,11 +780,11 @@ Loader {
         }
         Texto {
           anchors.centerIn: parent
-          font.family: "Segoe Fluent Icons"
-          font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 })
+          font.family: mod.tema.omarchy ? S.LETRA : "Segoe Fluent Icons"
+          font.pixelSize: mod.tema.omarchy ? 14 : 11; font.variableAxes: ({ "opsz": 8 })
           font.bold: false
           color: mod.c.texto
-          text: mod.tema.omarchy ? (barra.bandejaAbierta ? "\uE76C" : "\uE76B") : mod.v ? (barra.bandejaAbierta ? "\uE70E" : "\uE70D") : (barra.bandejaAbierta ? "\uE70D" : "\uE70E")
+          text: mod.tema.omarchy ? S.de(barra.bandejaAbierta ? "derecha" : "izquierda") : mod.v ? (barra.bandejaAbierta ? "\uE70E" : "\uE70D") : (barra.bandejaAbierta ? "\uE70D" : "\uE70E")
         }
         Aviso { texto: barra.bandejaAbierta ? "Plegar" : "Iconos ocultos: " + barra.ocultos + " · Clic: verlos"; fuente: zf }
         MouseArea {

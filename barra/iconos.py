@@ -1,10 +1,11 @@
 """Los iconos de los programas: van con su dibujo original (sin temas no se adaptan a nada).
 
 `color_propio()` saca el color que más se ve en un icono, para Prisma (la raya del programa activo).
+`de_un_color()` los pasa a un solo color, para la barra de Omarchy.
 `recortar()` los deja todos del mismo tamaño a la vista.
 """
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QImage, QPainter
+from PySide6.QtGui import QColor, QImage, QPainter
 
 AIRE = 0.06            # el margen que se deja alrededor del dibujo, igual para todos
 
@@ -41,6 +42,34 @@ def con_iconos(t, cual=""):
     """El tema con los iconos originales: sin estilo en la dirección de la imagen. `cual` queda por
     compatibilidad con los ajustes guardados (siempre «originales»)."""
     return {**t, "estiloIconos": "", "estiloBandeja": ""}
+
+
+def de_un_color(img, color):
+    """El icono en un solo color, como los de Omarchy: su forma y, dentro, sus tonos como más o menos tinta. Con
+    tinta clara pesa lo claro del dibujo y con tinta oscura lo oscuro, así un logo blanco sobre un cuadro de
+    color se sigue viendo. Un icono liso queda entero. Se llama ya reducido (unas décimas de milisegundo)."""
+    tinta = QColor(color)
+    if img is None or img.isNull() or not tinta.isValid():
+        return img
+    img = img.convertToFormat(QImage.Format.Format_ARGB32)
+    an, al = img.width(), img.height()
+    puntos = [img.pixel(x, y) for y in range(al) for x in range(an)]
+    luces = [(0.299 * (p >> 16 & 255) + 0.587 * (p >> 8 & 255) + 0.114 * (p & 255)) / 255 for p in puntos]
+    dentro = sorted(v for v, p in zip(luces, puntos) if p >> 24 >= 128)
+    if not dentro:
+        return img
+    menos, mas = dentro[len(dentro) // 20], dentro[-1 - len(dentro) // 20]        # sin los extremos sueltos
+    ancho = mas - menos
+    oscura = tinta.lightnessF() < 0.5
+    rgb = tinta.rgb() & 0xFFFFFF
+    out = QImage(an, al, QImage.Format.Format_ARGB32)
+    for i, (p, v) in enumerate(zip(puntos, luces)):
+        k = 1.0
+        if ancho > 0.12:
+            k = max(0.0, min(1.0, (v - menos) / ancho))
+            k = 0.3 + 0.7 * (1 - k if oscura else k)
+        out.setPixel(i % an, i // an, round((p >> 24) * k) << 24 | rgb)
+    return out
 
 
 def color_propio(img):

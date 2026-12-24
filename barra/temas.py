@@ -1,6 +1,7 @@
 """Carga de temas (una carpeta por tema) y colores del fondo para Camaleón."""
 import colorsys
 import json
+import math
 import os
 import winreg
 
@@ -431,7 +432,7 @@ def forma_menus(t, modo):
         pref = 1
     else:
         pref = 3 if t["radio"] <= 6 else 2
-    return pref, 10 if t.get("omarchy") else max(4, t["margen"])
+    return pref, 5 if t.get("omarchy") else max(4, t["margen"])
 
 
 RETIRADOS = ("claudito", "musica", "temas")
@@ -595,12 +596,14 @@ def con_dock_dual(t, lupa="normal"):
 
 
 # ----- estilo Omarchy (Disposición «Omarchy») -------------------------------
-# Una barra fina arriba, de lado a lado, con los programas dentro: colores planos, esquinas rectas, borde de
-# 2 px del acento en los menús y letra monoespaciada (JetBrains Mono, en barra/fuentes). La dibuja
-# qml/BarraOmarchy.qml; los menús salen rectos porque el tema va como «pixelado», sin la sombra dura de Píxel.
+# Una barra fina arriba, de lado a lado, con los programas dentro: esquinas rectas, borde de 2 px en los menús,
+# letra monoespaciada (JetBrains Mono) y símbolos e iconos de un solo color. Las medidas son las de Omarchy 4.
+# La dibuja qml/BarraOmarchy.qml, con los colores de «enBarra» (con_fondo_omarchy); los menús, planos, con los de
+# siempre, y salen rectos porque el tema va como «pixelado», sin la sombra dura de Píxel.
 FUENTE_OMARCHY = "JetBrains Mono"
 CARPETA_FUENTES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fuentes")
-ALTO_OMARCHY = 32
+ALTO_OMARCHY = 26
+FONDOS_OMARCHY = {"transparente": "Transparente", "translucida": "Translúcida", "solida": "Sólida"}
 # fondo, texto, acento, segundo acento y alerta de cada tema, planos. Los que no están (los tuyos) y Original,
 # que sigue el modo claro u oscuro de Windows, usan los suyos sin transparencia.
 COLORES_OMARCHY = {
@@ -619,7 +622,7 @@ COLORES_OMARCHY = {
 def cargar_fuentes():
     """Registra la letra de la barra Omarchy (sin instalarla en Windows)."""
     from PySide6.QtGui import QFontDatabase
-    for n in ("JetBrainsMono-Regular.ttf", "JetBrainsMono-Bold.ttf"):
+    for n in ("JetBrainsMono-Regular.ttf", "JetBrainsMono-Bold.ttf", "WindowsBarSimbolos.ttf"):
         QFontDatabase.addApplicationFont(os.path.join(CARPETA_FUENTES, n))
 
 
@@ -638,15 +641,15 @@ def con_omarchy(t, vista=True, sistema=True, tiempo=True):
              tenue=_hex(*_mezcla(fondo, texto, 0.74)), encima=_hex(*_mezcla(fondo, texto, 0.1)))
     grupos = [["inicio"]] + ([["vista"]] if vista else []) + [["tareas"]]
     return {**t, "colores": c, "coloresClaros": {}, "logoClaros": [], "omarchy": True, "pixelado": True,
-            "fuente": FUENTE_OMARCHY, "tamano": 13, "negrita": False, "clara": luz(texto) < 0.2,
+            "fuente": FUENTE_OMARCHY, "tamano": 12, "negrita": False, "clara": luz(texto) < 0.2,
             "translucida": False, "opacidad": 100, "vidrio": False, "adapta": False, "contorno": False,
             "fondoUrl": "", "dentro": False, "adorno": 0, "lado": "arriba", "vertical": False, "forma": "completa",
             "unica": False, "dock": False, "maqueta": False, "esDockDual": False, "esSuperior": True,
             "islasSuperior": False, "frameSuperior": False, "compacto": True, "centrado": False, "corchetes": False,
             "indicador": "linea", "alto": ALTO_OMARCHY, "margen": 0, "radio": 0, "radioBoton": 0, "borde": 0,
-            "relleno": 6, "aire": 0, "separacion": 0, "icono": 18, "lupa": 0.0,
+            "relleno": 6, "aire": 0, "separacion": 0, "icono": 15, "lupa": 0.0,
             "conVista": vista, "conSistema": sistema, "conTiempo": tiempo,
-            "logo": {**t["logo"], "colores": ["acento"], "fuera": 0, "dentro": 0, "lados": 0, "hueco": 2.67,
+            "logo": {**t["logo"], "colores": ["texto"], "fuera": 0, "dentro": 0, "lados": 0, "hueco": 2.67,
                      "opacidad": 1, "contorno": False, "filo": "", "bisel": False},
             "modulos": {"izquierda": grupos, "centro": [["reloj"]], "derecha": [["bandeja", "volumen"]]}}
 
@@ -662,6 +665,86 @@ def con_borde_omarchy(t):
     out = {**t, "colores": c}
     out["m3"] = {**tonos_m3(out), "outlineSubtle": out["colores"]["encima"]}
     return out
+
+
+def franja_detras(pixeles, alto, n=40):
+    """Lo que queda tras una barra pegada arriba, columna a columna, o None si no se sabe. `alto`: la parte de la
+    pantalla que ocupa, de 0 a 1; `pixeles`, como en fondo_detras."""
+    if len(pixeles) != n * n:
+        return None
+    filas = max(1, min(n, math.ceil(alto * n - 0.05)))
+    return [tuple(k / 255 for k in f(pixeles[x * n:x * n + filas], key=lambda p: luz([k / 255 for k in p[:3]]))[:3])
+            for x in range(n) for f in (min, max)]
+
+
+def con_fondo_omarchy(t, modo="transparente", detras=None):
+    """Lo que cambia dentro de la barra («enBarra»): su fondo, según `modo` (FONDOS_OMARCHY), y sus colores, para
+    que se lean sobre lo que hay `detras` (franja_detras, de izquierda a derecha). Transparente: el texto, claro u
+    oscuro según el fondo de pantalla, como en Omarchy; donde aun así no llega a 4,5:1 (una mancha clara en un
+    fondo oscuro), un velo fundido solo detrás de ella («velos», uno por zona). Sin saber lo de detrás (None), el
+    peor caso: negro y blanco a la vez. Los iconos, del color del texto."""
+    c = dict(t["colores"])
+    fondo = rgb(c["fondo"])[:3]
+    velos = []
+    if modo in ("transparente", "translucida") and not t.get("altoContraste"):
+        zonas = detras or [(0.0, 0.0, 0.0), (1.0, 1.0, 1.0)]
+        minimo = 0.01 if modo == "transparente" else 0.74        # con cero, los clics pasarían a lo de debajo
+        texto, alfas = c["texto"], None
+        opciones = [texto]
+        if modo == "transparente":
+            opciones += [ajustar(texto, [d], TEXTO + 0.25) for d in (min(zonas, key=luz), max(zonas, key=luz))]
+        for op in opciones:
+            tinta, velo = rgb(op)[:3], rgb(t["colores"]["fondo"])[:3]
+            if contraste(tinta, velo) < TEXTO + 0.3:             # el texto se dio la vuelta: el velo también
+                velo = _mezcla(velo, (1.0, 1.0, 1.0) if luz(tinta) < 0.18 else (0.0, 0.0, 0.0), 0.92)
+            suyas = []
+            for d in zonas:
+                a = minimo
+                while a < 1 and contraste(tinta, _mezcla(d, velo, a)) < TEXTO + 0.1:
+                    a = min(1.0, a + 0.02)
+                suyas.append(a)
+            if alfas is None or sum(suyas) < sum(alfas) - 0.01:
+                texto, fondo, alfas = op, velo, suyas
+        # Cada zona, con lo que piden ella y sus vecinas: el fundido entre dos nunca se queda corto.
+        cerca = 3 if detras else len(alfas)
+        alfas = [max(alfas[max(0, i - cerca):i + cerca + 1]) for i in range(len(alfas))]
+        fondos = [_mezcla(d, fondo, a) for d, a in zip(zonas, alfas)]
+        tx = rgb(texto)[:3]
+        medio = fondos[alfas.index(min(alfas))]
+        c.update(texto=texto, fondo=_hex(*fondo, max(alfas)), encima=_hex(*tx, 0.14),
+                 tenue=ajustar(_hex(*_mezcla(medio, tx, 0.74)), fondos, TEXTO),
+                 acento=ajustar(c["acento"], fondos, TEXTO), alerta=ajustar(c["alerta"], fondos, TEXTO),
+                 acento_grafico=ajustar(c["acento_grafico"], fondos, GRAFICO))
+        for k in ("tenue", "acento", "alerta"):                  # si no hay tono que llegue en todas, el del texto
+            if min(contraste(rgb(c[k])[:3], f) for f in fondos) < TEXTO:
+                c[k] = texto
+        if max(alfas) - min(alfas) > 0.01:
+            velos = [_hex(*fondo, a) for a in alfas]
+    mono = "~" + _hex(*rgb(c["texto"])[:3])[1:]
+    clara = luz(rgb(c["texto"])) < 0.2
+    menus = "~" + _hex(*rgb(t["colores"]["texto"])[:3])[1:]
+    return {**t, "estiloIconos": menus, "estiloBandeja": menus,
+            "enBarra": {"colores": c, "clara": clara, "velos": velos, "estiloIconos": mono, "estiloBandeja": mono}}
+
+
+def colores_buscador(t):
+    """Los del buscador (qml/Buscador.qml), sobre fondo liso y con el contraste de WCAG AA también en la fila
+    elegida: el de Omarchy, plano y recto; en las demás disposiciones, redondeado como sus menús."""
+    c = t["colores"]
+    if t.get("omarchy") or t.get("altoContraste"):
+        surf, encima = rgb(c["fondo"])[:3], rgb(c["encima"])[:3]
+    else:
+        surf = rgb(t["m3"]["surface"])[:3]
+        encima = _mezcla(surf, rgb(ajustar(c["texto"], [surf], TEXTO))[:3], 0.1)
+    bases, tx = [surf, encima], None
+    texto = ajustar(c["texto"], bases, TEXTO)
+    tx = rgb(texto)[:3]
+    recto = bool(t.get("pixelado") or t.get("altoContraste"))
+    return {"fondo": _hex(*surf), "encima": _hex(*encima), "texto": texto,
+            "tenue": ajustar(_hex(*_mezcla(surf, tx, 0.74)), bases, TEXTO), "acento": ajustar(c["acento"], bases, TEXTO),
+            "borde": texto if t.get("omarchy") or t.get("altoContraste") else c["borde"] if recto else _hex(*_mezcla(surf, tx, 0.26)),
+            "grosor": 2 if recto else 1, "radio": 0 if recto else 18, "radioFila": 0 if recto else 10,
+            "velo": _hex(*rgb(c["fondo"])[:3]) if t.get("omarchy") and not t.get("altoContraste") else ""}
 
 
 # El icono de Windows de siempre (Barra → «Logo de Windows»): los cuatro paneles azules, igual en todos los temas.
@@ -727,7 +810,8 @@ def fondos_reales(c, forma, detras=None):
 def fondo_detras(pixeles, lado, n=40):
     """Lo más oscuro y lo más claro del fondo de pantalla que queda tras la barra, [(r, g, b)] de 0 a 1,
     o None si no se sabe. `pixeles`: [(r, g, b)] de 0 a 255 de una imagen de n x n, por columnas
-    (la misma que brillo_de_lado). A ese tamaño ya va promediado, como lo deja el acrílico."""
+    (la misma que brillo_de_lado). A ese tamaño ya va promediado, como lo deja el acrílico.
+    Se mira una décima parte de la pantalla."""
     if len(pixeles) != n * n or lado not in ("abajo", "arriba", "izquierda", "derecha"):
         return None
     b = max(1, n // 10)

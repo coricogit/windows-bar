@@ -50,7 +50,7 @@ Item {
   readonly property string estilo: tema.indicador
   readonly property bool maqueta: !!tema.maqueta
   readonly property bool dualDock: !!tema.esDockDual
-  readonly property real paso: tema.omarchy ? 34 : maqueta ? (tema.pasoMq || 48) : dualDock ? tema.icono + 18 : tema.dock ? tema.icono + 16 : tema.compacto ? 32 : 42
+  readonly property real paso: tema.omarchy ? 27 : maqueta ? (tema.pasoMq || 48) : dualDock ? tema.icono + 18 : tema.dock ? tema.icono + 16 : tema.compacto ? 32 : 42
   // Onda magnética (Wave Magnifier): cercanía 0..1 al cursor con escala y elevación suaves
   // sin mutar el ancho de la celda (evita parpadeo del vidrio DWM y desfase al arrastrar).
   readonly property real prox: {
@@ -184,6 +184,7 @@ Item {
     source: tarea.icono === "" ? "" : tarea.icono + tarea.tema.estiloIconos
     smooth: !tarea.tema.pixelado || !!tarea.tema.omarchy
     mipmap: !tarea.tema.pixelado || !!tarea.tema.omarchy
+    opacity: tarea.tema.omarchy && !tarea.abierta ? 0.75 : 1        // anclado sin abrir, más apagado
     scale: tarea.tema.dock ? tarea.lupa * (raton.pressed ? 0.9 : 1)
            : raton.pressed ? 0.85 : raton.containsMouse || suelta.containsDrag ? 1.1 : 1
     Behavior on scale { enabled: barra.animar; NumberAnimation { duration: tarea.tema.dock ? (raton.pressed ? 120 : 70) : 110
@@ -275,10 +276,10 @@ Item {
   // ventanas, un segundo trazo asoma detrás.
   Item {
     id: indicador
-    visible: tarea.abierta && (tarea.estilo === "linea" || tarea.estilo === "punto")
+    visible: tarea.abierta && (tarea.estilo === "linea" || tarea.estilo === "punto") && (!tarea.tema.omarchy || tarea.activa || tarea.cuenta > 1)
     readonly property bool varias: tarea.cuenta > 1 && !tarea.dualDock      // en el dock dual, el número lo dice
     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom
-              bottomMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 + 2 : tarea.dualDock ? 3 : tarea.tema.compacto ? 0 : 2 }
+              bottomMargin: tarea.maqueta ? (tarea.height - (tarea.tema.botonMq || 44)) / 2 + 2 : tarea.dualDock ? 3 : tarea.tema.omarchy ? 1 : tarea.tema.compacto ? 0 : 2 }
     width: raya.width + (varias ? 4 : 0); height: raya.height
     Rectangle {        // la segunda ventana, detrás
       visible: indicador.varias
@@ -294,12 +295,12 @@ Item {
       id: raya
       // En el dock: un punto si está abierta y una píldora corta si es la activa.
       // En la maqueta, una rayita gris de 6 x 3 en todos los abiertos (la activa ya tiene su cápsula).
-      width: tarea.maqueta ? 6 : tarea.dualDock ? (indicador.resaltada ? 16 : 5) : tarea.tema.dock ? (indicador.resaltada ? 16 : 4) : (indicador.resaltada ? (tarea.tema.omarchy ? tarea.paso : 24) : 6)
+      width: tarea.maqueta ? 6 : tarea.dualDock ? (indicador.resaltada ? 16 : 5) : tarea.tema.dock ? (indicador.resaltada ? 16 : 4) : (indicador.resaltada ? (tarea.tema.omarchy ? 11 : 24) : 6)
       height: tarea.maqueta ? 3 : tarea.dualDock ? 3 : tarea.tema.dock ? 4 : tarea.tema.omarchy ? 2 : (tarea.tema.compacto ? 2 : 3) + (indicador.resaltada ? 1 : 0)
       radius: tarea.tema.pixelado ? 0 : height / 2
       // Con Prisma, la activa del color de su icono (más oscuro en los temas claros).
       readonly property string tono: tarea.tema.prisma ? tarea.tono : ""
-      color: !indicador.resaltada ? tarea.c.tenue
+      color: !indicador.resaltada ? tarea.c.tenue : tarea.tema.omarchy ? tarea.c.texto
              : tono !== "" ? (tarea.tema.clara ? Qt.darker(tono, 1.7) : tono)
              : (tarea.c.acento_grafico || tarea.c.acento)      // una marca, no texto: basta 3:1 (temas.con_accesible)
       Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }

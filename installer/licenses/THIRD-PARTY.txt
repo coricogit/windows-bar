@@ -23,3 +23,9 @@ JetBrains Mono 2.304 (folder "barra\fuentes")
   Copyright 2020 The JetBrains Mono Project Authors.
   SIL Open Font License, version 1.1: see barra\fuentes\OFL.txt
   https://github.com/JetBrains/JetBrainsMono
+
+Material Design Icons 7.4.47, a subset (folder "barra\fuentes", WindowsBarSimbolos.ttf)
+  Copyright (c) Pictogrammers and contributors. Modified: only the symbols used
+  by Windows Bar, and the family renamed.
+  Apache License, version 2.0: see barra\fuentes\APACHE-2.0.txt
+  https://github.com/Templarian/MaterialDesign-Webfont

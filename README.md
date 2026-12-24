@@ -41,6 +41,11 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **5.3.0**: **Omarchy, más fiel**: barra de 26 px **transparente** (o translúcida o sólida, en Ajustes → *Fondo de la
+  barra*), con los iconos de los programas en **un solo color**. El texto se adapta al fondo de pantalla y, si hay una
+  mancha donde no se leería, sale un velo fundido solo detrás de ella. Menús con las medidas de Omarchy; los
+  porcentajes, solo cuando avisan de algo. Vuelve la **búsqueda con Alt+Espacio**, en todas las disposiciones y con los
+  colores del tema: [Buscar](#buscar).
 - **5.2.0**: **disposición Omarchy** (Ajustes → *Disposición*): una sola barra fina arriba, de 32 px, plana y de esquinas
   rectas, con los programas dentro y letra JetBrains Mono. El menú Inicio sale en medio de la pantalla y se maneja con el
   teclado, y los accesos rápidos, el sonido, el calendario y los avisos tienen menús a juego. Tres temas nuevos para todas
@@ -268,6 +273,7 @@ Ajustes en `%LOCALAPPDATA%\barra-temas\ajustes.json`: `tema`, `opacidad` (0–10
 | Win+Mayús+1…0 | Abrir otra ventana (con Ctrl, como administrador) |
 | Win+Ctrl+1…0 | Ir a su última ventana |
 | Win+Alt+1…0 | Su menú |
+| Alt+Espacio | [Buscar](#buscar) |
 | Win+T · Win+B | Elegir un botón · un icono de la bandeja. Flechas para moverse, Intro, Esc, tecla Menú |
 
 Los demás (Win+A, N, S, X, W, E…) son de Windows y siguen igual. El proceso que los atiende solo intercepta teclas con
@@ -275,8 +281,13 @@ Windows pulsada o eligiendo con las flechas, y descansa en modo juego. Con una v
 
 ## Buscar
 
-Desde 2.1 la barra no tiene buscador propio: la lupa junto a Inicio y el clic central en Inicio abren la búsqueda de
-Windows (Win+S), y Alt+Espacio queda libre. El menú Inicio de la barra sigue buscando dentro de él: aplicaciones (también
+**Alt+Espacio** (o el clic central en Inicio, o la lupa) abre la búsqueda de la barra, en todas las disposiciones y con
+los colores del tema: programas, ventanas abiertas, archivos recientes, carpetas, páginas de Configuración, cuentas,
+unidades, temas y órdenes. Flechas e Intro para elegir; Esc borra lo escrito y, vacía, la cierra. Se apaga en
+Ajustes → «Buscar con Alt + Espacio»: entonces el atajo vuelve a ser de Windows y la lupa abre su búsqueda (Win+S). Si
+otro programa ya usa ese atajo, Ajustes lo dice.
+
+El menú Inicio de la barra sigue buscando dentro de él: aplicaciones (también
 las de la Tienda y los juegos de Steam), páginas de Configuración, archivos recientes, ventanas abiertas, cuentas
 (`2*(3+4)`, `15% de 80`) y unidades («10 km a millas»). Ahí también se escriben temporizadores («5 min», «pomodoro 50/10»)
 y órdenes: «turbo 30» (o «turbo off»), «foco 45», «juego», «llamada», «relax» o «normal», «vol 50» y «parar». Todo es
