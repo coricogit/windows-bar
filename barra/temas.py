@@ -708,6 +708,33 @@ def con_claros(t):
     return {**t, "colores": {**t["colores"], **t["coloresClaros"]}}
 
 
+# Rediseño accesible (5.1): el paisaje se queda al pie de la barra, bajo el texto. Las ramas de Sakura van por las
+# esquinas y necesitan todo el alto.
+PIE = 0.62
+PIE_ENTERO = ("sakura",)
+
+
+def con_lineas(t, detras=None):
+    """El borde de cada pieza y las rayas entre grupos («linea»), a 3:1 con el fondo (WCAG 1.4.11), y cuánto
+    alto ocupa el paisaje («pie»)."""
+    c = t["colores"]
+    if t.get("altoContraste"):
+        return {**t, "linea": c["texto"], "pie": 1, "tinteActivo": 0.13}
+    if t.get("velo") and detras:
+        v = rgb(t["velo"])
+        fondos = [_mezcla(d, v[:3], v[3]) for d in detras]
+    else:
+        fondos = fondos_reales(c, t["forma"], detras)
+    linea = ajustar(_hex(*_mezcla(fondos[0], rgb(c["texto"])[:3], 0.35)), fondos, GRAFICO)
+    # El nombre del programa activo va sobre su píldora: teñida lo que se pueda sin que el texto baje de 4,5:1.
+    gris = t.get("id") in ("original", "minimo") or t.get("pixelado")
+    texto = rgb(c["texto"])[:3]
+    tinte, k = (texto, 0.13) if gris else (rgb(c.get("acento_grafico") or c["acento"])[:3], 0.22)
+    while k > 0.02 and min(contraste(texto, _mezcla(f, tinte, k)) for f in fondos) < TEXTO:
+        k = round(k - 0.01, 2)
+    return {**t, "linea": linea, "pie": 1 if t.get("id") in PIE_ENTERO else PIE, "tinteActivo": k}
+
+
 def con_velo(t, detras=None):
     """Transparente (0 %): el velo más fino con el que el texto llega a 4,5:1 sobre lo más oscuro y lo más
     claro que hay detrás. Con un fondo liso se queda en el de siempre; solo tapa más si hace falta.

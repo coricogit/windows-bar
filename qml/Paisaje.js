@@ -288,9 +288,10 @@ function capas(clave, L, o) {
 function pintar(x, w, h, radio, clave, o) {
   x.reset()
   if (w < 8 || h < 8) return
-  var r = Math.max(0, Math.min(radio, h / 2, w / 2))
+  // Al pie de la barra (o.pie) es más bajo que ella: el recorte sube por encima para que la curva sea la suya.
+  var y0 = o.pie ? -h : 0, r = Math.max(0, Math.min(radio, (h - y0) / 2, w / 2))
   x.beginPath()
-  x.moveTo(r, 0); x.arcTo(w, 0, w, h, r); x.arcTo(w, h, 0, h, r); x.arcTo(0, h, 0, 0, r); x.arcTo(0, 0, w, 0, r)
+  x.moveTo(r, y0); x.arcTo(w, y0, w, h, r); x.arcTo(w, h, 0, h, r); x.arcTo(0, h, 0, y0, r); x.arcTo(0, y0, w, y0, r)
   x.closePath(); x.clip()
   var s = h / ALTO, L = w / s, todo = capas(clave, L, o)
   x.save()
@@ -299,6 +300,7 @@ function pintar(x, w, h, radio, clave, o) {
   for (var i = 0; i < todo.capas.length; i++) {
     var c = todo.capas[i]
     if (c.encima) continue             // después de la calma
+    if (o.pie && (c.fill === "#FFFFFF" || c.fill === "#FFF6DC")) continue      // estrellas y nubes caerían sobre el texto
     x.save()
     if (c.dx) x.translate(c.dx, 0)
     if (c.brillo) {                    // un resplandor: degradado radial, aplastado a su forma

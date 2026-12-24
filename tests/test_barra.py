@@ -2667,6 +2667,22 @@ class BarraTransparente(unittest.TestCase):
                             peor = min(contraste(rgb(c[k])[:3], f) for f in fondos)
                             self.assertGreaterEqual(peor, minimo - 0.02, (ident, nombre, k, c[k], t["velo"]))
 
+    def test_lineas_y_nombre_del_programa_activo(self):
+        from barra.temas import _mezcla, contraste, rgb
+        for ident, t0 in temas.cargar((temas.RAIZ,)).items():
+            for nombre, detras in self.FONDOS.items():
+                base = temas.con_windows_y_opacidad(t0, (False, "", ""), "dock", 0, sum(temas.brillo(x) for x in detras) / 2)
+                t = temas.con_dock_dual(base)
+                t = temas.con_lineas(temas.con_velo(temas.con_accesible(temas.con_claros(t), detras), detras), detras)
+                v = rgb(t["velo"])
+                fondos = [_mezcla(d, v[:3], v[3]) for d in detras]
+                gris = ident in ("original", "minimo") or t["pixelado"]
+                texto = rgb(t["colores"]["texto"])[:3]
+                tinte = texto if gris else rgb(t["colores"]["acento_grafico"])[:3]
+                self.assertGreaterEqual(min(contraste(rgb(t["linea"])[:3], f) for f in fondos), 2.98, (ident, nombre))
+                self.assertGreaterEqual(min(contraste(texto, _mezcla(f, tinte, t["tinteActivo"])) for f in fondos), 4.48, (ident, nombre))
+                self.assertEqual(t["pie"], 1 if ident == "sakura" else temas.PIE)
+
     def test_el_velo_no_tapa_mas_de_la_cuenta(self):
         t0 = temas.cargar((temas.RAIZ,))["original"]
         for nombre, clara in (("claro", True), ("oscuro", False)):

@@ -736,7 +736,7 @@ class Barra(QObject):
             t = temas.con_velo(temas.con_accesible(temas.con_claros(t), detras), detras)
         if not t["clara"] and temas.luz(temas.rgb(t["colores"]["texto"])) < 0.2:
             t = {**t, "clara": True}
-        return self._con_retoques(t)
+        return self._con_retoques(temas.con_lineas(t, detras))
 
     def _get_tema_superior(self):
         clave = self._clave_tema()
@@ -750,6 +750,8 @@ class Barra(QObject):
                                      vista=a["vista_tareas"],
                                      widgets=a["widgets"] and not self._concentrado,
                                      isla_reposo=a["isla_reposo"])
+        if a["disenos"].get("medidor", "tema") == "tema":      # nombre, número y raya, salvo que se eligiera otro diseño
+            t = {**t, "medidor": "barra"}
         t = self._finalizar_dual(t, "arriba")
         self._tema_sup_cache = (clave, t)
         return t
@@ -1020,7 +1022,8 @@ class Barra(QObject):
         return temas.alto_total(self._get_tema())
 
     def alto_superior(self):
-        return temas.alto_total(self._get_tema_superior())
+        # Crece con el «Tamaño del texto» de Windows (BarraSuperior.qml: esc), como pide WCAG 1.4.4.
+        return round(temas.alto_total(self._get_tema_superior()) * self._escala)
 
     def alto_dock(self):
         return temas.alto_total(self._get_tema_dock())
@@ -3771,7 +3774,7 @@ class Panel:
     def __init__(self, barra, pantalla, primaria, rol="unico"):
         self.barra, self.pantalla, self.primaria, self.rol = barra, pantalla, primaria, rol
         self.tareas = Lista(["key", "titulo", "icono", "activa", "minimizada", "abierta", "hwnd", "exe", "ruta", "cuenta", "atencion",
-                             "progreso", "marca", "tono"])
+                             "progreso", "marca", "tono", "nombre"])
         if barra.motor is None:              # uno para todas las pantallas: ahorra unos 15 MB
             barra.motor = QQmlEngine(barra)
             barra.motor.addImageProvider("iconos", Iconos(barra.almacen))
@@ -4105,7 +4108,7 @@ def preparar_vista(app, todo=False):
     barra.fondo.zonas = [(g.x(), g.y() + g.height() - ALTO, g.width(), ALTO)]
     barra.fondo.leer()
     panel = Panel(barra, None, True)
-    panel.tareas.poner([{"key": str(i), "titulo": os.path.basename(e), "activa": i == 1, "minimizada": False,
+    panel.tareas.poner([{"key": str(i), "titulo": os.path.basename(e), "nombre": programas.nombre(e), "activa": i == 1, "minimizada": False,
                          "icono": barra.almacen.url(barra.almacen.de_archivo(e)), "abierta": i != 2, "cuenta": (3, 1, 0)[i], "clave": e, "hwnd": "",
                          "exe": e, "ruta": ""} for i, e in enumerate(exes)])
     barra.tray.poner([{"key": e, "icono": barra.almacen.url(barra.almacen.de_archivo(e)), "tip": e} for e in exes])

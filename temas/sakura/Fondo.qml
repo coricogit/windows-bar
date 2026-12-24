@@ -9,6 +9,7 @@ Item {
   property real radio: 0
   property real desde: 0
   property real total: 0
+  property bool pie: false           // al pie de la barra: solo se redondean las esquinas de abajo
   property bool menu: false          // al pie de un menú (PaisajeMenu): la luna, más abajo
   property bool sinAstro: false      // en las islas del dock, el sol o la luna solo en una
   readonly property var b: (typeof barra !== "undefined" && barra) ? barra : null
@@ -22,13 +23,13 @@ Item {
     renderStrategy: Canvas.Cooperative
     // Se vuelve a pintar cuando cambia algo de lo que lo decide (tamaño, hora del día, colores...).
     readonly property var datos: f.b && f.t ? [width, height, f.radio, f.b.momento, f.b.mes, f.b.tonoActivo,
-                                  String(f.t.colores.isla), String(f.t.colores.acento), f.t.mica, !!f.t.clara, f.menu, f.sinAstro] : []
+                                  String(f.t.colores.isla), String(f.t.colores.acento), f.t.mica, !!f.t.clara, f.menu, f.sinAstro, f.pie] : []
     onDatosChanged: if (f.b && f.t) requestPaint()
     onPaint: {
       if (!f.b || !f.t) return
       P.pintar(getContext("2d"), width, height, f.radio, "sakura",
                { fondo: String(f.t.colores.isla), acento: String(f.t.colores.acento), prisma: f.b.tonoActivo,
-                 mica: f.t.mica || [], momento: f.b.momento, mes: f.b.mes, clara: !!f.t.clara, menu: f.menu, sinAstro: f.sinAstro })
+                 mica: f.t.mica || [], momento: f.b.momento, mes: f.b.mes, clara: !!f.t.clara, menu: f.menu, sinAstro: f.sinAstro, pie: f.pie })
     }
   }
   // Unos pétalos caen con el viento, sin asomar por las esquinas.
@@ -43,7 +44,7 @@ Item {
         property real vx: 0.4 + f.rand() * 0.7
         property real vy: 0.25 + f.rand() * 0.4
         width: 7; height: 5; radius: 2.5
-        opacity: 0.65
+        opacity: f.menu ? 0.65 : 0.25      // en la barra pasan por detrás del texto: tenues
         color: index % 3 ? "#F48FB1" : "#F8BBD0"
         Component.onCompleted: { x = f.rand() * marco.width; y = f.rand() * marco.height; rotation = f.rand() * 360 }
         function caer() {

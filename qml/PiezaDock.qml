@@ -45,7 +45,7 @@ Item {
     color: pieza.t.acrilico ? "transparent"
            : pieza.transparente ? pieza.t.velo || (pieza.t.clara ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0.05, 0.06, 0.09, 0.32)) : pieza.c.isla
     border.width: pieza.t.pixelado ? Math.max(2, pieza.t.borde) : (pieza.t.altoContraste ? Math.max(1, pieza.t.borde) : 1)
-    border.color: (pieza.t.pixelado || pieza.t.altoContraste) ? pieza.c.borde : (pieza.m3.outline || pieza.c.borde)
+    border.color: pieza.t.altoContraste ? pieza.c.borde : (pieza.t.linea || (pieza.t.pixelado ? pieza.c.borde : "") || pieza.m3.outline || pieza.c.borde)
     Behavior on color { ColorAnimation { duration: 350 } }
     Acrilico {
       visible: !!pieza.t.acrilico
@@ -65,12 +65,14 @@ Item {
     }
     // El paisaje del tema, dentro de la isla (como en los menús: a su medida).
     Loader {
-      anchors { fill: parent; margins: parent.border.width }
+      anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: parent.border.width }
+      height: Math.round((parent.height - 2 * parent.border.width) * (pieza.t.pie || 1))
       active: pieza.t.dentro && pieza.t.fondoUrl !== "" && pieza.width > 40
       source: active ? pieza.t.fondoUrl : ""
       opacity: pieza.t.adorno === undefined ? 1 : pieza.t.adorno
       onLoaded: {
         item.radio = Qt.binding(function() { return Math.max(0, pieza.radio - fondo.border.width) })
+        if (item.pie !== undefined) item.pie = Qt.binding(function() { return (pieza.t.pie || 1) < 1 })
         item.desde = 0
         item.total = 0
         if (item.sinAstro !== undefined) item.sinAstro = Qt.binding(function() { return !pieza.conAstro || !!pieza.t.maqueta })
