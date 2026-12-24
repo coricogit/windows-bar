@@ -94,7 +94,7 @@ def normalizar(d, temas, formatos):
     a["espacios"] = [e for e in a["espacios"] if espacio_valido(e)][:MAX_ESPACIOS]
     for k, validos in (("panel", ("tarjetas", "lista", "windows")), ("calendario", ("tarjeta", "hoy", "hora")),
                        ("inicio", ("windows", "barra")), ("lupa", ("no", "suave", "normal", "grande")),
-                       ("disposicion", ("dual", "dual_islas", "dual_frame", "clasico"))):
+                       ("disposicion", ("dual", "dual_islas", "dual_frame", "clasico", "omarchy"))):
         if a[k] not in validos:
             a[k] = DEFECTO[k]
     if isinstance(d, dict) and d and not d.get("funciones_1_1"):

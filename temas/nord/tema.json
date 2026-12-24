@@ -1,0 +1,66 @@
+{
+  "nombre": "Nord",
+  "orden": 10,
+  "forma": "islas",
+  "alto": 40,
+  "margen": 4,
+  "radio": 8,
+  "borde": 1,
+  "relleno": 6,
+  "separacion": 8,
+  "fuente": "JetBrains Mono",
+  "tamano": 13,
+  "indicador": "linea",
+  "translucida": true,
+  "fecha": "ddd d MMM",
+  "colores": {
+    "isla": "#F22E3440",
+    "fondo": "#F22E3440",
+    "fondo2": "#F23B4252",
+    "borde": "#5988C0D0",
+    "texto": "#D8DEE9",
+    "tenue": "#ACB2BD",
+    "acento": "#88C0D0",
+    "acento2": "#EBCB8B",
+    "alerta": "#E39AA1",
+    "encima": "#2988C0D0",
+    "medidor1": "#88C0D0",
+    "medidor2": "#A3BE8C",
+    "medidor3": "#EBCB8B"
+  },
+  "coloresClaros": {
+    "texto": "#2E3440",
+    "tenue": "#4C566A",
+    "acento": "#2F5F85",
+    "acento2": "#7A5A10",
+    "alerta": "#9B2F3A",
+    "encima": "#1A2F5F85",
+    "fondoBandeja": "#8C2E3440"
+  },
+  "modulos": {
+    "izquierda": [
+      [
+        "inicio"
+      ],
+      [
+        "tareas"
+      ]
+    ]
+  },
+  "logo": {
+    "colores": [
+      "#88C0D0",
+      "#EBCB8B",
+      "#A3BE8C",
+      "#E39AA1"
+    ],
+    "fuera": 0.2,
+    "dentro": 0.1,
+    "lados": 0.1,
+    "hueco": 2
+  },
+  "medidor": "onda",
+  "fondo": "",
+  "cava": "neon",
+  "clima": "neon"
+}

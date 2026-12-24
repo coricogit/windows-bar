@@ -23,7 +23,7 @@ FocusScope {
   })
   readonly property bool pixelado: !!(t && t.pixelado)
   readonly property bool altoContraste: !!(t && t.altoContraste)
-  readonly property real sombraPx: pixelado && !altoContraste ? 4 : 0
+  readonly property real sombraPx: pixelado && !altoContraste && !(t && t.omarchy) ? 4 : 0
   readonly property real radio: pixelado ? 0 : 26
   readonly property real rCard: pixelado ? 0 : 20
   readonly property real rPill: pixelado ? 0 : 99
@@ -245,7 +245,7 @@ FocusScope {
                 visible: source != "" && status === Image.Ready
                 source: raiz.cancion.portada || ""
                 sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
-                fillMode: Image.PreserveAspectCrop; smooth: !raiz.pixelado
+                fillMode: Image.PreserveAspectCrop; smooth: !raiz.pixelado || !!raiz.t.omarchy
               }
               Text {
                 visible: !portadaDash.visible

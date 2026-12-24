@@ -18,3 +18,8 @@ Qt 6.12.0, PySide6 6.12.0 and Shiboken6 6.12.0 (folder "python\Lib\site-packages
 Microsoft Visual C++ runtime (msvcp140*.dll, vcruntime140*.dll)
   Copyright (c) Microsoft Corporation. Redistributed as it comes with Python
   and PySide6.
+
+JetBrains Mono 2.304 (folder "barra\fuentes")
+  Copyright 2020 The JetBrains Mono Project Authors.
+  SIL Open Font License, version 1.1: see barra\fuentes\OFL.txt
+  https://github.com/JetBrains/JetBrainsMono

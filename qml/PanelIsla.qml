@@ -15,7 +15,7 @@ FocusScope {
   readonly property var otras: todas.filter(function(a) { return a.id !== "musica" })
   readonly property bool pixelado: !!t.pixelado
   readonly property bool altoContraste: !!t.altoContraste
-  readonly property real sombraPx: pixelado && !altoContraste ? 4 : 0
+  readonly property real sombraPx: pixelado && !altoContraste && !(t && t.omarchy) ? 4 : 0
   readonly property real radio: pixelado ? 0 : 26
   readonly property real r2: pixelado ? 0 : 18
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }

@@ -160,6 +160,13 @@ def pintar(barra, panel, pedido, listo):
     barra.animarCambio.emit()                     # sin transiciones: la foto sale enseguida
     poner_reales(barra, panel, pedido.get("reales"))
     poner_muestra(barra, panel, muestra)
+    omarchy = barra.vista_omarchy = barra.ajustes.get("disposicion") == "omarchy"
+    if omarchy:
+        filas = [dict(f) for f in panel.tareas.filas]
+        panel = barra.panel_omarchy()
+        panel.tareas.poner(filas)
+        barra._escritorio = (1, 5)
+        barra.escritorioCambio.emit()
     panel.view.setGeometry(-6000, -6000, 1920, barra.alto())
     barra._aplicar_tema(barra.ajustes["tema"])
     recorte = pedido.get("recorte", "")
@@ -176,6 +183,8 @@ def pintar(barra, panel, pedido, listo):
                 else:
                     r = r.adjusted(-4, 0, 4, 0)
                 img = img.copy(r.intersected(img.rect()))
+        elif pedido.get("ajustar") and omarchy:           # va de lado a lado: su principio, que es donde se nota
+            img = img.copy(QRect(0, 0, min(img.width(), img.height() * 14), img.height()))
         elif pedido.get("ajustar"):                       # la vista previa: solo lo dibujado
             r = caja_visible(img, paso=4)
             if r is not None:

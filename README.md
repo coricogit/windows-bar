@@ -1,7 +1,7 @@
 # Windows Bar
 
 Un dock para Windows 11 que reemplaza a la barra de tareas: flota en el centro de la pantalla, con tus programas, la
-bandeja y la hora, y un panel con el volumen de cada programa, Wi-Fi, modos y pomodoro. Lleva siete temas, entre ellos uno
+bandeja y la hora, y un panel con el volumen de cada programa, Wi-Fi, modos y pomodoro. Lleva diez temas, entre ellos uno
 igual que Windows 11, con transparencia regulable y una isla dinámica con lo que está en marcha. Sigue el modo claro u
 oscuro de Windows, su color de acento, el alto contraste, las animaciones y el tamaño del texto. Reemplaza a la de
 Windows sin cambiar archivos del sistema ni inyectar código: solo la oculta mientras está abierta.
@@ -41,6 +41,10 @@ Desde el código: `py -m pip install PySide6_Essentials`, y después
 
 ## Novedades
 
+- **5.2.0**: **disposición Omarchy** (Ajustes → *Disposición*): una sola barra fina arriba, de 32 px, plana y de esquinas
+  rectas, con los programas dentro y letra JetBrains Mono. El menú Inicio sale en medio de la pantalla y se maneja con el
+  teclado, y los accesos rápidos, el sonido, el calendario y los avisos tienen menús a juego. Tres temas nuevos para todas
+  las disposiciones: **Gruvbox**, **Catppuccin** y **Nord**.
 - **5.1.0**: **rediseño accesible** en los 7 temas. Escritorios numerados; CPU, RAM y GPU con su nombre y su número;
   volumen y batería con su cifra; en el dock, el nombre del programa activo, cuántas ventanas tiene cada uno y un «!» si
   pide atención. Los paisajes, al pie, sin pisar el texto. La barra de arriba crece con el tamaño del texto de Windows.

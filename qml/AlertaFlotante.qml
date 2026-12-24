@@ -102,7 +102,7 @@ Item {
         sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
         source: raiz.a.imagen || ""
         fillMode: Image.PreserveAspectCrop
-        smooth: !raiz.pixelado
+        smooth: !raiz.pixelado || !!raiz.t.omarchy
       }
       Text {
         visible: !imgAlerta.visible

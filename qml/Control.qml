@@ -31,7 +31,7 @@ FocusScope {
   readonly property bool lista: false
   readonly property bool pixelado: !!t.pixelado
   readonly property bool altoContraste: !!t.altoContraste
-  readonly property real sombraPx: pixelado && !altoContraste ? 4 : 0
+  readonly property real sombraPx: pixelado && !altoContraste && !(t && t.omarchy) ? 4 : 0
   // 5.0 Dank Material Edition: contenedor M3 de 26 px, tarjetas de 18 px y morphing a píldora de 28 px.
   readonly property real radio: pixelado ? 0 : 26
   readonly property real r2: pixelado ? 0 : 18
@@ -249,7 +249,7 @@ FocusScope {
           visible: dz.icono !== ""
           anchors.verticalCenter: parent.verticalCenter
           width: 18; height: 18; sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
-          source: dz.icono; smooth: !raiz.pixelado; mipmap: !raiz.pixelado
+          source: dz.icono; smooth: !raiz.pixelado || !!raiz.t.omarchy; mipmap: !raiz.pixelado || !!raiz.t.omarchy
           opacity: dz.valor === 0 ? 0.45 : 1
         }
         Texto {

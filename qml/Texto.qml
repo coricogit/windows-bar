@@ -14,5 +14,5 @@ Text {
   style: (tema && tema.contorno) ? Text.Outline : Text.Normal
   styleColor: color.hslLightness > 0.5 ? "#A6000000" : "#8CFFFFFF"
   verticalAlignment: Text.AlignVCenter
-  Behavior on color { ColorAnimation { duration: 350 } }
+  Behavior on color { enabled: !(tema && tema.omarchy); ColorAnimation { duration: 350 } }
 }

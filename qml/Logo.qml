@@ -41,7 +41,7 @@ Item {
       color: logo.l.contorno ? "transparent" : Qt.rgba(tono.r, tono.g, tono.b, logo.l.opacidad)
       border.width: logo.l.contorno ? 1.5 : logo.l.filo ? 1 : 0
       border.color: logo.l.contorno ? tono : logo.l.filo ? logo.color(logo.l.filo) : "transparent"
-      Behavior on color { ColorAnimation { duration: 350 } }
+      Behavior on color { enabled: typeof barra === "undefined" || barra.animar; ColorAnimation { duration: 350 } }
       // Bisel de píxel: luz arriba y sombra abajo.
       Rectangle { visible: !!logo.l.bisel; width: parent.width; height: 2; color: "#73FFFFFF" }
       Rectangle { visible: !!logo.l.bisel; width: parent.width; height: 2; anchors.bottom: parent.bottom; color: "#4D000000" }

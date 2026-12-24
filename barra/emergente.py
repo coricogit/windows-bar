@@ -200,7 +200,7 @@ class Emergente(QObject):
         barra = self._props.get("barra") or self._motor.rootContext().contextProperty("barra")
         try:
             animar = bool(barra.property("animar")) if barra is not None else False
-            lado = self._lado or (barra.ajustes["posicion"] if barra is not None else "abajo")
+            lado = self._lado or (barra.lado() if barra is not None else "abajo")
             return animar, (lado if animar else "abajo")
         except Exception:
             return False, "abajo"

@@ -1,0 +1,66 @@
+{
+  "nombre": "Gruvbox",
+  "orden": 8,
+  "forma": "islas",
+  "alto": 40,
+  "margen": 4,
+  "radio": 8,
+  "borde": 1,
+  "relleno": 6,
+  "separacion": 8,
+  "fuente": "JetBrains Mono",
+  "tamano": 13,
+  "indicador": "linea",
+  "translucida": true,
+  "fecha": "ddd d MMM",
+  "colores": {
+    "isla": "#F2282828",
+    "fondo": "#F2282828",
+    "fondo2": "#F232302F",
+    "borde": "#597DAEA3",
+    "texto": "#D4BE98",
+    "tenue": "#A7977B",
+    "acento": "#7DAEA3",
+    "acento2": "#D8A657",
+    "alerta": "#EA8A82",
+    "encima": "#297DAEA3",
+    "medidor1": "#7DAEA3",
+    "medidor2": "#A9B665",
+    "medidor3": "#D8A657"
+  },
+  "coloresClaros": {
+    "texto": "#3C3836",
+    "tenue": "#5A524C",
+    "acento": "#2F6470",
+    "acento2": "#8A5A10",
+    "alerta": "#9D2B22",
+    "encima": "#1A2F6470",
+    "fondoBandeja": "#8C3C3836"
+  },
+  "modulos": {
+    "izquierda": [
+      [
+        "inicio"
+      ],
+      [
+        "tareas"
+      ]
+    ]
+  },
+  "logo": {
+    "colores": [
+      "#7DAEA3",
+      "#D8A657",
+      "#A9B665",
+      "#EA8A82"
+    ],
+    "fuera": 0.2,
+    "dentro": 0.1,
+    "lados": 0.1,
+    "hueco": 2
+  },
+  "medidor": "onda",
+  "fondo": "",
+  "cava": "neon",
+  "clima": "neon"
+}

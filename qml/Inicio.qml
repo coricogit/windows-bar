@@ -13,7 +13,7 @@ FocusScope {
   readonly property var m3: t.m3 || ({})
   readonly property bool pixelado: !!t.pixelado
   readonly property bool altoContraste: !!t.altoContraste
-  readonly property real sombraPx: pixelado && !altoContraste ? 4 : 0
+  readonly property real sombraPx: pixelado && !altoContraste && !(t && t.omarchy) ? 4 : 0
   readonly property real radio: pixelado ? 0 : 26
   readonly property real r2: pixelado ? 0 : 16
   function pil(h) { return pixelado ? 0 : Math.min(18, Math.round(h * 0.36)) }
@@ -359,7 +359,7 @@ FocusScope {
               visible: source != "" && status === Image.Ready
               sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
               source: modelData.icono || ""
-              smooth: !raiz.pixelado; mipmap: !raiz.pixelado
+              smooth: !raiz.pixelado || !!raiz.t.omarchy; mipmap: !raiz.pixelado || !!raiz.t.omarchy
             }
             Texto {
               visible: !imgApp.visible
@@ -410,7 +410,7 @@ FocusScope {
               visible: (modelData.icono || "") !== ""
               anchors.centerIn: parent
               width: 20; height: 20; sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
-              source: modelData.icono || ""; smooth: !raiz.pixelado; mipmap: !raiz.pixelado
+              source: modelData.icono || ""; smooth: !raiz.pixelado || !!raiz.t.omarchy; mipmap: !raiz.pixelado || !!raiz.t.omarchy
             }
             Text { visible: !iconoRec.visible; anchors.centerIn: parent; text: "\uE8A5"; font.family: "Segoe Fluent Icons"; font.pixelSize: 16
                    font.variableAxes: ({ "opsz": 10.5 }); color: raiz.m3.onSecondaryCont || raiz.acento }

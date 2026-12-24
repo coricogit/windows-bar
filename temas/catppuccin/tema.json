@@ -1,0 +1,66 @@
+{
+  "nombre": "Catppuccin",
+  "orden": 9,
+  "forma": "islas",
+  "alto": 40,
+  "margen": 4,
+  "radio": 8,
+  "borde": 1,
+  "relleno": 6,
+  "separacion": 8,
+  "fuente": "JetBrains Mono",
+  "tamano": 13,
+  "indicador": "linea",
+  "translucida": true,
+  "fecha": "ddd d MMM",
+  "colores": {
+    "isla": "#F21E1E2E",
+    "fondo": "#F21E1E2E",
+    "fondo2": "#F2313244",
+    "borde": "#5989B4FA",
+    "texto": "#CDD6F4",
+    "tenue": "#A0A6C1",
+    "acento": "#89B4FA",
+    "acento2": "#F5C2E7",
+    "alerta": "#F38BA8",
+    "encima": "#2989B4FA",
+    "medidor1": "#89B4FA",
+    "medidor2": "#A6E3A1",
+    "medidor3": "#F5C2E7"
+  },
+  "coloresClaros": {
+    "texto": "#3A3C55",
+    "tenue": "#55586F",
+    "acento": "#1E56C8",
+    "acento2": "#A8327F",
+    "alerta": "#B80E33",
+    "encima": "#1A1E56C8",
+    "fondoBandeja": "#8C3A3C55"
+  },
+  "modulos": {
+    "izquierda": [
+      [
+        "inicio"
+      ],
+      [
+        "tareas"
+      ]
+    ]
+  },
+  "logo": {
+    "colores": [
+      "#89B4FA",
+      "#F5C2E7",
+      "#A6E3A1",
+      "#F38BA8"
+    ],
+    "fuera": 0.2,
+    "dentro": 0.1,
+    "lados": 0.1,
+    "hueco": 2
+  },
+  "medidor": "onda",
+  "fondo": "",
+  "cava": "neon",
+  "clima": "neon"
+}

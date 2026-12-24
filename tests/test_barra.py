@@ -83,7 +83,7 @@ class Bandeja(unittest.TestCase):
 class Temas(unittest.TestCase):
     def test_los_que_hay(self):
         ts = list(temas.cargar((temas.RAIZ,)))
-        self.assertEqual(sorted(ts), ["aurora", "bosque", "minimo", "original", "pixel", "sakura", "tokyo"])
+        self.assertEqual(sorted(ts), ["aurora", "bosque", "catppuccin", "gruvbox", "minimo", "nord", "original", "pixel", "sakura", "tokyo"])
 
     def test_caben_y_tienen_colores(self):
         for ident, t in temas.cargar().items():
@@ -2534,7 +2534,7 @@ class V5DankMaterial(unittest.TestCase):
             self.assertIn("m3", hc, ident)
 
     def test_disposicion_dual_frame_y_cuatro_modos(self):
-        self.assertEqual(list(temas.DISPOSICIONES.keys()), ["dual_islas", "dual_frame", "dual", "clasico"])
+        self.assertEqual(list(temas.DISPOSICIONES.keys()), ["dual_islas", "dual_frame", "dual", "clasico", "omarchy"])
         ts = temas.cargar()
         a = ajustes.normalizar({"disposicion": "dual_frame", "v3_migrado": True}, ts, temas.FORMATOS)
         self.assertEqual(a["disposicion"], "dual_frame")
@@ -2545,6 +2545,40 @@ class V5DankMaterial(unittest.TestCase):
             self.assertEqual(temas.alto_total(sup), temas.ALTO_SUPERIOR_ISLAS + 2 * temas.MARGEN_SUPERIOR_ISLAS, ident)
             if t["pixelado"]:
                 self.assertEqual(sup["radio"], 0, ident)
+
+
+class Omarchy(unittest.TestCase):
+    """La disposición «Omarchy»: una barra fina arriba con los programas dentro y letra monoespaciada."""
+
+    def tema(self, t, **k):
+        return temas.con_borde_omarchy(temas.con_accesible(temas.con_omarchy(t, **k)))
+
+    def test_se_guarda(self):
+        ts = temas.cargar()
+        self.assertEqual(ajustes.normalizar({"disposicion": "omarchy", "v3_migrado": True}, ts, temas.FORMATOS)["disposicion"], "omarchy")
+
+    def test_forma(self):
+        for ident, base in temas.cargar().items():
+            t = self.tema(base)
+            self.assertEqual((t["lado"], t["radio"], t["radioBoton"], t["translucida"], t["fondoUrl"], t["fuente"]),
+                             ("arriba", 0, 0, False, "", "JetBrains Mono"), ident)
+            self.assertEqual(temas.alto_total(t), temas.ALTO_OMARCHY, ident)
+            self.assertEqual(temas.forma_menus(t, "tema")[1], 10, ident)
+            self.assertEqual(temas.rgb(t["colores"]["fondo"])[3], 1.0, ident)
+            self.assertEqual(t["colores"]["borde"], t["colores"]["acento_grafico"], ident)
+
+    def test_se_lee_en_todos_los_temas(self):
+        """WCAG: el texto, el tenue, el acento y la alerta, 4,5:1 sobre el fondo y sobre la fila elegida."""
+        for ident, base in temas.cargar().items():
+            c = self.tema(base)["colores"]
+            for fondo in ("fondo", "encima"):
+                for k in ("texto", "tenue", "acento", "alerta"):
+                    self.assertGreaterEqual(temas.contraste(temas.rgb(c[k])[:3], temas.rgb(c[fondo])[:3]), 4.45, (ident, k, fondo))
+                self.assertGreaterEqual(temas.contraste(temas.rgb(c["borde"])[:3], temas.rgb(c[fondo])[:3]), 2.5, (ident, fondo))
+
+    def test_la_letra_va_dentro(self):
+        for n in ("JetBrainsMono-Regular.ttf", "JetBrainsMono-Bold.ttf", "OFL.txt"):
+            self.assertTrue(os.path.isfile(os.path.join(temas.CARPETA_FUENTES, n)), n)
 
 
 class PantallaQueSeVa(unittest.TestCase):
