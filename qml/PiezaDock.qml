@@ -43,7 +43,7 @@ Item {
     anchors.fill: parent
     radius: pieza.radio
     color: pieza.t.acrilico ? "transparent"
-           : pieza.transparente ? (pieza.t.clara ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0.05, 0.06, 0.09, 0.32)) : pieza.c.isla
+           : pieza.transparente ? pieza.t.velo || (pieza.t.clara ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0.05, 0.06, 0.09, 0.32)) : pieza.c.isla
     border.width: pieza.t.pixelado ? Math.max(2, pieza.t.borde) : (pieza.t.altoContraste ? Math.max(1, pieza.t.borde) : 1)
     border.color: (pieza.t.pixelado || pieza.t.altoContraste) ? pieza.c.borde : (pieza.m3.outline || pieza.c.borde)
     Behavior on color { ColorAnimation { duration: 350 } }

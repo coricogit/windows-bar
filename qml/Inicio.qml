@@ -1,4 +1,5 @@
 import QtQuick
+import "Tono.js" as Tono
 
 // Dank Spotlight Launcher v5.0 — Dank Material Edition (barra/inicio.py):
 // Superficie Material 3 Expressive (26 px), buscador en píldora de 48 px con comandos integrados
@@ -23,7 +24,7 @@ FocusScope {
     return Qt.rgba(k.r, k.g, k.b, altoContraste ? 1.0 : Math.max(t.translucida ? 0.90 : 0.97, k.a))
   }
   readonly property color acento: m3.primary || c.acento_grafico || c.acento
-  readonly property color sobreAcento: m3.onPrimary || (Qt.lighter(acento, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF")
+  readonly property color sobreAcento: m3.onPrimary || (Tono.sobre(acento))
   readonly property color pieColor: m3.surfaceLow || (t.clara ? Qt.rgba(0, 0, 0, 0.045) : Qt.rgba(0, 0, 0, 0.24))
   property bool energiaAbierta: false
   property bool abierta: false

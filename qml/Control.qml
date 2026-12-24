@@ -1,4 +1,5 @@
 import QtQuick
+import "Tono.js" as Tono
 
 // El panel de la barra (barra/controles.py y barra/modos.py). Se abre en Rápido (2.3, como los ajustes
 // rápidos de Windows 11): seis botones, las rutinas, el brillo, el volumen y, al pie, la batería del mouse.
@@ -40,8 +41,8 @@ FocusScope {
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property color fondo: { var k = Qt.lighter(c.fondo, 1.0); return Qt.rgba(k.r, k.g, k.b, Math.max(t.translucida ? 0.86 : 0.96, k.a)) }
   readonly property color acento: c.acento_grafico || c.acento
-  readonly property color sobreAcento: Qt.lighter(acento, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
-  function sobre(col) { return Qt.lighter(col, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF" }
+  readonly property color sobreAcento: Tono.sobre(acento)
+  function sobre(col) { return Tono.sobre(col) }
   readonly property var cancion: barra.cancion
   property string rutina: ""          // la rutina de un toque elegida (Jugar, Trabajar, Dormir) o ""
   readonly property var m: modos.estado
@@ -134,7 +135,7 @@ FocusScope {
       text: ins.glifo
       font.family: "Segoe Fluent Icons"
       font.pixelSize: Math.round(ins.lado * 0.5); font.variableAxes: ({ "opsz": (Math.round(ins.lado * 0.5)) >= 20 ? 36 : (Math.round(ins.lado * 0.5)) > 12 ? 10.5 : 8 })
-      color: ins.llena ? (Qt.lighter(ins.marca, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF") : ins.marca
+      color: ins.llena ? (Tono.sobre(ins.marca)) : ins.marca
     }
   }
   // Una tarjeta que se enciende y apaga; con `flecha`, abre su página.
@@ -477,7 +478,7 @@ FocusScope {
     border.color: activeFocus ? raiz.c.texto : (raiz.m3.outlineSubtle || raiz.m3.outline)
     Behavior on radius { enabled: barra.animar; SpringAnimation { spring: 5.0; damping: 0.48; epsilon: 0.3 } }
     Behavior on color { ColorAnimation { duration: 150 } }
-    readonly property color sobre: Qt.lighter(marca, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
+    readonly property color sobre: Tono.sobre(marca)
     activeFocusOnTab: true
     Accessible.role: suave ? Accessible.CheckBox : Accessible.Button
     Accessible.checked: suave && activo

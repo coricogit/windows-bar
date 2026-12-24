@@ -1,4 +1,5 @@
 import QtQuick
+import "Tono.js" as Tono
 
 // Tarjetas de alertas v5.0 — Dank Material Edition (barra/avisos.py):
 // Usadas en Centro de Alertas y DankDash (pestaña Alertas).
@@ -14,7 +15,7 @@ Column {
   property color acento: m3.primary || c.acento
   spacing: 8
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
-  function sobre(col) { return Qt.lighter(col, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF" }
+  function sobre(col) { return Tono.sobre(col) }
   function glifo(a) {
     if (a.icono) return a.icono
     return ({ ok: "\uE73E", error: "\uE783", aviso: "\uE7BA", info: "\uE946" })[a.tipo] || "\uE946"

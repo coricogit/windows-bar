@@ -1,4 +1,5 @@
 import QtQuick
+import "Tono.js" as Tono
 
 Item {
   id: boton
@@ -21,7 +22,7 @@ Item {
   readonly property color acentoK: Qt.lighter(colores.acento_grafico || colores.acento, 1.0)
   readonly property bool lleno: tema.id === "original"
   readonly property color contenedor: lleno ? acentoK : Qt.rgba(acentoK.r, acentoK.g, acentoK.b, 0.28)
-  readonly property color sobreContenedor: lleno ? (acentoK.hslLightness > 0.6 ? "#000000" : "#FFFFFF") : colores.texto
+  readonly property color sobreContenedor: lleno ? (Tono.sobre(acentoK)) : colores.texto
   // Lector de pantalla (WCAG 4.1.2): un botón con nombre, que se pulsa también desde él.
   Accessible.role: Accessible.Button
   Accessible.name: nombre !== "" ? nombre : ayuda !== "" ? ayuda.split(" · ")[0] : et.text

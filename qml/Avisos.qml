@@ -1,4 +1,5 @@
 import QtQuick
+import "Tono.js" as Tono
 
 // Centro de Alertas v5.0 — Dank Material Edition (barra/avisos.py):
 // Superficie Material 3 Expressive (26 px), insignia tonal de campana, contador en píldora,
@@ -15,7 +16,7 @@ FocusScope {
   readonly property real sombraPx: pixelado && !altoContraste ? 4 : 0
   readonly property real radio: pixelado ? 0 : 26
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
-  function sobre(col) { return Qt.lighter(col, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF" }
+  function sobre(col) { return Tono.sobre(col) }
   readonly property color fondo: {
     var base = m3.surface || c.fondo || "#202020"
     var k = Qt.lighter(base, 1.0)

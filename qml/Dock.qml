@@ -1,4 +1,5 @@
 import QtQuick
+import "Tono.js" as Tono
 import BarraTemas
 
 // Dock inferior flotante v3.0 (para Split Studio e Islas Duales).
@@ -95,7 +96,7 @@ Item {
       onWidthChanged: if (root.b) root.b.cristal_movido()
       radius: root.t ? Math.min(root.t.radio || 0, height / 2) : 24
       color: (root.t && root.t.acrilico) ? "transparent"
-             : root.transparente ? (root.t && root.t.clara ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0.05, 0.06, 0.09, 0.32)) : root.c.isla
+             : root.transparente ? root.t.velo || (root.t && root.t.clara ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0.05, 0.06, 0.09, 0.32)) : root.c.isla
       border.width: root.t ? (root.t.pixelado ? Math.max(2, root.t.borde || 2) : 1) : 1
       border.color: (root.t && (root.t.pixelado || root.t.altoContraste)) ? root.c.borde
                     : root.transparente ? Qt.rgba(1, 1, 1, root.t && root.t.clara ? 0.22 : 0.11)
@@ -207,7 +208,7 @@ Item {
             anchors.centerIn: parent
             text: estanteDock.e.n || 0
             font.pixelSize: 9; _opsz: 8; font.bold: true
-            color: Qt.lighter(parent.color, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
+            color: Tono.sobre(parent.color)
           }
         }
       }

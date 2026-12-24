@@ -96,9 +96,9 @@ Item {
       border.width: 0
       gradient: Gradient {
         GradientStop { position: 0; color: !root.continua || (root.t && root.t.acrilico) ? "transparent"
-                                           : root.transparente ? (root.t && root.t.clara ? Qt.rgba(1, 1, 1, 0.36) : Qt.rgba(0.05, 0.06, 0.09, 0.38)) : root.c.fondo2 }
+                                           : root.transparente ? root.t.velo || (root.t && root.t.clara ? Qt.rgba(1, 1, 1, 0.36) : Qt.rgba(0.05, 0.06, 0.09, 0.38)) : root.c.fondo2 }
         GradientStop { position: 1; color: !root.continua || (root.t && root.t.acrilico) ? "transparent"
-                                           : root.transparente ? (root.t && root.t.clara ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0.05, 0.06, 0.09, 0.16)) : root.c.fondo }
+                                           : root.transparente ? root.t.velo || (root.t && root.t.clara ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0.05, 0.06, 0.09, 0.16)) : root.c.fondo }
       }
       Acrilico {
         visible: !!(root.t && root.t.acrilico) && root.continua

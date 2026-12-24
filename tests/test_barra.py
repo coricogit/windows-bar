@@ -2645,5 +2645,56 @@ class PantallaCompleta(unittest.TestCase):
             self.assertTrue(all(self.vistas.values()) and b._animar)
 
 
+class BarraTransparente(unittest.TestCase):
+    """Opacidad 0 % sobre el fondo de verdad. La prueba WCAG se saltaba el texto con contorno, y la píldora
+    del centro tenía letra blanca sobre blanco (1,0:1)."""
+    FONDOS = {"claro": [(0.94, 0.94, 0.96)] * 2, "medio": [(0.5, 0.52, 0.55)] * 2, "oscuro": [(0.07, 0.09, 0.15)] * 2,
+              "mixto": [(0.04, 0.05, 0.1), (0.95, 0.95, 0.97)]}
+
+    def test_texto_y_marcas_en_todos_los_temas(self):
+        from barra.temas import rgb, contraste, _mezcla
+        for ident, t0 in temas.cargar((temas.RAIZ,)).items():
+            for nombre, detras in self.FONDOS.items():
+                medio = sum(temas.brillo(x) for x in detras) / 2
+                base = temas.con_windows_y_opacidad(t0, (False, "", ""), "dock", 0, medio)
+                for pieza in (temas.con_barra_superior(base, islas=True), temas.con_dock_dual(base)):
+                    t = temas.con_velo(temas.con_accesible(temas.con_claros(pieza), detras), detras)
+                    v = rgb(t["velo"])
+                    fondos = [_mezcla(d, v[:3], v[3]) for d in detras]
+                    # Lo que ve cada pieza: el centro usa «colores»; los lados, también «coloresClaros» (Grupo.qml).
+                    for c in (t["colores"], {**t["colores"], **(t["coloresClaros"] if t["clara"] else {})}):
+                        for k, minimo in (("texto", 4.5), ("tenue", 4.5), ("acento", 4.5), ("acento_grafico", 3)):
+                            peor = min(contraste(rgb(c[k])[:3], f) for f in fondos)
+                            self.assertGreaterEqual(peor, minimo - 0.02, (ident, nombre, k, c[k], t["velo"]))
+
+    def test_el_velo_no_tapa_mas_de_la_cuenta(self):
+        t0 = temas.cargar((temas.RAIZ,))["original"]
+        for nombre, clara in (("claro", True), ("oscuro", False)):
+            d = self.FONDOS[nombre]
+            t = temas.con_windows_y_opacidad(t0, (False, "", ""), "dock", 0, temas.brillo(d[0]))
+            t = temas.con_velo(temas.con_accesible(temas.con_claros(t), d), d)
+            self.assertAlmostEqual(temas.rgb(t["velo"])[3], temas.VELO_MINIMO[clara], delta=0.01)
+
+    def test_texto_sobre_insignias(self):
+        from PySide6.QtQml import QQmlEngine, QQmlComponent
+        from PySide6.QtCore import QUrl
+        from PySide6.QtWidgets import QApplication
+        app = QApplication.instance() or QApplication([])         # noqa: F841
+        motor, raiz = QQmlEngine(), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        c = QQmlComponent(motor)
+        c.setData(b'import QtQuick\nimport "Tono.js" as Tono\nQtObject { property string a: Tono.sobre("#E8912D")\n'
+                  b'property string b: Tono.sobre("#004E96") }', QUrl.fromLocalFile(os.path.join(raiz, "qml", "x.qml")))
+        o = c.create()
+        self.assertIsNotNone(o, c.errorString())
+        self.assertEqual((o.property("a"), o.property("b")), ("#000000", "#FFFFFF"))
+
+    def test_botones_con_accion_para_el_lector(self):
+        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for archivo in ("Modulo.qml", "IslaDinamica.qml", "Tarea.qml", "Boton.qml"):
+            with open(os.path.join(raiz, "qml", archivo), encoding="utf-8") as f:
+                s = f.read()
+            self.assertLessEqual(s.count("Accessible.Button"), s.count("Accessible.onPressAction"), archivo)
+
+
 if __name__ == "__main__":
     unittest.main()

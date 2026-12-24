@@ -730,7 +730,10 @@ class Barra(QObject):
         if t["translucida"] and not self.ajustes["esconder"] and self._pix_fondo:
             acrilico = bool(self.ajustes["acrilico"] and 0 < self._opacidad() < 100)
             detras = temas.fondo_detras(self._pix_suave if acrilico else self._pix_fondo, lado)
-        t = temas.con_alto_contraste(t, self._contraste) if self._contraste else temas.con_accesible(t, detras)
+        if self._contraste:
+            t = temas.con_alto_contraste(t, self._contraste)
+        else:
+            t = temas.con_velo(temas.con_accesible(temas.con_claros(t), detras), detras)
         if not t["clara"] and temas.luz(temas.rgb(t["colores"]["texto"])) < 0.2:
             t = {**t, "clara": True}
         return self._con_retoques(t)

@@ -1,4 +1,5 @@
 import QtQuick
+import "Tono.js" as Tono
 
 // Tarjeta de alerta flotante v5.0 — Dank Material Edition:
 // Píldora tonal Material 3 Expressive (24 px) bajo la Isla Dinámica sin quitar foco.
@@ -35,7 +36,7 @@ Item {
     return Qt.rgba(k.r, k.g, k.b, altoContraste ? 1.0 : Math.max(t && t.translucida ? 0.92 : 0.98, k.a))
   }
   function velo(al) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, al) }
-  function sobre(col) { return Qt.lighter(col, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF" }
+  function sobre(col) { return Tono.sobre(col) }
 
   width: 388
   height: Math.max(82, cuerpoCol.implicitHeight + 32)

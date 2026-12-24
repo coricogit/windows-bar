@@ -694,6 +694,51 @@ def ajustar(color, fondos, minimo):
     return _hex(*mejor[0], r[3]) if mejor else color
 
 
+# El velo de la barra «Transparente» (0 %): blanco o casi negro, y cuánto tapa como poco.
+VELO_CLARO, VELO_OSCURO = (1.0, 1.0, 1.0), (0.05, 0.06, 0.09)
+VELO_MINIMO, VELO_MAXIMO = {True: 0.28, False: 0.32}, 0.9
+ADORNO_CLARO = 0.28       # el paisaje (siluetas oscuras) bajo iconos oscuros, en una barra transparente y clara
+
+
+def con_claros(t):
+    """Sobre un fondo claro, los colores oscuros del tema, para toda la barra. Antes solo los ponía
+    Grupo.qml: la píldora del centro, el dock y los tonos m3 seguían con letra blanca sobre blanco."""
+    if not t.get("clara") or not t["coloresClaros"]:
+        return t
+    return {**t, "colores": {**t["colores"], **t["coloresClaros"]}}
+
+
+def con_velo(t, detras=None):
+    """Transparente (0 %): el velo más fino con el que el texto llega a 4,5:1 sobre lo más oscuro y lo más
+    claro que hay detrás. Con un fondo liso se queda en el de siempre; solo tapa más si hace falta.
+    Sin saber lo de detrás (`detras` None), el de siempre: el contorno del texto ayuda."""
+    if t.get("opacidad") != 0 or t.get("altoContraste"):
+        return t
+    # Un tema claro de por sí (Sakura de día) sobre un fondo oscuro: su letra es oscura, así que el velo, claro.
+    clara = bool(t.get("clara")) or luz(rgb(t["colores"]["texto"])) < 0.2
+    base, a = VELO_CLARO if clara else VELO_OSCURO, VELO_MINIMO[clara]
+    texto = rgb(t["colores"]["texto"])[:3]
+    while detras and a < VELO_MAXIMO and min(contraste(texto, _mezcla(d, base, a)) for d in detras) < TEXTO + 0.1:
+        a = min(VELO_MAXIMO, a + 0.02)
+    c = {**t["colores"]}
+    fondos = [_mezcla(d, base, a) for d in detras or []]
+    if fondos:
+        c["tenue"] = ajustar(c["tenue"], fondos, TEXTO)
+        c["acento_grafico"] = ajustar(c["acento"], fondos, GRAFICO)
+        c["acento"] = ajustar(c["acento"], fondos, TEXTO)
+        for k in ("acento2", "alerta", "medidor1", "medidor2", "medidor3"):
+            if c.get(k):
+                c[k] = ajustar(c[k], fondos, GRAFICO)
+    # Estos ya van medidos: que Grupo.qml no los cambie otra vez por los del tema.
+    claros = {**t["coloresClaros"], **{k: c[k] for k in t["coloresClaros"] if k in c}} if clara else t["coloresClaros"]
+    if claros.get("acento") and c.get("acento_grafico"):
+        claros = {**claros, "acento_grafico": c["acento_grafico"] if clara else claros["acento"]}
+    out = {**t, "colores": c, "coloresClaros": claros, "clara": clara, "velo": _hex(*base, a),
+           "adorno": min(t["adorno"], ADORNO_CLARO) if clara else t["adorno"]}
+    out["m3"] = tonos_m3(out)
+    return out
+
+
 def con_accesible(t, detras=None):
     """Los colores del tema con el contraste que pide WCAG 2.1 AA (ver arriba). El texto
     con contorno (barra casi transparente) ya se lee por su contorno: ese no se toca.
@@ -806,7 +851,7 @@ def tonos_m3(t):
         "onTertiaryCont": ajustar(_hex(*ter), [ter_cont], TEXTO),
         "error": _hex(*err), "onError": _sobre_rgb(err), "errorCont": _hex(*err_cont),
         "onErrorCont": ajustar(_hex(*err), [err_cont], TEXTO),
-        "onSurface": c["texto"], "onSurfaceVar": c["tenue"],
+        "onSurface": ajustar(c["texto"], [surf, s_highest], TEXTO), "onSurfaceVar": ajustar(c["tenue"], [surf, s_highest], TEXTO),
         "outline": outline, "outlineSubtle": outline_subtle, "spec": spec,
     }
 

@@ -67,7 +67,7 @@ Item {
   readonly property color fondoPildora: {
     if (altoContraste) return c.fondo
     if (dashAbierto) return m3.primaryCont
-    if (transparente) return clara ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0.05, 0.06, 0.09, 0.32)
+    if (transparente) return t.velo ? t.velo : clara ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(0.05, 0.06, 0.09, 0.32)
     if (esIslas) return c.isla
     return m3.surfaceMed || m3.surface || c.isla      // sobre la barra de una pieza: un tono más, para que se despegue
   }
@@ -230,9 +230,10 @@ Item {
           Repeater {
             model: [["pausa", isla.sonando ? "\uE769" : "\uE768", "Pausa o seguir"], ["siguiente", "\uE893", "Siguiente"]]
             Rectangle {
-              width: 22; height: 22; radius: isla.pixelado ? 0 : 11
+              width: 24; height: 24; radius: isla.pixelado ? 0 : 12      // 24 px: el mínimo de WCAG 2.5.8
               color: zq.containsMouse ? isla.velo(0.20) : "transparent"
               Accessible.role: Accessible.Button; Accessible.name: modelData[2]
+              Accessible.onPressAction: if (isla.b) isla.b.accion(modelData[0])
               Texto { anchors.centerIn: parent; text: modelData[1]; font.family: "Segoe Fluent Icons"; font.pixelSize: 10; _opsz: 8; font.bold: false; color: isla.c.texto }
               MouseArea { id: zq; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (isla.b) isla.b.accion(modelData[0]) }
             }
@@ -303,7 +304,9 @@ Item {
         Rectangle {
           visible: sobreIsla.hovered
           anchors.verticalCenter: parent.verticalCenter
-          width: 20; height: 20; radius: isla.pixelado ? 0 : 10
+          width: 24; height: 24; radius: isla.pixelado ? 0 : 12
+          Accessible.role: Accessible.Button; Accessible.name: "Cerrar aviso"
+          Accessible.onPressAction: if (isla.b) isla.b.cerrar_aviso_reloj()
           color: zCerrarIsla.containsMouse ? isla.velo(0.22) : "transparent"
           Texto { anchors.centerIn: parent; text: "\uE711"; font.family: "Segoe Fluent Icons"; font.pixelSize: 9; _opsz: 8; font.bold: false; color: isla.c.tenue }
           MouseArea { id: zCerrarIsla; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (isla.b) isla.b.cerrar_aviso_reloj() }
@@ -311,7 +314,7 @@ Item {
       }
 
       Accessible.role: isla.hayAviso ? Accessible.AlertMessage : Accessible.Button
-      Accessible.name: isla.hayAviso ? (isla.aviso.titulo || "Alerta") : "DankDash: reloj, música y calendario"
+      Accessible.name: isla.hayAviso ? (isla.aviso.titulo || "Alerta") : Qt.formatTime(isla.ahora, "HH:mm") + ", " + isla.ahora.toLocaleDateString(Qt.locale(), "dddd d MMMM") + ". Abrir calendario y música"
       Accessible.onPressAction: isla.hayAviso ? (isla.b && isla.b.pulsar_aviso_reloj(-1)) : isla.abrirDash()
 
       MouseArea {
@@ -358,6 +361,9 @@ Item {
     border.color: isla.satelite && (isla.satelite.tono === "aviso" || isla.satelite.tono === "alerta")
                   ? isla.tinta(isla.satelite.tono) : isla.bordePildora
     clip: true
+    Accessible.role: Accessible.Button
+    Accessible.name: isla.satelite ? (isla.satelite.texto || "Otra actividad") : ""
+    Accessible.onPressAction: isla.abrirPanel()
 
     Row {
       id: filaSatelite

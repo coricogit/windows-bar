@@ -1,4 +1,5 @@
 import QtQuick
+import "Tono.js" as Tono
 
 // Un módulo de la barra, por su nombre.
 Loader {
@@ -82,7 +83,7 @@ Loader {
             width: act ? 24 : 8
             height: 8
             radius: mod.tema.pixelado ? 0 : 4
-            color: act ? (mod.c.acento_grafico || mod.c.acento) : mod.velo(0.32)
+            color: act ? (mod.c.acento_grafico || mod.c.acento) : mod.velo(0.55)      // 3:1 (WCAG 1.4.11)
             Behavior on width { enabled: barra.animar; SpringAnimation { spring: 5.0; damping: 0.46; epsilon: 0.3 } }
             Behavior on color { enabled: barra.animar; ColorAnimation { duration: 200 } }
           }
@@ -687,7 +688,7 @@ Loader {
             text: estanteBoton.e.n || 0
             font.pixelSize: 9; font.variableAxes: ({ "opsz": 8 })
             font.bold: true
-            color: Qt.lighter(parent.color, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
+            color: Tono.sobre(parent.color)
           }
         }
         Aviso { texto: (estanteBoton.e.n ? "Estante: " + estanteBoton.e.n + " cosas" : "Suelta aquí para dejarlo en el estante") + " · Clic: abrir"; fuente: ze }
@@ -1333,7 +1334,7 @@ Loader {
               text: modelData
               font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 })
               font.bold: true
-              color: index === 0 ? (Qt.lighter(vivo.marca, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF") : mod.c.texto
+              color: index === 0 ? (Tono.sobre(vivo.marca)) : mod.c.texto
             }
             MouseArea { id: za; anchors.fill: parent; hoverEnabled: true; onClicked: barra.pulsar_aviso_reloj(index) }
           }
@@ -1469,7 +1470,7 @@ Loader {
                                               ? (/ddd/.test(formatoFecha) ? "ddd · MMMM" : "MMMM yyyy") : formatoFecha
       readonly property string letra: estilo === "windows" ? "Segoe UI Variable Text" : mod.tema.fuente
       readonly property color acento: mod.c.acento
-      readonly property color tinta: estilo === "pastilla" ? (acento.hslLightness > 0.6 ? "#000000" : "#FFFFFF") : mod.c.texto
+      readonly property color tinta: estilo === "pastilla" ? (Tono.sobre(acento)) : mod.c.texto
       // En vertical, un texto de dos líneas; en horizontal, la hora grande y en negrita
       // y la fecha debajo (o al lado), las dos a la medida del alto de la barra.
       readonly property real f: Math.max(0.8, Math.min(1.4, mod.alto / 46))
@@ -1714,7 +1715,7 @@ Loader {
           id: numSinVer
           anchors.centerIn: parent
           text: sinVer.n > 9 ? "9+" : sinVer.n
-          color: Qt.lighter(sinVer.color, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
+          color: Tono.sobre(sinVer.color)
           font.family: "Segoe UI Variable Text"; font.pixelSize: 9; font.variableAxes: ({ "opsz": 8 }); font.bold: true
         }
         MouseArea {
@@ -1784,7 +1785,7 @@ Loader {
             id: tAl
             anchors.centerIn: parent
             text: botonAlertas.n > 9 ? "9+" : botonAlertas.n
-            color: Qt.lighter(parent.color, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF"
+            color: Tono.sobre(parent.color)
             font.family: "Segoe UI Variable Text"; font.pixelSize: 9; font.variableAxes: ({ "opsz": 8 }); font.bold: true
           }
         }
@@ -1823,6 +1824,7 @@ Loader {
       }
       Aviso { texto: "Ajustes de Windows Bar"; fuente: zAjSup; ladoForzado: "arriba" }
       Accessible.role: Accessible.Button; Accessible.name: "Ajustes de Windows Bar"
+      Accessible.onPressAction: barra.menu()
       MouseArea { id: zAjSup; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: barra.menu() }
     }
     // Junto al reloj, después de él (como en Núcleo Bar): el modo activo, el Turbo con lo que le queda y la
@@ -1859,6 +1861,7 @@ Loader {
               width: filaE.implicitWidth + 20; height: capsulaEtq.height
               Accessible.role: Accessible.Button
               Accessible.name: modelData.texto + (modelData.auto ? ", automático" : "") + ". Pulsar para abrir el centro de mando"
+              Accessible.onPressAction: { var p = etq.mapToGlobal(etq.width / 2, etq.height / 2); barra.abrir_centro(p.x, p.y, "modos") }
               Rectangle {      // la raya entre una y otra
                 visible: index > 0
                 x: 0; anchors.verticalCenter: parent.verticalCenter

@@ -1,4 +1,5 @@
 import QtQuick
+import "Tono.js" as Tono
 
 // Iconos ocultos de la bandeja v4.0 Fluent Studio (barra/bandeja.py):
 // Cuadrícula limpia de 4 columnas con chincheta al pasar el ratón, navegación segura por teclado
@@ -121,7 +122,7 @@ FocusScope {
           Accessible.role: Accessible.Button; Accessible.name: "Dejar " + modelData.tip + " a la vista"
           Text {
             anchors.centerIn: parent; text: "\uE718"; font.family: "Segoe Fluent Icons"; font.pixelSize: 9; font.variableAxes: ({ "opsz": 8 })
-            color: zch.containsMouse ? (Qt.lighter(raiz.acento, 1.0).hslLightness > 0.6 ? "#000000" : "#FFFFFF") : raiz.c.texto
+            color: zch.containsMouse ? (Tono.sobre(raiz.acento)) : raiz.c.texto
           }
           MouseArea {
             id: zch; anchors.fill: parent; anchors.margins: -2; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
