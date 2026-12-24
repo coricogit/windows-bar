@@ -3184,7 +3184,7 @@ class Barra(QObject):
 
         es_dual, omarchy = self._es_dual(), self._es_omarchy()
         n_pantallas = len({p.pantalla for p in self.paneles if p.pantalla})
-        apariencia_ = [{"titulo": "Tema", "tipo": "imagenes", "columnas": 3, "glifo": "\uE790", "ayuda": "Los 7 temas Dank Material Edition para barras, Isla, DankDash y paneles",
+        apariencia_ = [{"titulo": "Tema", "tipo": "imagenes", "columnas": 3, "glifo": "\uE790", "ayuda": "Los colores de la barra, los menús y los avisos",
                         "opciones": [op(x["nombre"], k == el, lambda k=k: self.elegir(k), [["tema", k]], proporcion=PROPORCION_TEMA,
                                         provisional=QUrl.fromLocalFile(os.path.join(x["carpeta"], "miniatura.png")).toString())
                                      for k, x in self.temas.items()]},

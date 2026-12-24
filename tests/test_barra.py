@@ -83,7 +83,7 @@ class Bandeja(unittest.TestCase):
 class Temas(unittest.TestCase):
     def test_los_que_hay(self):
         ts = list(temas.cargar((temas.RAIZ,)))
-        self.assertEqual(sorted(ts), ["aurora", "bosque", "minimo", "original", "pixel", "sakura", "tokyo"])
+        self.assertEqual(sorted(ts), ["aurora", "bosque", "catppuccin", "gruvbox", "minimo", "nord", "original", "pixel", "sakura", "tokyo"])
 
     def test_caben_y_tienen_colores(self):
         for ident, t in temas.cargar().items():

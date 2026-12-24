@@ -1,7 +1,7 @@
 # Windows Bar
 
 Un dock para Windows 11 que reemplaza a la barra de tareas: flota en el centro de la pantalla, con tus programas, la
-bandeja y la hora, y un panel con el volumen de cada programa, Wi-Fi, modos y pomodoro. Lleva siete temas, entre ellos uno
+bandeja y la hora, y un panel con el volumen de cada programa, Wi-Fi, modos y pomodoro. Lleva diez temas, entre ellos uno
 igual que Windows 11, con transparencia regulable y una isla dinámica con lo que está en marcha. Sigue el modo claro u
 oscuro de Windows, su color de acento, el alto contraste, las animaciones y el tamaño del texto. Reemplaza a la de
 Windows sin cambiar archivos del sistema ni inyectar código: solo la oculta mientras está abierta.

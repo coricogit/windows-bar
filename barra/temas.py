@@ -609,6 +609,9 @@ COLORES_OMARCHY = {
     "aurora": ("#0D1424", "#E0ECFF", "#5EEAD4", "#A5ADFF", "#FF8FA3"),
     "bosque": ("#161F17", "#F2F0E4", "#A3D977", "#E8B86D", "#F28B66"),
     "sakura": ("#FAF0F4", "#3E1D2B", "#B52F56", "#8E52A8", "#B3261E"),
+    "gruvbox": ("#282828", "#D4BE98", "#7DAEA3", "#D8A657", "#EA8A82"),
+    "catppuccin": ("#1E1E2E", "#CDD6F4", "#89B4FA", "#F5C2E7", "#F38BA8"),
+    "nord": ("#2E3440", "#D8DEE9", "#88C0D0", "#EBCB8B", "#E39AA1"),
     "pixel": ("#211A3D", "#FFF6DC", "#FFD23F", "#63E6BE", "#FF8FA3"),
 }
 
