@@ -13,7 +13,7 @@ FocusScope {
   readonly property var m3: (t && t.m3) ? t.m3 : ({})
   readonly property bool pixelado: !!(t && t.pixelado)
   readonly property bool altoContraste: !!(t && t.altoContraste)
-  readonly property real sombraPx: pixelado && !altoContraste ? 4 : 0
+  readonly property real sombraPx: pixelado && !altoContraste && !(t && t.omarchy) ? 4 : 0
   readonly property real radio: pixelado ? 0 : 26
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   function sobre(col) { return Tono.sobre(col) }

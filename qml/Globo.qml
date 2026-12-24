@@ -13,7 +13,7 @@ Item {
   readonly property var cancion: b ? (b.cancion || ({})) : ({})
   readonly property bool pixelado: !!(t && t.pixelado)
   readonly property bool altoContraste: !!(t && t.altoContraste)
-  readonly property real sombraPx: pixelado && !altoContraste ? 4 : 0
+  readonly property real sombraPx: pixelado && !altoContraste && !(t && t.omarchy) ? 4 : 0
   readonly property real radio: pixelado ? 0 : 12
   function velo(a) { var k = Qt.lighter(c.texto, 1.0); return Qt.rgba(k.r, k.g, k.b, a) }
   readonly property color fondo: { var k = Qt.lighter(c.fondo || "#202020", 1.0); return Qt.rgba(k.r, k.g, k.b, 1) }
@@ -79,7 +79,7 @@ Item {
           source: raiz.cancion.portada || ""
           sourceSize: Qt.size(Math.round(40 * Screen.devicePixelRatio), Math.round(40 * Screen.devicePixelRatio))
           fillMode: Image.PreserveAspectCrop
-          smooth: !raiz.pixelado
+          smooth: !raiz.pixelado || !!raiz.t.omarchy
         }
         Texto {
           visible: !portada.visible

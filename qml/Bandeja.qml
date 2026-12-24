@@ -13,7 +13,7 @@ FocusScope {
   readonly property var iconos: b ? (b.bandejaOculta || []) : []
   readonly property bool pixelado: !!(t && t.pixelado)
   readonly property bool altoContraste: !!(t && t.altoContraste)
-  readonly property real sombraPx: pixelado && !altoContraste ? 4 : 0
+  readonly property real sombraPx: pixelado && !altoContraste && !(t && t.omarchy) ? 4 : 0
   readonly property real radio: pixelado ? 0 : 12
   readonly property real r2: pixelado ? 0 : 8
   function pil(h) { return r2 }
@@ -97,7 +97,7 @@ FocusScope {
           width: lado; height: lado
           sourceSize: programa ? Qt.size(Math.round(20 * dpr), Math.round(20 * dpr)) : undefined
           source: programa ? modelData.programa : modelData.icono === "" ? "" : modelData.icono + (raiz.t.estiloBandeja || "")
-          smooth: !raiz.pixelado; mipmap: !raiz.pixelado
+          smooth: !raiz.pixelado || !!raiz.t.omarchy; mipmap: !raiz.pixelado || !!raiz.t.omarchy
           cache: false
           scale: celda.encima ? 1.08 : 1
           Behavior on scale { enabled: !!raiz.b && raiz.b.animar; NumberAnimation { duration: 100 } }

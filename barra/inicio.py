@@ -131,6 +131,27 @@ class Inicio(QObject):
         self.resultadosCambio.emit()
 
     apps = Property("QVariantList", lambda self: [{"nombre": a["nombre"], "icono": a.get("icono", "")} for a in self._apps], notify=cambio)
+    # Omarchy (qml/InicioOmarchy.qml): todos los programas; el icono de cada uno, cuando sale su fila.
+    todas_apps = Property("QVariantList", lambda self: sorted(({"id": a["id"], "nombre": a["nombre"]} for a in self.barra._apps_lista),
+                                                              key=lambda a: a["nombre"].lower()), notify=cambio)
+
+    @Slot(str, result=str)
+    def icono_app(self, ident):
+        try:
+            nombre = self.barra.almacen.de_app(ident)
+            return self.barra.almacen.url(nombre) if nombre else ""
+        except Exception:
+            return ""
+
+    @Slot(str)
+    def abrir_app(self, ident):
+        self.barra.cerrar_inicio()
+        try:
+            os.startfile(TIENDA + ident)
+            self.barra._usado({"tipo": "app", "id": ident})
+        except OSError:
+            registro.fallo("inicio: abrir " + ident)
+
     archivos = Property("QVariantList", lambda self: self._recientes, notify=cambio)
     espacios = Property("QVariantList", lambda self: [{"nombre": e["nombre"], "n": len(e.get("programas", []))}
                                                       for e in self.barra.ajustes.get("espacios", [])][:4], notify=cambio)

@@ -85,7 +85,9 @@ FORMATOS = {"dock": "Dock"}
 DISPOSICIONES = {"dual_islas": "Píldoras DMS (3 islas + Dock)",
                  "dual_frame": "Frame Conectado DMS + Dock",
                  "dual": "Barra Continua + Dock",
-                 "clasico": "Dock clásico (una barra)"}
+                 "clasico": "Dock clásico (una barra)",
+                 "omarchy": "Omarchy (barra fina con programas)"}
+OMARCHY = "omarchy"
 ALTO_SUPERIOR = 40
 ALTO_SUPERIOR_ISLAS = 42
 MARGEN_SUPERIOR_ISLAS = 6
@@ -429,7 +431,7 @@ def forma_menus(t, modo):
         pref = 1
     else:
         pref = 3 if t["radio"] <= 6 else 2
-    return pref, max(4, t["margen"])
+    return pref, 10 if t.get("omarchy") else max(4, t["margen"])
 
 
 RETIRADOS = ("claudito", "musica", "temas")
@@ -590,6 +592,73 @@ def con_dock_dual(t, lupa="normal"):
         "separar": False,
         "modulos": {"izquierda": [], "centro": [["inicio", "tareas"]], "derecha": []},
     }
+
+
+# ----- estilo Omarchy (Disposición «Omarchy») -------------------------------
+# Una barra fina arriba, de lado a lado, con los programas dentro: colores planos, esquinas rectas, borde de
+# 2 px del acento en los menús y letra monoespaciada (JetBrains Mono, en barra/fuentes). La dibuja
+# qml/BarraOmarchy.qml; los menús salen rectos porque el tema va como «pixelado», sin la sombra dura de Píxel.
+FUENTE_OMARCHY = "JetBrains Mono"
+CARPETA_FUENTES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fuentes")
+ALTO_OMARCHY = 32
+# fondo, texto, acento, segundo acento y alerta de cada tema, planos. Los que no están (los tuyos) y Original,
+# que sigue el modo claro u oscuro de Windows, usan los suyos sin transparencia.
+COLORES_OMARCHY = {
+    "tokyo": ("#1A1B26", "#C0CAF5", "#7AA2F7", "#BB9AF7", "#F7768E"),
+    "minimo": ("#121212", "#EAEAEA", "#EAEAEA", "#A8A8A8", "#FF8A8A"),
+    "aurora": ("#0D1424", "#E0ECFF", "#5EEAD4", "#A5ADFF", "#FF8FA3"),
+    "bosque": ("#161F17", "#F2F0E4", "#A3D977", "#E8B86D", "#F28B66"),
+    "sakura": ("#FAF0F4", "#3E1D2B", "#B52F56", "#8E52A8", "#B3261E"),
+    "pixel": ("#211A3D", "#FFF6DC", "#FFD23F", "#63E6BE", "#FF8FA3"),
+}
+
+
+def cargar_fuentes():
+    """Registra la letra de la barra Omarchy (sin instalarla en Windows)."""
+    from PySide6.QtGui import QFontDatabase
+    for n in ("JetBrainsMono-Regular.ttf", "JetBrainsMono-Bold.ttf"):
+        QFontDatabase.addApplicationFont(os.path.join(CARPETA_FUENTES, n))
+
+
+def con_omarchy(t, vista=True, sistema=True, tiempo=True):
+    """El tema con la forma de la barra Omarchy. El contraste va después (con_accesible)."""
+    c = dict(t["colores"])
+    if t.get("clara"):
+        c.update(t["coloresClaros"])
+    if t.get("id") in COLORES_OMARCHY:
+        c["fondo"], c["texto"], c["acento"], c["acento2"], c["alerta"] = COLORES_OMARCHY[t["id"]]
+        for k in ("medidor1", "medidor2", "medidor3", "cava1", "cava2"):
+            c[k] = c["acento"]
+    fondo, texto = rgb(c["fondo"])[:3], rgb(c["texto"])[:3]
+    plano = _hex(*fondo)
+    c.update(fondo=plano, fondo2=plano, isla=plano, fondoBandeja="transparent", borde=c["acento"],
+             tenue=_hex(*_mezcla(fondo, texto, 0.74)), encima=_hex(*_mezcla(fondo, texto, 0.1)))
+    grupos = [["inicio"]] + ([["vista"]] if vista else []) + [["tareas"]]
+    return {**t, "colores": c, "coloresClaros": {}, "logoClaros": [], "omarchy": True, "pixelado": True,
+            "fuente": FUENTE_OMARCHY, "tamano": 13, "negrita": False, "clara": luz(texto) < 0.2,
+            "translucida": False, "opacidad": 100, "vidrio": False, "adapta": False, "contorno": False,
+            "fondoUrl": "", "dentro": False, "adorno": 0, "lado": "arriba", "vertical": False, "forma": "completa",
+            "unica": False, "dock": False, "maqueta": False, "esDockDual": False, "esSuperior": True,
+            "islasSuperior": False, "frameSuperior": False, "compacto": True, "centrado": False, "corchetes": False,
+            "indicador": "linea", "alto": ALTO_OMARCHY, "margen": 0, "radio": 0, "radioBoton": 0, "borde": 0,
+            "relleno": 6, "aire": 0, "separacion": 0, "icono": 18, "lupa": 0.0,
+            "conVista": vista, "conSistema": sistema, "conTiempo": tiempo,
+            "logo": {**t["logo"], "colores": ["acento"], "fuera": 0, "dentro": 0, "lados": 0, "hueco": 2.67,
+                     "opacidad": 1, "contorno": False, "filo": "", "bisel": False},
+            "modulos": {"izquierda": grupos, "centro": [["reloj"]], "derecha": [["bandeja", "volumen"]]}}
+
+
+def con_borde_omarchy(t):
+    """Tras ajustar el contraste: el borde de los menús, del acento que se ve, y los tonos con él."""
+    if t.get("altoContraste"):
+        return t
+    c = dict(t["colores"], borde=t["colores"]["acento_grafico"])
+    bases = [rgb(c["fondo"])[:3], rgb(c["encima"])[:3]]        # en los menús van también sobre la fila elegida
+    for k in ("texto", "tenue", "acento", "alerta"):
+        c[k] = ajustar(c[k], bases, TEXTO)
+    out = {**t, "colores": c}
+    out["m3"] = {**tonos_m3(out), "outlineSubtle": out["colores"]["encima"]}
+    return out
 
 
 # El icono de Windows de siempre (Barra → «Logo de Windows»): los cuatro paneles azules, igual en todos los temas.

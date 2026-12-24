@@ -683,6 +683,31 @@ class Barra(QObject):
     def _es_dual(self):
         return self.ajustes.get("disposicion", "dual") in ("dual", "dual_islas", "dual_frame")
 
+    def _es_omarchy(self):
+        """La barra fina de estilo Omarchy (qml/BarraOmarchy.qml). En la barra de mentira de Ajustes, solo cuando
+        la está pintando barra/menu.py (pintar), que tiene un panel para ella."""
+        return self.ajustes.get("disposicion") == temas.OMARCHY and (not self.vista or self.vista_omarchy)
+
+    vista_omarchy = False
+
+    def panel_omarchy(self):
+        """En el estudio: su panel, aparte del de siempre (es otro QML)."""
+        if self._panel_omarchy is None:
+            self._panel_omarchy = Panel(self, None, True)
+            self._panel_omarchy.view.setGeometry(-6000, -6000, 1920, self.alto())
+            self._panel_omarchy.view.show()
+        return self._panel_omarchy
+
+    _panel_omarchy = None
+
+    def _tipo_paneles(self):
+        """Qué ventanas hacen falta: si cambia, hay que rehacerlas (crear_paneles)."""
+        return "omarchy" if self._es_omarchy() else "dual" if self._es_dual() else "clasico"
+
+    def lado(self):
+        """El borde de la barra única: el elegido o, con Omarchy, siempre arriba."""
+        return "arriba" if self._es_omarchy() else self.ajustes["posicion"]
+
     def _clave_tema(self):
         a = self.ajustes
         return (id(self.temas), self._elegido, self._momento, self._concentrado, self._tono_fondo, self._centrado,
@@ -705,12 +730,12 @@ class Barra(QObject):
         self._tema_cache = (clave, t)
         return t
 
-    def _calcular_base_dual(self, lado):
+    def _calcular_base_dual(self, lado, opaco=False):
         t = self.temas[self._elegido]
         if t["dinamico"]:
             t = {**t, "colores": {**t["colores"], **self._camaleon}}
         t = temas.con_momento(t, self._momento_dibujo())
-        op = self._opacidad()
+        op = 100 if opaco else self._opacidad()
         if op < 100 and not t["translucida"]:
             t = {**t, "translucida": True}
         detras = temas.brillo_de_lado(self._pix_fondo, lado) if t["translucida"] else 0
@@ -766,7 +791,19 @@ class Barra(QObject):
         self._tema_dock_cache = (clave, t)
         return t
 
+    def _calcular_omarchy(self):
+        a = self.ajustes
+        t = self._calcular_base_dual("arriba", opaco=True)
+        t = temas.con_omarchy(t, vista=a["vista_tareas"], sistema=a["sistema"] and not self._concentrado,
+                              tiempo=a["widgets"] and not self._concentrado)
+        if a["acento_fondo"] and self._tono_fondo and not self._contraste:
+            t = temas.con_acento_fondo(t, self._camaleon)
+        t = temas.con_alto_contraste(t, self._contraste) if self._contraste else temas.con_borde_omarchy(temas.con_accesible(t))
+        return {**self._con_retoques(temas.con_lineas(t)), "prisma": False}
+
     def _calcular_tema(self):
+        if self._es_omarchy():
+            return self._calcular_omarchy()
         t = self.temas[self._elegido]
         if t["dinamico"]:
             t = {**t, "colores": {**t["colores"], **self._camaleon}}
@@ -974,7 +1011,7 @@ class Barra(QObject):
         de ese panel de Windows, o None si allí la barra no está a un lado."""
         if self._es_dual():
             return None
-        lado = self.ajustes["posicion"]
+        lado = self.lado()
         if lado not in ("izquierda", "derecha"):
             return None
         cx, cy = (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2
@@ -1015,11 +1052,12 @@ class Barra(QObject):
         pos = QCursor.pos()
         g = (QGuiApplication.screenAt(pos) or self.app.primaryScreen()).geometry().getRect()
         lado = sitio.mas_cerca((pos.x(), pos.y()), g)
-        if lado != self.ajustes["posicion"]:
+        if not self._es_omarchy() and lado != self.ajustes["posicion"]:
             QTimer.singleShot(0, lambda: self._set_posicion(lado))
 
     def alto(self):
-        return temas.alto_total(self._get_tema())
+        n = temas.alto_total(self._get_tema())
+        return round(n * self._escala) if self._es_omarchy() else n
 
     def alto_superior(self):
         # Crece con el «Tamaño del texto» de Windows (BarraSuperior.qml: esc), como pide WCAG 1.4.4.
@@ -1464,7 +1502,7 @@ class Barra(QObject):
         todas_plenas = bool(self.paneles) and all(p.pantalla_real() in self._plena for p in self.paneles)
         bloqueado = (not self.ajustes["isla"] or todas_plenas or not self.paneles
                      or (self._concentrado and not aviso.get("importante")))
-        al_reloj = self._es_dual() or (self.ajustes["reloj_vivo"] and self.ajustes["posicion"] not in sitio.VERTICALES) or self._es_isla()
+        al_reloj = self._es_dual() or (self.ajustes["reloj_vivo"] and self.lado() not in sitio.VERTICALES) or self._es_isla()
         # Lo que no se ve (modo juego en todos los monitores, concentración...) o va a la isla queda «sin ver» hasta que lo mires.
         ident = self._apuntar_aviso(aviso, visto=not bloqueado and not al_reloj)
         if bloqueado or self.vista:
@@ -1514,14 +1552,14 @@ class Barra(QObject):
         else:
             self._t_aviso_reloj.stop()
         self.avisoRelojCambio.emit()
-        if self._es_dual() and not self.vista and self.paneles:
+        if (self._es_dual() or self._es_omarchy()) and not self.vista and self.paneles:
             try:
-                p = next((x for x in self.paneles if x.primaria and x.rol == "superior"), self.paneles[0])
+                p = next((x for x in self.paneles if x.primaria and x.rol != "dock"), self.paneles[0])
                 x, y, an, al = p.zona_real()
                 if self._alerta_flotante is None:
                     self._alerta_flotante = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "AlertaFlotante.qml"),
                                                                 {"barra": self}, "Alerta", foco=False)
-                self._alerta_flotante.mostrar(self.sitio(x + an / 2, y + al, "arriba"), lado="arriba")
+                self._alerta_flotante.mostrar(self.sitio(x + an / (1 if self._es_omarchy() else 2), y + al - 1, "arriba"), lado="arriba")
             except Exception:
                 registrar("alerta flotante")
 
@@ -1594,7 +1632,7 @@ class Barra(QObject):
     # ----- isla dinámica: actividades en vivo y su panel (qml/PanelIsla.qml) -----
     def _es_isla(self):
         """En diseño dual siempre hay Isla Dinámica arriba; en modo clásico, solo en horizontal."""
-        return self._es_dual() or self.ajustes["posicion"] not in sitio.VERTICALES
+        return self._es_dual() or self.lado() not in sitio.VERTICALES
 
     def _recalcular_actividades(self):
         hay = []
@@ -2579,7 +2617,7 @@ class Barra(QObject):
         self._donde_hora = (x, y)
         try:
             lado = self._lado_de(x, y)
-            self._emergente("_calendario", "Calendario.qml", "Calendario").alternar(self.sitio(x, y, lado), lado=lado)
+            self._emergente("_calendario", "CalendarioOmarchy.qml" if self._es_omarchy() else "Calendario.qml", "Calendario").alternar(self.sitio(x, y, lado), lado=lado)
         except Exception:
             registrar("calendario")
 
@@ -2592,7 +2630,7 @@ class Barra(QObject):
             if self._calendario is not None:
                 self._calendario.ocultar()
             lado = self._lado_de(x, y)
-            if self._emergente("_lista_avisos", "Avisos.qml", "Avisos").alternar(self.sitio(x, y, lado), lado=lado):
+            if self._emergente("_lista_avisos", "AvisosOmarchy.qml" if self._es_omarchy() else "Avisos.qml", "Avisos").alternar(self.sitio(x, y, lado), lado=lado):
                 self.avisos.ver_todos()
         except Exception:
             registrar("avisos")
@@ -2643,8 +2681,8 @@ class Barra(QObject):
         try:
             if self._inicio is None:
                 self._inicio_datos = menu_inicio.Inicio(self)
-                self._inicio = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "Inicio.qml"),
-                                                   {"barra": self, "inicio": self._inicio_datos}, "Inicio")
+                self._inicio = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "InicioOmarchy.qml" if self._es_omarchy() else "Inicio.qml"),
+                                                   {"barra": self, "inicio": self._inicio_datos, "modos": self.modos}, "Inicio")
                 self._inicio.abiertaCambio.connect(self._inicio_abierto)
             if self._inicio.visible() or time.monotonic() - self._inicio.cerrado < 0.3:
                 self._inicio.ocultar()
@@ -2653,10 +2691,63 @@ class Barra(QObject):
                 self._leer_apps()
             self._inicio_datos.leer()
             lado = self._lado_de(x, y, "abajo" if self._es_dual() else None)
-            self._inicio.mostrar(self.sitio(x, y, lado), lado=lado)
+            self._inicio.mostrar(self._en_medio(x, y) if self._es_omarchy() else self.sitio(x, y, lado), lado=lado)
         except Exception:
             registrar("menú Inicio")
             self.accion("inicio")
+
+    def _en_medio(self, x, y):
+        """El menú de Omarchy, centrado en la pantalla de ese punto y a una altura fija: no salta al filtrar."""
+        px, py, an, al = (QGuiApplication.screenAt(QPoint(round(x), round(y))) or self.app.primaryScreen()).geometry().getRect()
+        return lambda w, h: (round(px + (an - w) / 2), round(py + min(al * 0.2, max(40, al - h - 20))))
+
+    # ----- lo que piden los menús de Omarchy (qml/InicioOmarchy.qml, qml/ControlOmarchy.qml) -----
+    listaTemas = Property("QVariantList", lambda self: [{"id": k, "nombre": x["nombre"], "elegido": k == self._elegido}
+                                                        for k, x in self.temas.items()], notify=temaCambio)
+
+    @Slot(str)
+    def poner_tema(self, ident):
+        if ident in self.temas:
+            self.elegir(ident)
+
+    @Slot(str)
+    def ajustes_en(self, categoria):
+        self.cerrar_inicio()
+        QTimer.singleShot(0, lambda: self._abrir_en(categoria))
+
+    @Slot(str)
+    def capturar(self, que):
+        """Un momento después, cuando el menú ya no sale en la foto."""
+        self.cerrar_inicio()
+        hacer = {"zona": lambda: os.startfile("ms-screenclip:"), "pantalla": lambda: win.press(0x5B, 0x2C),
+                 "ventana": lambda: win.press(0x12, 0x2C), "grabar": lambda: win.press(0x5B, 0x10, 0x52)}.get(que)
+        if hacer:
+            QTimer.singleShot(350, hacer)
+
+    @Slot(int)
+    def ir_escritorio(self, n):
+        """Al escritorio virtual n: Windows solo deja ir de uno en uno, con sus teclas."""
+        actual, total = self._escritorio
+        paso = max(1, min(int(n), total)) - actual
+        for i in range(abs(paso)):
+            QTimer.singleShot(i * 70, lambda: self.accion("escritorio_sig" if paso > 0 else "escritorio_ant"))
+
+    @Slot(str)
+    def control_completo(self, pestana):
+        """«Más controles»: el panel de siempre (modos, foco, redes), en el sitio del pequeño."""
+        x, y = self._donde_control or (QCursor.pos().x(), QCursor.pos().y())
+
+        def abrir():
+            self._pestana_pedida, self._control_grande = pestana, True
+            if self._control is not None:
+                self._control.ocultar()
+                self._control.cerrado = 0.0
+            self.abrir_control(x, y)
+        QTimer.singleShot(0, abrir)
+
+    _donde_control = None
+    _control_grande = False
+    _control_archivo = ""
 
     def _inicio_desde_tecla(self):
         """El Inicio de la barra junto a su botón (o, si no se ve, en el centro de la barra)."""
@@ -2882,8 +2973,9 @@ class Barra(QObject):
 
         def cambio(k):
             return antes.get(k) != self.ajustes.get(k)
-        antes_dual = antes.get("disposicion", "dual") in ("dual", "dual_islas", "dual_frame")
-        if cambio("disposicion") and antes_dual != self._es_dual() and not self.vista:
+        def tipo(d):
+            return "dual" if d in ("dual", "dual_islas", "dual_frame") else d
+        if cambio("disposicion") and tipo(antes.get("disposicion", "dual")) != tipo(self.ajustes["disposicion"]) and not self.vista:
             self._reconstruir_paneles()
         if cambio("esconder"):
             self._set_esconder(self.ajustes["esconder"])
@@ -3090,20 +3182,21 @@ class Barra(QObject):
         def retoque(k):
             return lambda v: self._set_retoque(k, v)
 
-        es_dual = self._es_dual()
+        es_dual, omarchy = self._es_dual(), self._es_omarchy()
         n_pantallas = len({p.pantalla for p in self.paneles if p.pantalla})
         apariencia_ = [{"titulo": "Tema", "tipo": "imagenes", "columnas": 3, "glifo": "\uE790", "ayuda": "Los 7 temas Dank Material Edition para barras, Isla, DankDash y paneles",
                         "opciones": [op(x["nombre"], k == el, lambda k=k: self.elegir(k), [["tema", k]], proporcion=PROPORCION_TEMA,
                                         provisional=QUrl.fromLocalFile(os.path.join(x["carpeta"], "miniatura.png")).toString())
                                      for k, x in self.temas.items()]},
-                       eleccion("\uE8A0", "Disposición", "Píldoras DMS, Frame Conectado DMS, Barra Continua o Dock clásico",
+                       eleccion("\uE8A0", "Disposición", "Dónde van la barra y los programas",
                                 chips(temas.DISPOSICIONES, a["disposicion"], self._set_disposicion)),
+                       *([] if omarchy else [
                        fila("\uEF1F", "Vidrio de Windows", "Acrílico real de Windows 11 detrás de las barras", a["acrilico"],
                             retoque("acrilico")),
                        eleccion("\uE706", "Opacidad", "Cuánto se deja ver el escritorio detrás de los temas",
                                 chips(temas.OPACIDADES, a["opacidad"], self._set_opacidad, "opacidad")),
                        fila("\uE7F4", "Opaca con ventana maximizada", "Aumenta la legibilidad cuando una ventana ocupa toda la pantalla",
-                            a["transparencia_auto"], retoque("transparencia_auto")),
+                            a["transparencia_auto"], retoque("transparencia_auto"))]),
                        eleccion("\uE945", "Animaciones", "Física M3 Expressive Spring, suaves o desactivadas",
                                 chips(temas.ANIMACIONES, a["animaciones"], self._set_animaciones)),
                        fila("\uE782", "Logo de Windows de siempre", "Usa el icono clásico de Windows 11 en el botón Inicio", a["logo_windows"], retoque("logo_windows"))]
@@ -3117,6 +3210,12 @@ class Barra(QObject):
                               a["sistema"], self._set_sistema),
                          fila("\uE7C4", "Vista de tareas (Escritorios)", "Botón de escritorios virtuales en la barra superior",
                               a["vista_tareas"], self._set_vista_tareas)] if es_dual else [
+                         fila("\uE753", "Tiempo junto a la hora", "Los grados y el icono del tiempo en el centro",
+                              a["widgets"], self._set_widgets),
+                         fila("\uE9D9", "Uso del procesador", "El porcentaje de CPU a la derecha",
+                              a["sistema"], self._set_sistema),
+                         fila("\uE7C4", "Escritorios", "Los números de tus escritorios virtuales a la izquierda",
+                              a["vista_tareas"], self._set_vista_tareas)] if omarchy else [
                          fila("\uE8A0", "Islas", "El tiempo, tus programas y el estado en tres piezas separadas", a["dock_islas"],
                               retoque("dock_islas")),
                          eleccion("\uE8A0", "Posición", "En qué borde de la pantalla",
@@ -3168,7 +3267,7 @@ class Barra(QObject):
                               {"texto": "Restablecer", "hacer": self._restablecer_ajustes, "peligro": True,
                                "confirmar": ("Vuelven los ajustes de fábrica. Se quedan tus programas anclados, su orden y tu ciudad.",
                                              "Restablecer")}]),
-                     botones("\uE713", "Herramientas de Windows", "Accesos directos del sistema",
+                     botones("\uE713", "Herramientas", "Accesos directos del sistema",
                              [{"texto": "Administrador de tareas", "cierra": True, "hacer": lambda: win.press(0x11, 0x10, 0x1B)},
                               {"texto": "Configuración", "cierra": True, "hacer": lambda: win.press(0x5B, 0x49)}]),
                      botones("\uE946", "Windows Bar " + version, estado,
@@ -3194,14 +3293,31 @@ class Barra(QObject):
     def _set_disposicion(self, modo):
         if modo == self.ajustes["disposicion"]:
             return
-        antes_dual = self._es_dual()
+        antes_tipo = self._tipo_paneles()
         self.ajustes["disposicion"] = modo
         self._guardar()
         self._quitar_previa()
-        if antes_dual != self._es_dual() and not self.vista:
+        if antes_tipo != self._tipo_paneles() and not self.vista:
+            self._soltar_menus()
             self._reconstruir_paneles()
         self.temaCambio.emit()
         self._actualizar_vigilancia_raton()
+
+    def _soltar_menus(self):
+        """Con Omarchy, Inicio, el panel, el calendario y los avisos son otros: los abiertos, fuera."""
+        for k in ("_inicio", "_control", "_calendario", "_lista_avisos"):
+            e = getattr(self, k)
+            if e is not None:
+                try:
+                    if e.vista is not None:
+                        e.vista.hide()
+                    e.soltar()
+                except Exception:
+                    registrar("soltar menús")
+                setattr(self, k, None)
+        self._abiertos = frozenset()
+        self._inicio_abierto(False)
+        self.abiertosCambio.emit()
 
     def _set_dock_dodge(self, si):
         self.ajustes["dock_dodge"] = bool(si)
@@ -3523,9 +3639,19 @@ class Barra(QObject):
             self.accion("rapidos")
             return
         self._quitar_previa()
+        self._donde_control = (x, y)
+        pide = getattr(self, "_pestana_pedida", "") or "rapido"
+        chico = self._es_omarchy() and not self._control_grande and pide in ("rapido", "sonido")
+        archivo, self._control_grande = "ControlOmarchy.qml" if chico else "Control.qml", False
         try:
+            if self._control is not None and self._control_archivo != archivo:
+                viejo, self._control = self._control, None
+                if viejo.vista is not None:
+                    viejo.vista.hide()
+                viejo.soltar()
+            self._control_archivo = archivo
             if self._control is None:
-                self._control = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", "Control.qml"),
+                self._control = emergente.Emergente(self.motor, os.path.join(AQUI, "qml", archivo),
                                                     {"control": self._ctrl(), "barra": self, "modos": self.modos},
                                                     "Panel de control")
                 self._control.abiertaCambio.connect(lambda si: self._menu_abierto("control", si))
@@ -3601,7 +3727,7 @@ class Barra(QObject):
             if not p.pantalla_viva():      # el monitor se acaba de ir: en 800 ms se rehacen los paneles
                 continue
             zona = p.zona_real()
-            lado = "arriba" if p.rol == "superior" else "abajo" if p.rol == "dock" else self.ajustes["posicion"]
+            lado = "arriba" if p.rol == "superior" else "abajo" if p.rol == "dock" else self.lado()
             if esconder_todo:
                 if p.escondida:
                     if sitio.en_borde(lado, zona, punto):
@@ -3798,7 +3924,7 @@ class Panel:
             self._al_mover = lambda *_: self.colocar()
             pantalla.geometryChanged.connect(self._al_mover)
             barra.temaCambio.connect(self.colocar)
-        qml_archivo = {"superior": "BarraSuperior.qml", "dock": "Dock.qml"}.get(rol, "Barra.qml")
+        qml_archivo = {"superior": "BarraSuperior.qml", "dock": "Dock.qml"}.get(rol, "BarraOmarchy.qml" if barra._es_omarchy() else "Barra.qml")
         url = QUrl.fromLocalFile(os.path.join(AQUI, "qml", qml_archivo))
         comp = self._comp = QQmlComponent(barra.motor, url)
         raiz = self._raiz = comp.create(ctx)
@@ -3888,7 +4014,7 @@ class Panel:
             return sitio.franja("arriba", rect, self.barra.alto_superior())
         if self.rol == "dock":
             return sitio.franja("abajo", rect, self.barra.alto_dock())
-        return sitio.franja(self.barra.ajustes["posicion"], rect, self.barra.alto())
+        return sitio.franja(self.barra.lado(), rect, self.barra.alto())
 
     def mostrar(self, si, encima=True):
         if self.view.isVisible() != si:
@@ -4064,7 +4190,7 @@ class Reemplazo(QObject):
                 arriba = 0 if b.ajustes["esconder"] else round(b.alto_superior() * dpr)
                 abajo = 0 if (b.ajustes["esconder"] or b.ajustes["dock_dodge"]) else round(b.alto_dock() * dpr)
                 return sitio.margenes_duales(arriba, abajo)
-            lado = b.ajustes["posicion"]
+            lado = b.lado()
             grosor = 0 if b.ajustes["esconder"] else round(b.alto() * dpr)
             return None if (lado, grosor) == ("abajo", round(ALTO * dpr)) else sitio.margenes(lado, grosor)
 
@@ -4215,6 +4341,7 @@ def main():
     QQuickStyle.setStyle("Basic")
     app = QApplication(sys.argv[:1])
     letra_de_windows(app)
+    temas.cargar_fuentes()
     app.setQuitOnLastWindowClosed(False)
     vidrio.registrar_tipo()
     if args.miniaturas:

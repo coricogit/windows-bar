@@ -662,7 +662,7 @@ Loader {
       Item {           // el estante (Funciones): con algo dentro, o mientras se arrastran archivos sobre la barra
         id: estanteBoton
         readonly property var e: barra.estanteInfo
-        visible: !!e.visible && esPrimaria && !mod.tema.esSuperior
+        visible: !!e.visible && esPrimaria && (!mod.tema.esSuperior || !!mod.tema.omarchy)
         x: rejilla.px(0); y: rejilla.py(0)
         width: rejilla.celda
         height: mod.v ? width : mod.alto
@@ -783,7 +783,7 @@ Loader {
           font.pixelSize: 11; font.variableAxes: ({ "opsz": 8 })
           font.bold: false
           color: mod.c.texto
-          text: mod.v ? (barra.bandejaAbierta ? "\uE70E" : "\uE70D") : (barra.bandejaAbierta ? "\uE70D" : "\uE70E")
+          text: mod.tema.omarchy ? (barra.bandejaAbierta ? "\uE76C" : "\uE76B") : mod.v ? (barra.bandejaAbierta ? "\uE70E" : "\uE70D") : (barra.bandejaAbierta ? "\uE70D" : "\uE70E")
         }
         Aviso { texto: barra.bandejaAbierta ? "Plegar" : "Iconos ocultos: " + barra.ocultos + " · Clic: verlos"; fuente: zf }
         MouseArea {
@@ -823,8 +823,8 @@ Loader {
             sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
             source: !model.icono ? "" : model.icono + mod.tema.estiloBandeja
             opacity: model.oculto ? 0.75 : 1
-            smooth: !mod.tema.pixelado
-            mipmap: !mod.tema.pixelado
+            smooth: !mod.tema.pixelado || !!mod.tema.omarchy
+            mipmap: !mod.tema.pixelado || !!mod.tema.omarchy
             cache: false
           }
           Aviso { texto: model.tip + "\nClic central: " + (model.oculto ? "dejar a la vista" : "ocultar"); fuente: zona }
