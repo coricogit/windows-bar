@@ -1,8 +1,9 @@
-# Instala Windows Bar sin ningun .exe sin firmar:
+# Instala Windows Bar 5.2.0, la ultima en Python, sin ningun .exe sin firmar.
+# La 6 va con su instalador: https://github.com/coricogit/windows-bar/releases/latest
 #
 #   irm https://raw.githubusercontent.com/coricogit/windows-bar/main/instalar.ps1 | iex
 #
-# Descarga el ultimo release, comprueba su SHA-256 con el que publica GitHub y copia
+# Descarga ese release, comprueba su SHA-256 con el que publica GitHub y copia
 # la barra en %LOCALAPPDATA%\Programs\Windows Bar. No pide administrador.
 # Todos los ejecutables que lleva van firmados por sus autores (Python y Qt).
 
@@ -13,10 +14,10 @@
   try {
     Write-Host 'Windows Bar oculta la barra de Windows mientras esta abierta y pregunta a GitHub cada 6 horas si hay version nueva.'
     Write-Host 'Privacidad: https://github.com/coricogit/windows-bar/blob/main/PRIVACIDAD.md'
-    Write-Host 'Buscando la ultima version...'
-    $release = Invoke-RestMethod 'https://api.github.com/repos/coricogit/windows-bar/releases/latest' -UseBasicParsing
+    Write-Host 'Buscando la 5.2.0...'
+    $release = Invoke-RestMethod 'https://api.github.com/repos/coricogit/windows-bar/releases/tags/v5.2.0' -UseBasicParsing
     $zip = $release.assets | Where-Object { $_.name -like 'Windows-Bar-*.zip' } | Select-Object -First 1
-    if (-not $zip -or $zip.digest -notlike 'sha256:*') { throw 'El ultimo release no trae el .zip.' }
+    if (-not $zip -or $zip.digest -notlike 'sha256:*') { throw 'El release no trae el .zip.' }
     if ($zip.browser_download_url -notlike 'https://github.com/coricogit/windows-bar/releases/download/*') { throw 'Direccion inesperada.' }
     if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
     New-Item $temp -ItemType Directory | Out-Null
