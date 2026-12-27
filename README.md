@@ -1,46 +1,45 @@
 # Windows Bar
 
-Un dock para Windows 11 que reemplaza a la barra de tareas: flota en el centro de la pantalla, con tus programas, la
-bandeja y la hora, y un panel con el volumen de cada programa, Wi-Fi, modos y pomodoro. Lleva diez temas, entre ellos uno
-igual que Windows 11, con transparencia regulable y una isla dinámica con lo que está en marcha. Sigue el modo claro u
-oscuro de Windows, su color de acento, el alto contraste, las animaciones y el tamaño del texto. Reemplaza a la de
-Windows sin cambiar archivos del sistema ni inyectar código: solo la oculta mientras está abierta.
+Una barra para Windows 11 que sustituye a la de tareas: islas de cristal, barra arriba y dock, solo dock (abajo o a los
+lados) u Omarchy. Lleva tus programas, la bandeja, la música, el tiempo, una agenda, el centro rápido y su propio menú de
+Inicio. No cambia archivos del sistema ni inyecta código: solo oculta la de Windows mientras está abierta.
+
+Desde la 6 está escrita en Rust: un solo programa, sin Python ni Qt.
+
+[![Hecha con Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)
 
 ## Instalar
 
-Necesita Windows 11 de 64 bits; no pide administrador y trae Python y Qt. Se desinstala desde *Configuración > Aplicaciones*.
+Necesita Windows 11 de 64 bits y no pide administrador.
 
-Abre PowerShell (sin administrador), pega esto y pulsa Intro:
+1. Descarga `Windows-Bar-Setup-<versión>.exe` de [Releases](https://github.com/coricogit/windows-bar/releases/latest) y ábrelo.
+2. El instalador no lleva firma de Windows, así que puede salir un aviso: *Más información > Ejecutar de todas formas*. Si
+   quieres, compara antes su SHA-256 con el que sale en la publicación.
+
+**¿Vienes de una 5.x?** No se pasa sola a la 6: abre el instalador una vez. Se conservan tus ajustes, tus citas y tus temas, y
+la barra anterior queda guardada en «Windows Bar anterior» por si quieres volver al desinstalar.
+
+**Con Smart App Control activado**, Windows bloquea la 6. Ahí puedes seguir con la 5.2.0, que se instala desde PowerShell sin
+ningún `.exe` sin firmar:
 
 ```powershell
 irm https://raw.githubusercontent.com/coricogit/windows-bar/main/instalar.ps1 | iex
 ```
 
-Funciona también con Smart App Control activado: descarga el `.zip` de la última versión, comprueba su SHA-256 y lo
-instala, sin ningún `.exe` sin firmar.
+La copia instalada se actualiza sola: mira este repositorio cada 6 horas y cambia de versión cuando llevas un par de minutos sin
+tocar el equipo. Solo acepta versiones firmadas con la clave de quien publica, que no está en GitHub. Se quita en *Ajustes >
+General*. Se desinstala desde *Configuración > Aplicaciones*.
 
-**O con el instalador**: `Windows-Bar-Setup-<versión>.exe` de
-[Releases](https://github.com/coricogit/windows-bar/releases/latest). No está firmado: Smart App Control lo bloquea, y sin él
-Windows puede avisar (*Más información > Ejecutar de todas formas*).
+- **Ajustes:** clic derecho en la barra
+- **Emergencia:** `Ctrl+Alt+Mayús+B` vuelve a la barra de Windows
 
-Las dos dejan lo mismo. Lo que se ejecuta después va firmado por sus autores (Python y Qt). La copia instalada se actualiza
-sola: mira este repositorio cada pocas horas, comprueba la descarga y la instala cuando llevas un par de minutos sin tocar el
-equipo. Solo acepta versiones firmadas con la clave de quien publica, que no está en GitHub (`barra/firma.py`). Si falla,
-vuelve la versión anterior. Se quita en el menú (*Actualizar sola*).
-
-**¿Tienes una versión anterior a la 2.1.1?** No se actualizará sola: desde la 2.1.1 las versiones van firmadas con una
-clave nueva, y las anteriores solo aceptan las claves viejas. Seguirá funcionando, pero sin actualizarse. Reinstálala una
-vez con el mismo comando de PowerShell de arriba: cierra la barra vieja, pone la nueva y la abre, y tus ajustes (tema,
-anclados...) se quedan como estaban. Desde ahí, las versiones nuevas llegan solas.
-
-Desde el código: `py -m pip install PySide6_Essentials`, y después
-
-- **Abrir:** `Iniciar barra.bat` (o *Windows Bar* en el menú Inicio)
-- **Cerrar:** clic derecho en el reloj → *Salir y volver a la barra de Windows*
-- **Emergencia:** `Ctrl+Alt+Mayús+B`, o `Restaurar barra de Windows.bat`
+> El código de este repositorio y lo que sigue a las novedades son de la 5.x, la de Python.
 
 ## Novedades
 
+- **6.4.0**: **la barra, en Rust**. Islas de cristal nuevas, barra arriba y dock, y Omarchy, con el menú de Inicio, las vistas
+  previas, el centro rápido, las listas de saltos, los modos, el Turbo, los espacios y los Ajustes rehechos. Las islas y el solo
+  dock van al tamaño del dock de Mac, y el solo dock también se pone a la izquierda o a la derecha.
 - **5.2.0**: **disposición Omarchy** (Ajustes → *Disposición*): una sola barra fina arriba, de 32 px, plana y de esquinas
   rectas, con los programas dentro y letra JetBrains Mono. El menú Inicio sale en medio de la pantalla y se maneja con el
   teclado, y los accesos rápidos, el sonido, el calendario y los avisos tienen menús a juego. Tres temas nuevos para todas

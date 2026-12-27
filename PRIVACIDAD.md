@@ -1,7 +1,7 @@
 # Privacidad
 
 Windows Bar no recoge datos, no tiene telemetría y no tiene servidores propios. Lo que sabe de tu equipo se queda en tu
-equipo (`%LOCALAPPDATA%\barra-temas`).
+equipo (`%LOCALAPPDATA%\barra-rust`; en las 5.x, `%LOCALAPPDATA%\barra-temas`).
 
 Solo se conecta a internet para esto:
 

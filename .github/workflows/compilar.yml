@@ -1,12 +1,12 @@
 name: Compilar
 
-# Prueba y construye el instalador y el .zip en cada cambio. Con una etiqueta v*
+# Prueba y construye el instalador y el .zip en cada cambio. Con una etiqueta v5.*
 # deja además un borrador del release, que se publica a mano: las copias
 # instaladas se actualizan solas a lo que se publique.
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v[1-5].*']     # la 6 y siguientes son de Rust y no salen de aquí
   pull_request:
   workflow_dispatch:
 
